@@ -44,7 +44,7 @@ class ConnectivityObserver(private val context: Context) {
             lastKnownOnline = online
             online
         } catch (e: RuntimeException) {
-            if (!e.isDeadSystemException()) throw e
+            if (!e.hasDeadSystemException()) throw e
             // Some TV firmwares restart system_server while the app is polling. The framework then
             // throws from activeNetwork/getNetworkCapabilities; keep the last good verdict and let the
             // next 20-second poll recover instead of killing the process.
@@ -64,7 +64,7 @@ class ConnectivityObserver(private val context: Context) {
             val caps = manager.getNetworkCapabilities(manager.activeNetwork ?: return false) ?: return false
             !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         } catch (e: RuntimeException) {
-            if (!e.isDeadSystemException()) throw e
+            if (!e.hasDeadSystemException()) throw e
             Log.w(TAG, "connectivity service is restarting; treating network as unmetered", e)
             false
         }
@@ -133,10 +133,21 @@ class ConnectivityObserver(private val context: Context) {
 
     private companion object {
         const val TAG = "ConnectivityObserver"
-        private const val DEAD_SYSTEM_EXCEPTION = "android.os.DeadSystemException"
     }
+}
 
-    /** The framework class is API 24; checking its name keeps this fallback loadable on API 23. */
-    private fun RuntimeException.isDeadSystemException(): Boolean =
-        javaClass.name == DEAD_SYSTEM_EXCEPTION
+private const val DEAD_SYSTEM_EXCEPTION = "android.os.DeadSystemException"
+private const val MAX_CAUSE_DEPTH = 10
+
+/** ConnectivityManager wraps a dead system_server in RuntimeException on some Android versions.
+ *  Match by name to keep this loadable on API 23, and inspect causes to catch that wrapper. */
+internal fun Throwable.hasDeadSystemException(): Boolean {
+    var current: Throwable? = this
+    var depth = 0
+    while (current != null && depth <= MAX_CAUSE_DEPTH) {
+        if (current.javaClass.name == DEAD_SYSTEM_EXCEPTION) return true
+        current = current.cause
+        depth++
+    }
+    return false
 }
