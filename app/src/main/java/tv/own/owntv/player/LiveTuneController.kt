@@ -15,6 +15,7 @@ import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.database.entity.playStreamUrl
 import tv.own.owntv.core.player.contentKey
 import tv.own.owntv.core.sync.RutubeCaption
+import tv.own.owntv.core.sync.UnavailableReason
 import tv.own.owntv.core.settings.LiveBuffer
 import tv.own.owntv.core.settings.LiveLatency
 import tv.own.owntv.core.settings.SettingsRepository
@@ -57,6 +58,31 @@ internal fun LivePreviewEngine.play(url: String, muted: Boolean, request: LiveRe
     captions = request.captions,
     allowAlternateFormat = request.allowAlternateFormat,
 )
+
+private const val RU_TUBE_RESOLVE_ATTEMPTS = 2
+private const val RU_TUBE_RESOLVE_RETRY_MS = 600L
+
+/** A channel zap can lose the first play/options race. Retry only a transient NETWORK answer once;
+ *  subscription/blocking answers are definitive and must reach the user unchanged. */
+internal suspend fun <T> withRuTubeNetworkRetry(
+    isCurrent: () -> Boolean,
+    onRetry: (attempt: Int) -> Unit,
+    resolve: suspend () -> T?,
+): T? {
+    var attempt = 1
+    while (true) {
+        if (!isCurrent()) return null
+        try {
+            return resolve()
+        } catch (e: RuTubeUnavailableException) {
+            if (!isCurrent()) return null
+            if (e.unavailable.reason != UnavailableReason.NETWORK || attempt >= RU_TUBE_RESOLVE_ATTEMPTS) throw e
+            onRetry(attempt + 1)
+            delay(RU_TUBE_RESOLVE_RETRY_MS)
+            attempt++
+        }
+    }
+}
 
 /**
  * One live channel from "tune" to "playing" or "gave up".
@@ -428,23 +454,33 @@ class LiveTuneController(
         // Detached: minting is a network call, and a ladder step that got here from a watcher must not
         // die with that watcher when [watchExo] replaces it.
         exoResolveJob = scope.launch {
-            val playback = try {
-                host.resolvePlayback(source, channel.streamUrl)
-            } catch (e: RuTubeUnavailableException) {
-                if (!isCurrent(channel)) return@launch
-                resolveMs = (host.nowMs() - resolveStartedAtMs).coerceAtLeast(0L)
-                resolveOutcome = "unavailable:${e.unavailable.reason.name}"
-                deadlineJob?.cancel()
-                exoWatchJob?.cancel()
-                reportRuTubeUnavailable(channel, e)
-                return@launch
-            }
-            if (!isCurrent(channel)) return@launch // zapped away while minting
-            resolveMs = (host.nowMs() - resolveStartedAtMs).coerceAtLeast(0L)
-            resolveOutcome = if (playback == null) "null" else "ready"
-            if (playback == null) return@launch
-            playExoStalker(channel, source, playback.url, playback.captions)
+            resolveExoStalker(channel, source)
         }
+    }
+
+    private suspend fun resolveExoStalker(channel: ChannelEntity, source: SourceEntity) {
+        val playback = try {
+            withRuTubeNetworkRetry(
+                isCurrent = { isCurrent(channel) },
+                onRetry = { attempt ->
+                    engineLog("'${channel.name}' — RuTube play/options NETWORK; retry $attempt/$RU_TUBE_RESOLVE_ATTEMPTS")
+                },
+            ) { host.resolvePlayback(source, channel.streamUrl) }
+        } catch (e: RuTubeUnavailableException) {
+            if (!isCurrent(channel)) return
+            resolveMs = (host.nowMs() - resolveStartedAtMs).coerceAtLeast(0L)
+            resolveOutcome = "unavailable:${e.unavailable.reason.name}"
+            deadlineJob?.cancel()
+            exoWatchJob?.cancel()
+            reportRuTubeUnavailable(channel, e)
+            return
+        }
+        if (!isCurrent(channel)) return // zapped away while minting
+        currentCoroutineContext().ensureActive()
+        resolveMs = (host.nowMs() - resolveStartedAtMs).coerceAtLeast(0L)
+        resolveOutcome = if (playback == null) "null" else "ready"
+        if (playback == null) return
+        playExoStalker(channel, source, playback.url, playback.captions)
     }
 
     private fun playExoStalker(channel: ChannelEntity, source: SourceEntity, url: String, captions: List<RutubeCaption>) {

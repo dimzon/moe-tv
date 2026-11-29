@@ -1385,6 +1385,12 @@ class LiveViewModel(
         startTune(channel)
     }
 
+    /** Retry the channel on screen through the same path as a deliberate pick. Resolution failures
+     *  happen before [tv.own.owntv.player.LivePreviewEngine.currentUrl] exists, so engine-only retry cannot recover them. */
+    fun retryPlayback() {
+        playingChannel?.let(::ensurePlaying)
+    }
+
     /**
      * A RuTube subscription channel cannot play without the package: `play/options` answers 244
      * `common_subscription`, and the tune would otherwise sit on a black screen until the 30 s

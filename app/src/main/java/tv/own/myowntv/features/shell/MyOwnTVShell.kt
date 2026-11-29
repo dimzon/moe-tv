@@ -1317,6 +1317,8 @@ fun MyOwnTVShell(
                 PlayerHud(
                     player = liveVm.previewEngine, // HUD drives the one live engine
                     onBack = exitPlayer,
+                    // A failed resolve has no engine URL to replay; retune the channel instead.
+                    onRetry = if (isTunedLive) liveVm::retryPlayback else null,
                     onPip = dockPlayer,
                     onAudioMode = toAudioMode,
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so

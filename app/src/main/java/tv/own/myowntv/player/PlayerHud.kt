@@ -96,6 +96,11 @@ private const val TRACK_POLL_TRIES = 20
  *  Counted from the stall, which itself only starts once the buffer (~10s) has run dry. */
 private const val RECONNECT_NOTICE_AFTER_MS = 10_000L
 
+/** A full-screen live retry re-runs the tune when possible; other engines can only replay their URL. */
+internal fun runPlaybackRetry(onRetry: (() -> Unit)?, engineRetry: () -> Unit) {
+    if (onRetry != null) onRetry() else engineRetry()
+}
+
 internal enum class HudDialog { NONE, AUDIO, SUBS, ZOOM, QUALITY, VOLUME, SLEEP_TIMER }
 
 /** What the top-left channel OSD shows for direct tune: the digits being typed, the channel a number
@@ -110,6 +115,9 @@ private sealed interface TuneOsd {
 fun PlayerHud(
     player: PlaybackEngine,
     onBack: () -> Unit,
+    // Live: run the canonical channel tune again. A provider can fail before the engine has a URL,
+    // in which case replaying the engine alone is a no-op. Null keeps the engine-only retry.
+    onRetry: (() -> Unit)? = null,
     onPip: (() -> Unit)? = null,
     // Switch to audio-only mode (stops video decode, surfaces the top-bar now-playing bar). Null hides it.
     onAudioMode: (() -> Unit)? = null,
@@ -658,7 +666,7 @@ fun PlayerHud(
                     }
                 }
                 Spacer(Modifier.height(18.dp))
-                tv.own.myowntv.ui.stage.StageButton(stringResource(R.string.common_retry), onClick = { player.retry() }, modifier = Modifier.focusRequester(retryFocus), icon = MyOwnTVIcon.PLAY, tinted = true)
+                tv.own.myowntv.ui.stage.StageButton(stringResource(R.string.common_retry), onClick = { runPlaybackRetry(onRetry, player::retry) }, modifier = Modifier.focusRequester(retryFocus), icon = MyOwnTVIcon.PLAY, tinted = true)
             }
             // A provider wait looks like loading, because that is what it is: the channel is queued behind
             // the panel's own countdown and the engine re-asks by itself. The line under the spinner says
