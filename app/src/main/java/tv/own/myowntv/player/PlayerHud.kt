@@ -44,6 +44,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
@@ -168,6 +169,14 @@ fun PlayerHud(
     val buffering by player.buffering.collectAsStateWithLifecycle()
     val error by player.error.collectAsStateWithLifecycle()
     val errorInfo by player.errorInfo.collectAsStateWithLifecycle()
+    // A RuTube blocking rule is its own rich overlay, not a generic channel failure — it keeps its
+    // explicit prev/list/next/back buttons and its own focus handling.
+    val blockingRule = (error as? PlaybackFailure.RuTubeUnavailable)
+        ?.takeIf { it.unavailable.reason == UnavailableReason.BLOCKING_RULE }
+        ?.unavailable?.blockingRule
+    // The blocking-rule error draws its own full overlay and owns [retryFocus]; the bottom bar must not
+    // duplicate either. Every other failure is shown in the bar like a normal HUD state.
+    val barError = error.takeIf { blockingRule == null }
     val providerBackOff by player.providerBackOff.collectAsStateWithLifecycle()
     val stalledSinceMs by player.stalledSinceMs.collectAsStateWithLifecycle()
     val volume by player.volume.collectAsStateWithLifecycle()
@@ -192,10 +201,12 @@ fun PlayerHud(
     // Used only by "Report this stream", which writes the current readout into the playback log.
     val reportContext = androidx.compose.ui.platform.LocalContext.current
     var wakeTick by remember { mutableIntStateOf(0) }
-    val forceShow = error != null || dialog != HudDialog.NONE
+    // Only a dialog forces the controls up. An error does not: the HUD behaves exactly as it does on a
+    // healthy channel — auto-hide, Back hides first and then leaves, D-pad navigates the controls — and
+    // the error itself lives in the bottom bar (or a compact card while the controls are hidden).
+    val forceShow = dialog != HudDialog.NONE
     // First Back hides the controls (instead of leaving the channel); with the controls already hidden
-    // this handler is disabled, so Back falls through to the shell, which exits the player. Also disabled
-    // while an error/dialog is up (a dialog handles its own Back; an error should exit).
+    // this handler is disabled, so Back falls through to the shell, which exits the player.
     BackHandler(enabled = controlsVisible && !forceShow) { controlsVisible = false }
     // Channel zap (live only): a brief "now watching" card on up/down without revealing the full HUD.
     val canZap = onChannelUp != null && onChannelDown != null
@@ -463,16 +474,12 @@ fun PlayerHud(
             }
             // ---- Existing key handling (unchanged, but skip for digit KeyUp already consumed above) ----
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            // An error forces the controls visible and puts the focus on Retry, so the usual "HUD hidden"
-            // test would leave a remote without CH keys unable to leave a broken channel. On an error
-            // screen Up/Down are not used for anything else: Retry is already focused and the blocking
-            // overlay's buttons are reached with Left/Right. Dialogs and shell overlays still own the D-pad.
-            val dpadZaps = !controlsVisible || (error != null && dialog == HudDialog.NONE && !inert)
+            val dpadZaps = !controlsVisible
             when {
                 // Channel surfing: media prev/next always zap alongside the dedicated CH keys handled
-                // above. D-pad Up/Down zap on live streams while the HUD is hidden, and on an error screen
-                // (see [dpadZaps]); with the controls visible otherwise, Up/Down navigate them. This is
-                // the only way to change channels on remotes without CH keys (e.g. Fire TV).
+                // above. D-pad Up/Down zap ONLY on live streams while the HUD is hidden (when it's visible,
+                // Up/Down navigate the controls, the same on an error as on a healthy channel) —
+                // this is the only way to change channels on remotes without CH keys (e.g. Fire TV).
                 //
                 // Direction is channel-number order, not list-position order: "up" (CH+, D-pad Up) is
                 // the NEXT channel — further down an ascending list, delta +1 — matching the
@@ -564,54 +571,61 @@ fun PlayerHud(
             // One unified strip: back · logo · chips-over-channel-name · Now/Next guide. The channel name
             // used to be drawn twice (here and in a floating card below), with the guide stranded on the
             // right edge — that space belongs to the history list now.
+            // The strip is the same on an error as on a healthy channel: the viewer keeps the channel
+            // identity, the guide and the clock while deciding whether to retry or zap away.
             TopBar(
                 player, streamChips.ifEmpty { listOfNotNull(videoRes) }, onBack,
                 modifier = Modifier.align(Alignment.TopStart),
-                trailing = if (error == null) liveEpgCard else null,
-                // Hidden behind an error overlay along with the rest of the chrome: a clock ticking
-                // over a failure message just draws the eye to the wrong thing.
-                centre = if (error == null) {
-                    { PlayerClock() }
-                } else null,
+                trailing = liveEpgCard,
+                centre = { PlayerClock() },
             )
 
-            // Hide the transport (play/pause) and bottom bar while an error is up — the error
-            // overlay owns the screen with its own Retry, so the play button must not show behind it.
+            // The transport has nothing to act on while the channel is in an error, so it stays hidden;
+            // everything in the bottom bar still works, with the error details and Retry taking the
+            // place of the track controls that would have no tracks to list.
             if (error == null) {
                 CenterControls(player, isPlaying, playFocus, modifier = Modifier.align(Alignment.Center))
-
-                val reportSavedMessage = stringResource(R.string.player_report_saved)
-
-                BottomBar(
-                    player = player,
-                    volume = volume, audioCount = audioCount, subCount = subCount, zoomMode = zoomMode,
-                    onPreviousChannel = onPreviousChannel,
-                    onInfo = { showInfo = !showInfo }, infoOn = showInfo,
-                    onReport = {
-                        val meta = player.currentMeta.value
-                        // The readout is gathered on the player's own thread now, so the report is
-                        // written from a coroutine. The confirmation still flashes immediately — the user
-                        // pressed a button and must see it acknowledged.
-                        hudScope.launch {
-                            val snapshot = buildString {
-                                appendLine(player.streamInfo().joinToString("\n") { (k, v) -> "  $k: $v" })
-                            }
-                            PlaybackErrorLog.report(
-                                context = reportContext,
-                                engine = "ExoPlayer",
-                                title = meta.title,
-                                snapshot = snapshot,
-                            )
-                        }
-                        toastMsg = reportSavedMessage
-                        toastFlash++
-                    },
-                    favorite = favorite, onToggleFavorite = onToggleFavorite,
-                    onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
-                    onMultiview = onMultiview,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
             }
+
+            val reportSavedMessage = stringResource(R.string.player_report_saved)
+
+            BottomBar(
+                player = player,
+                volume = volume, audioCount = audioCount, subCount = subCount, zoomMode = zoomMode,
+                onPreviousChannel = onPreviousChannel,
+                onInfo = { showInfo = !showInfo }, infoOn = showInfo,
+                onReport = {
+                    val meta = player.currentMeta.value
+                    // The readout is gathered on the player's own thread now, so the report is
+                    // written from a coroutine. The confirmation still flashes immediately — the user
+                    // pressed a button and must see it acknowledged.
+                    hudScope.launch {
+                        val snapshot = buildString {
+                            appendLine(player.streamInfo().joinToString("\n") { (k, v) -> "  $k: $v" })
+                        }
+                        PlaybackErrorLog.report(
+                            context = reportContext,
+                            engine = "ExoPlayer",
+                            title = meta.title,
+                            snapshot = snapshot,
+                        )
+                    }
+                    toastMsg = reportSavedMessage
+                    toastFlash++
+                },
+                errorTitle = barError?.let { stringResource(R.string.player_playback_error) },
+                errorDetail = barError?.displayText(),
+                errorReason = errorInfo?.reason?.displayText().takeIf { barError != null },
+                errorSpec = errorInfo?.spec?.displayText().takeIf { barError != null },
+                errorRaw = errorInfo?.raw?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.player_raw_error, it) }
+                    .takeIf { barError != null },
+                onRetry = barError?.let { { runPlaybackRetry(onRetry, player::retry) } },
+                retryFocus = retryFocus,
+                favorite = favorite, onToggleFavorite = onToggleFavorite,
+                onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
+                onMultiview = onMultiview,
+                modifier = Modifier.align(Alignment.BottomStart),
+            )
         }
 
         // Bottom-centre toast, semi-transparent — the smoothness hint and the "report saved"
@@ -635,9 +649,6 @@ fun PlayerHud(
         }
 
         // Status overlay (always shown).
-        val blockingRule = (error as? PlaybackFailure.RuTubeUnavailable)
-            ?.takeIf { it.unavailable.reason == UnavailableReason.BLOCKING_RULE }
-            ?.unavailable?.blockingRule
         when {
             blockingRule != null -> RuTubeBlockingRuleOverlay(
                 rule = blockingRule,
@@ -648,31 +659,9 @@ fun PlayerHud(
                 onOpenChannelList = onOpenChannelList,
                 focusRequester = retryFocus,
             )
-            error != null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.player_playback_error), style = tv.own.myowntv.ui.theme.stageText(40, 600), color = Color.White)
-                Spacer(Modifier.height(8.dp))
-                error?.let {
-                    Text(it.displayText(), style = tv.own.myowntv.ui.theme.stageText(25, 400), color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
-                }
-                // Structured technical detail so a user can report the real cause without adb/logcat:
-                // plain reason → media spec (codec • resolution • decoder) → raw engine/codec line.
-                errorInfo?.let { info ->
-                    info.reason?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it.displayText(), style = tv.own.myowntv.ui.theme.stageText(25, 400), color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(0.8f))
-                    }
-                    info.spec?.let {
-                        Spacer(Modifier.height(4.dp))
-                        Text(it.displayText(), style = tv.own.myowntv.ui.theme.stageText(22, 700), color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center)
-                    }
-                    info.raw?.takeIf { it.isNotBlank() }?.let {
-                        Spacer(Modifier.height(4.dp))
-                        Text(stringResource(R.string.player_raw_error, it), style = tv.own.myowntv.ui.theme.stageText(22, 400), color = Color.White.copy(alpha = 0.6f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(0.8f))
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
-                tv.own.myowntv.ui.stage.StageButton(stringResource(R.string.common_retry), onClick = { runPlaybackRetry(onRetry, player::retry) }, modifier = Modifier.focusRequester(retryFocus), icon = MyOwnTVIcon.PLAY, tinted = true)
-            }
+            // A generic channel failure has no overlay of its own: it lives in the bottom bar (with
+            // Retry where the track controls would be), and a compact card below while the controls
+            // auto-hide. Nothing covers the picture or steals the D-pad from the normal controls.
             // A provider wait looks like loading, because that is what it is: the channel is queued behind
             // the panel's own countdown and the engine re-asks by itself. The line under the spinner says
             // why nothing is happening yet, so nobody reaches for Retry (or thinks the channel is dead).
@@ -708,6 +697,36 @@ fun PlayerHud(
                         color = Color.White.copy(alpha = 0.85f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(0.7f),
+                    )
+                }
+            }
+        }
+
+        // Controls hidden on a failed channel: keep a compact, non-focusable reminder on screen.
+        // Pressing OK brings the full bar back (with Retry), and CH±/D-pad already leave the channel.
+        if (error != null && !controlsVisible && blockingRule == null) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 44.dp)
+                    .clip(RoundedCornerShape(16.dp)).background(hudShade(0.62f))
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    stringResource(R.string.player_playback_error),
+                    style = tv.own.myowntv.ui.theme.stageText(24, 700),
+                    color = Color(0xFFFF8A80),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                error?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        it.displayText(),
+                        style = tv.own.myowntv.ui.theme.stageText(21, 400),
+                        color = Color.White.copy(alpha = 0.82f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

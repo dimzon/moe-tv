@@ -55,6 +55,7 @@ import tv.own.myowntv.R
 import tv.own.owntv.core.player.PlayerControl
 import tv.own.owntv.core.player.ControlCluster
 import tv.own.myowntv.ui.components.MyOwnTVIcon
+import tv.own.myowntv.ui.stage.StageButton
 import tv.own.myowntv.ui.theme.OwnTVTheme
 import tv.own.myowntv.ui.theme.animationsOn
 
@@ -268,14 +269,30 @@ internal fun BottomBar(
     onPreviousChannel: (() -> Unit)? = null,
     onOpenDialog: (HudDialog) -> Unit, onPip: (() -> Unit)?, onAudioMode: (() -> Unit)?,
     onMultiview: (() -> Unit)? = null, modifier: Modifier = Modifier,
+    // A failed channel: instead of the track controls (which have no tracks to act on), the media
+    // cluster carries the error and its Retry. Null = the ordinary healthy-channel bar.
+    errorTitle: String? = null,
+    errorDetail: String? = null,
+    errorReason: String? = null,
+    errorSpec: String? = null,
+    errorRaw: String? = null,
+    onRetry: (() -> Unit)? = null,
+    retryFocus: FocusRequester? = null,
 ) {
     // Only whether a sleep timer runs: the countdown itself ticks every second, and this bar must not.
     val sleepLeft = org.koin.compose.koinInject<SleepTimer>().remainingMs.collectAsStateWithLifecycle()
     val sleepRunning by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { sleepLeft.value != null } }
     Dock(modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
         // Band A — the instrument. A live stream has no timeline; its state is the badge, at the
-        // right end of the band, beside the picture it describes.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { LiveStateBadge() }
+        // right end of the band, beside the picture it describes. On a failed channel the band carries
+        // the error and Retry instead, above the controls that stay fully usable.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            if (errorTitle != null) {
+                ErrorPanel(errorTitle, errorDetail, errorReason, errorSpec, errorRaw, onRetry, retryFocus)
+            } else {
+                LiveStateBadge()
+            }
+        }
         Spacer(Modifier.height(10.dp))
         // Band B — the tools. Each cluster hugs its own screen edge and the gap between them is the
         // slack a focused button expands into, so growth is always toward the centre: the left cluster
@@ -292,10 +309,14 @@ internal fun BottomBar(
                     when (control) {
                         PlayerControl.VOLUME ->
                             CtrlButton(volumeIcon(volume), label = stringResource(R.string.player_tool_volume)) { onOpenDialog(HudDialog.VOLUME) }
-                        PlayerControl.SUBTITLES ->
+                        // A failed channel has no tracks to list; the error panel above has taken their
+                        // place, so the menus would only open empty rows.
+                        PlayerControl.SUBTITLES -> if (errorTitle == null) {
                             CtrlButton(MyOwnTVIcon.SUBTITLE, badge = subCount.takeIf { it > 0 }, label = stringResource(R.string.player_tool_subtitles)) { onOpenDialog(HudDialog.SUBS) }
-                        PlayerControl.AUDIO ->
+                        }
+                        PlayerControl.AUDIO -> if (errorTitle == null) {
                             CtrlButton(MyOwnTVIcon.AUDIO, badge = audioCount.takeIf { it > 1 }, label = stringResource(R.string.player_tool_audio)) { onOpenDialog(HudDialog.AUDIO) }
+                        }
                         // Favorite the current channel without leaving the stream (red heart = on,
                         // the same colour the marker has in browse rows).
                         PlayerControl.FAVOURITE -> if (onToggleFavorite != null) {
@@ -385,6 +406,86 @@ internal fun BottomBar(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The failed-channel band: what went wrong, the short technical detail a support report needs, and
+ * Retry, above the controls that stay exactly as usable as on a healthy channel. One line per field
+ * keeps the bar compact at any TV width; the text column shrinks before the button does.
+ */
+@Composable
+private fun ErrorPanel(
+    title: String,
+    detail: String?,
+    reason: String?,
+    spec: String?,
+    raw: String?,
+    onRetry: (() -> Unit)?,
+    retryFocus: FocusRequester?,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = tv.own.myowntv.ui.theme.stageText(22, 700),
+                color = Color(0xFFFF8A80),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            detail?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = tv.own.myowntv.ui.theme.stageText(20, 400),
+                    color = Color.White.copy(alpha = 0.82f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // Plain reason and media spec: short, and the two fields a report usually quotes. Separate
+            // lines keep the separator out of the UI strings translators must maintain.
+            reason?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = tv.own.myowntv.ui.theme.stageText(18, 400),
+                    color = Color.White.copy(alpha = 0.62f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            spec?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = tv.own.myowntv.ui.theme.stageText(18, 400),
+                    color = Color.White.copy(alpha = 0.62f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // The engine's own line stays visible: it is the only version a user can read without adb.
+            raw?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = tv.own.myowntv.ui.theme.stageText(17, 400),
+                    color = Color.White.copy(alpha = 0.45f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onRetry != null) {
+            StageButton(
+                stringResource(R.string.common_retry),
+                onClick = onRetry,
+                modifier = if (retryFocus != null) Modifier.focusRequester(retryFocus) else Modifier,
+                icon = MyOwnTVIcon.PLAY,
+                tinted = true,
+            )
         }
     }
 }
