@@ -1165,10 +1165,38 @@ class LiveViewModel(
         recordLiveHistory(channel, immediate = true)
     }
 
+    private var fallbackZapJob: Job? = null
+
     /** Zap to the neighbouring channel ([delta] = +1 down / -1 up) — see [LiveZapList.next] for how
-     *  the target is chosen. [ensurePlaying], reached through [zapTo], cancels any pending rebuild. */
+     *  the target is chosen. [ensurePlaying], reached through [zapTo], cancels any pending rebuild.
+     *
+     *  The active context can be a one-channel category or a short Favourites rail, and a failed tune
+     *  can leave its id outside that list. CH+/- must still get the viewer off a broken channel, so when
+     *  the context has no neighbour we step through all live channels instead. Only the latest such
+     *  press wins, so a held key cannot queue several loads and tunes. */
     fun zap(delta: Int) {
-        zapList.next(delta)?.let { zapTo(it) }
+        val next = zapList.next(delta)
+        if (next != null) {
+            zapTo(next)
+            return
+        }
+        fallbackZapJob?.cancel()
+        fallbackZapJob = viewModelScope.launch {
+            // The global rail filters hidden channels but not sealed folders, and playChannel refuses
+            // both sealed and subscription channels — a target it rejects would look like another dead
+            // CH press. A failed read must not take the key down with it either.
+            val all = runCatching {
+                val sealed = customize.sealedCategoryIds(MediaType.LIVE).first()
+                channelsInRail(LiveKey.All).filterNot { ch ->
+                    ch.isPaid || tv.own.owntv.core.database.ChannelMembership.allExcluded(ch, sealed)
+                }
+            }.getOrNull() ?: return@launch
+            val target = fallbackZapTarget(all, playingChannel?.id, delta) ?: return@launch
+            // Adopt the list the key just stepped through: the next press is an in-memory step, not
+            // another database read, and the in-player list agrees with where CH+/- actually goes.
+            zapList.armFromBrowse(all, title = null, key = LiveKey.All, categoryId = null)
+            zapTo(target)
+        }
     }
 
     /** When the last CH+/- press moved the channel (elapsedRealtime); null before the first. */
