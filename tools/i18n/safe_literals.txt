@@ -2376,8 +2376,8 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder exhausted — no MediaCodec instance available
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder exhausted: no MediaCodec instance available
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failed before first frame ($why) — rebuild ${tune.decoderRebuilds} in ${delayMs}ms
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failure before first frame — rebuild ${tune.decoderRebuilds} in ${delayMs}ms
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder rebuild ($why) — rebuild ${tune.decoderRebuilds} in ${delayMs}ms
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder rebuild — ${tune.decoderRebuilds} in ${delayMs}ms: $why
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	discontinuitySeq=${manifest.mediaPlaylist.discontinuitySequence}
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	distinct segments on this load
 2	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	elapsedMs=${android.os.SystemClock.elapsedRealtime() - startedAt}
@@ -2448,6 +2448,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	play() failed: ${it.message}
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	playback healthy for ${HEALTHY_MS}ms — reconnect ladder reset
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	playback kept re-buffering ($detail)
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	playback kept re-buffering with media buffered ($detail)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	player stale (load_control was=$builtLoadControl want=$wanted, hw decoding was=$builtHwDecoding want=$hwDecodingEnabled) — rebuilding player
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	player_error code=${error.errorCodeName} hasPlayed=${tune.hasPlayed}
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	playing — READY, spinner cleared, stallWatchdog cancelled
@@ -2469,7 +2470,9 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	provider refuses its own signed segment URLs — ExoPlayer cannot re-sign them; handing this
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	provider still refusing after ${tune.providerBackOffs} waits — letting the failure through
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer burst ($detail) verdict=progressing
-1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) with no pre-buffer — giving up on ExoPlayer for this stream
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer burst ($detail) verdict=rewind — waiting for the feed to move on
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) with media buffered — decoder stall, rebuilding
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) — no decoder rebuild left, giving up on ExoPlayer for this stream
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) — this stream can't reach its pre-buffer, reopening without one
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	ready
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	ready_no_frame

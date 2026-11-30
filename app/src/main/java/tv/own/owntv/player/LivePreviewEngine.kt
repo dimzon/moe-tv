@@ -1155,10 +1155,11 @@ class LivePreviewEngine(
      * [progressWatchdog] only samples while `STATE_READY` is current and resets its counters whenever a
      * poll misses one — so a flap this fast resets both faster than either can arm.
      *
-     * The response is graded: first drop the pre-roll for this stream and reopen it (which is the actual
-     * cause, and keeps the channel on ExoPlayer with its captions and audio tracks intact); if it still
-     * flaps with no pre-roll, the stream simply cannot sustain playback here, so fail the load and let
-     * the tune controller's ladder retry it in TS / give up.
+     * The response is graded: a backwards jump of seconds is the feed replaying an old fragment, which
+     * other players do too and which usually lets go — wait for it instead of failing; a pre-roll that
+     * can't be reached is dropped and the stream reopened without one (which keeps captions/audio); a
+     * frozen decoder with media still buffered gets a fresh codec and surface; only a starved feed with
+     * no rescue left fails the load and lets the tune controller's ladder retry in TS / give up.
      */
     private fun noteRebufferFlap() {
         if (tune.prerollRetunePending) return
@@ -1178,6 +1179,13 @@ class LivePreviewEngine(
         val detail = "$count re-buffers in ${decision.elapsedMs}ms, position advanced ${decision.advancedMs}ms, " +
             "required=${decision.requiredProgressMs}ms buffered=$bufferedMs"
         resetRebufferFlapWindow()
+        // The feed replayed a few seconds of the same fragment: a live-restreamer quirk seen in other
+        // players too, and it usually lets go after a handful of repeats. It is not a dead channel, so
+        // leave the load alone — the tune controller's deadline still ends one that rewinds forever.
+        if (decision.rewound) {
+            LiveDiagnosticsLog.event("re-buffer burst ($detail) verdict=rewind — waiting for the feed to move on")
+            return
+        }
         // A channel that re-buffers often but still moves forward is merely choppy — that's the reconnect
         // ladder's business, not this. Only "many re-buffers, almost no playback" counts as a flap.
         if (!decision.starved) {
@@ -1191,7 +1199,18 @@ class LivePreviewEngine(
             dropPrerollAndReopen(url)
             return
         }
-        LiveDiagnosticsLog.event("re-buffer flap ($detail) with no pre-buffer — giving up on ExoPlayer for this stream")
+        // Plenty buffered and no forward or backward motion at all: the feed is not the problem, the
+        // renderer is. Give it the same bounded fresh-player/fresh-surface recovery a decoder that dies
+        // before its first frame gets. Once those rebuilds are spent, fall through to the honest
+        // failure so the tune controller can still climb the format ladder and give up on time.
+        if (RebufferFlapPolicy.rendererStalled(bufferedMs, decision.requiredProgressMs) &&
+            LiveStartRungs.decoderRebuildDelayMs(tune.decoderRebuilds) != null
+        ) {
+            LiveDiagnosticsLog.event("re-buffer flap ($detail) with media buffered — decoder stall, rebuilding")
+            rebuildDecoderAndRetry("playback kept re-buffering with media buffered ($detail)")
+            return
+        }
+        LiveDiagnosticsLog.event("re-buffer flap ($detail) — no decoder rebuild left, giving up on ExoPlayer for this stream")
         failLoad("playback kept re-buffering ($detail)")
     }
 
@@ -2829,7 +2848,8 @@ class LivePreviewEngine(
     }
 
     /**
-     * Recovery from a decoder that died **before the first frame**.
+     * Recovery from a wedged decoder — one that died **before the first frame**, or one that froze
+     * **mid-stream** with the buffer still full (see [noteRebufferFlap]).
      *
      * Observed on Realtek TVs with 4K HEVC raw-TS: the codec is created, `format_supported=YES`, and
      * ~1.5s later `MediaCodec.dequeueOutputBuffer` throws IllegalStateException — `Decoder failed:
@@ -2847,8 +2867,8 @@ class LivePreviewEngine(
         if (currentUrl == null) return
         val delayMs = LiveStartRungs.decoderRebuildDelayMs(tune.decoderRebuilds) ?: return
         tune.decoderRebuilds++
-        LiveDiagnosticsLog.event("decoder failed before first frame ($why) — rebuild ${tune.decoderRebuilds} in ${delayMs}ms")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "decoder failure before first frame — rebuild ${tune.decoderRebuilds} in ${delayMs}ms")
+        LiveDiagnosticsLog.event("decoder rebuild ($why) — rebuild ${tune.decoderRebuilds} in ${delayMs}ms")
+        android.util.Log.w(LiveDiagnosticsLog.TAG, "decoder rebuild — ${tune.decoderRebuilds} in ${delayMs}ms: $why")
         rebuildDecoderAndSurface(delayMs)
     }
 
