@@ -1939,6 +1939,8 @@
 1	uri	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	android.resource://${context.packageName}/${AppIconSwitcher.applied(context).banner}
 1	protocol	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	catprog:${entry.key}:${channel.id}
 1	protocol	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	catrow:${entry.key}
+1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	channel logo write failed id=$channelId
+1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	channel logo written id=$channelId
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	deletePlatformRow failed id=$id
 2	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	ensureChannel publish failed
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	ensureChannel published id=$channelId browsableRequest=$requestBrowsable
@@ -1958,6 +1960,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	publishProgram insert returned null ${channel.id}
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	publishProgram update failed ${channel.id}
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	requestChannelBrowsable failed
+1	technical	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	rw
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	syncCategories categories=${desiredRows.size} cards=${desiredPrograms.size}
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	syncFavorites channelId=$channelId cards=${favorites.size}
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	syncLocked channelId=$channelId pinned=${ordered.size}

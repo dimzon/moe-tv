@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
@@ -492,6 +494,11 @@ class TvHomePublisher(
                 if (previewChannel != null) {
                     runCatching { channelHelper.updatePreviewChannel(existing.providerProgramId, previewChannel) }
                 }
+                // Re-assert the row icon on every sync: a category/favourites row is a raw Channel and
+                // never got one, and an asset written earlier can be missing after a TvProvider reset.
+                // `updatePreviewChannel` rewrites it only when the logo URI changed, so it cannot heal
+                // those rows by itself.
+                writeChannelLogo(existing.providerProgramId)
                 // The launcher hides rows that are not browsable. The compat request is idempotent
                 // and no-ops below API 26.
                 if (requestBrowsable) requestBrowsable(existing.providerProgramId)
@@ -516,6 +523,11 @@ class TvHomePublisher(
             }.getOrElse { logW("ensureChannel publish failed", it); -1L }
         }
         if (channelId <= 0L) return null
+        // The launcher draws the row header from the channel's logo asset. `PreviewChannelHelper`
+        // writes it only for the pinned PreviewChannel row; category and favourites rows are inserted
+        // as raw Channels, so without this they have no icon and an Android TV launcher that does not
+        // fall back to the app icon shows an empty circle.
+        writeChannelLogo(channelId)
 
         val row = (existing ?: TvProviderProgramEntity(
             surface = surface,
@@ -619,6 +631,34 @@ class TvHomePublisher(
     private fun safeLogoUri(raw: String?): Uri? {
         val value = raw?.trim().orEmpty()
         return if (value.startsWith("http://") || value.startsWith("https://")) value.toUri() else null
+    }
+
+    /**
+     * Writes the app's current banner into the channel's [TvContractCompat.Channels.Logo] asset — the
+     * image the launcher shows to the left of the row. This is not a column: the asset lives at
+     * `content://android.media.tv/channel/<id>/logo` and is the only app-controlled source of the row
+     * icon. [PreviewChannelHelper] writes it only for the pinned PreviewChannel row and only when the
+     * logo URI changes; category and favourites rows are raw Channels, and a lost asset would never be
+     * restored otherwise. Failures are logged, never thrown: a TV without a writable logo asset must
+     * still get its row.
+     */
+    private fun writeChannelLogo(channelId: Long) {
+        if (channelId <= 0L) return
+        val banner = AppIconSwitcher.applied(context).banner
+        val bitmap = runCatching { BitmapFactory.decodeResource(context.resources, banner) }.getOrNull() ?: return
+        val uri = TvContractCompat.buildChannelLogoUri(channelId)
+        // The documented way to write Channels.Logo is an asset file opened "rw". PreviewChannelHelper
+        // uses a plain output stream instead; vendor TvProviders implement one or the other, so try
+        // both before giving up.
+        val written = runCatching {
+            resolver.openAssetFileDescriptor(uri, "rw")?.use { fd ->
+                fd.createOutputStream()?.use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) } ?: false
+            } ?: false
+        }.getOrElse { false } || runCatching {
+            resolver.openOutputStream(uri)?.use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) } ?: false
+        }.getOrElse { false }
+        bitmap.recycle()
+        if (written) logD("channel logo written id=$channelId") else logW("channel logo write failed id=$channelId")
     }
 
     private fun stableGroupId(key: String): Long {
