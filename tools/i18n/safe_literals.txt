@@ -36,6 +36,7 @@
 1	log	app/src/main/java/tv/own/myowntv/MainActivity.kt	onNewIntent deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}
 1	compiler	app/src/main/java/tv/own/myowntv/MyOwnTVApp.kt	DEPRECATION
 1	file-path	app/src/main/java/tv/own/myowntv/MyOwnTVApp.kt	image_cache
+1	performance	app/src/main/java/tv/own/myowntv/MyOwnTVApp.kt	ip-probe-scheduled
 1	performance	app/src/main/java/tv/own/myowntv/MyOwnTVApp.kt	koin-started
 3	empty	app/src/main/java/tv/own/myowntv/core/i18n/LocalizedContent.kt	\0
 1	empty	app/src/main/java/tv/own/myowntv/features/autostart/AutoStart.kt	\0
@@ -1132,6 +1133,20 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/network/ExtraTrustAnchors.kt	X.509
 1	log	app/src/main/java/tv/own/owntv/core/network/FirstRead.kt	$name setting not read after ${timeoutMs}ms; going on without it
 1	log	app/src/main/java/tv/own/owntv/core/network/FirstRead.kt	OwnTV-Network
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	$ASSET unreadable — shipping no host probing
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	$host not probed after ${timeoutMs}ms — going on unranked
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	HostIpProber
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	ProbeHosts
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	best $ip of $host failed to connect — re-probing
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	host probe failed
+1	json	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	hosts
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	probe $host: ${reachable.size}/${addresses.size} reachable, best=${reachable.first().hostAddress}
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	probe $host: 0/${addresses.size} IPs reachable — serving the plain DNS order
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	probe host list is malformed — shipping no host probing
+1	file-path	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	probe_hosts.json
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	re-probe $host failed
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	resolve $host failed — keeping no ranking
+1	log	app/src/main/java/tv/own/owntv/core/network/HostIpProber.kt	resolve $host returned no addresses — keeping no ranking
 1	log	app/src/main/java/tv/own/owntv/core/network/HttpClient.kt	\0
 1	log	app/src/main/java/tv/own/owntv/core/network/HttpClient.kt	$1***@
 1	log	app/src/main/java/tv/own/owntv/core/network/HttpClient.kt	$1=***

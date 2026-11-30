@@ -25,15 +25,43 @@ val dataModule = module {
     // Live snapshot of the global proxy. Backs OkHttp's ProxySelector/Authenticator,
     // so the proxy can be toggled at runtime without rebuilding the singleton OkHttpClient below.
     single { tv.own.owntv.core.network.ProxyConfigHolder(get<tv.own.owntv.core.settings.SettingsRepository>().proxyConfig) }
+    // The PEM roots the app's clients trust. One instance, shared by the clients below and by the
+    // host prober, so a probe passes exactly the TLS handshake a real request would.
+    single {
+        tv.own.owntv.core.network.ExtraTrustAnchors(
+            androidContext().resources.openRawResource(tv.own.myowntv.R.raw.isrg_extra_roots),
+        )
+    }
+    // Latency ranking of the well-known hosts in assets/probe_hosts.json (rutube.ru, bl.rutube.ru,
+    // pic.rtbcdn.ru): a provider edge domain serves several IPs and an ISP can blackhole one of
+    // them while the others work, so each IP gets probed (TCP + TLS) at startup and the Dns serves
+    // the fastest-first order. The resolve lambda reads the DnsConfigHolder lazily — the holder
+    // itself takes this prober, so probes resolve through the very DNS the app uses.
+    single {
+        tv.own.owntv.core.network.HostIpProber(
+            hosts = tv.own.owntv.core.network.ProbeHosts.load(androidContext()),
+            resolve = { host -> get<tv.own.owntv.core.network.DnsConfigHolder>().resolveBase(host) },
+            probe = tv.own.owntv.core.network.HostIpProber.tcpTlsProbe(
+                get<tv.own.owntv.core.network.ExtraTrustAnchors>().sslSocketFactory,
+            ),
+            scope = kotlinx.coroutines.CoroutineScope(
+                kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+            ),
+        )
+    }
     // Live snapshot of the global custom DNS (plain UDP or DoH). Same pattern as proxy — reads the
     // live DataStore snapshot so DNS can be toggled without rebuilding the OkHttpClient singleton.
-    single { tv.own.owntv.core.network.DnsConfigHolder(get<tv.own.owntv.core.settings.SettingsRepository>().dnsConfig) }
+    // The prober rides along: known hosts are served ranked-best-first before this routing runs.
+    single {
+        tv.own.owntv.core.network.DnsConfigHolder(
+            get<tv.own.owntv.core.settings.SettingsRepository>().dnsConfig,
+            prober = get<tv.own.owntv.core.network.HostIpProber>(),
+        )
+    }
     single {
         val proxyHolder = get<tv.own.owntv.core.network.ProxyConfigHolder>()
         val dnsHolder = get<tv.own.owntv.core.network.DnsConfigHolder>()
-        val trust = tv.own.owntv.core.network.ExtraTrustAnchors(
-            androidContext().resources.openRawResource(tv.own.myowntv.R.raw.isrg_extra_roots),
-        )
+        val trust = get<tv.own.owntv.core.network.ExtraTrustAnchors>()
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)  // fast fail on dead host
             .readTimeout(20, TimeUnit.SECONDS)    // detect mid-sync disconnect quickly
@@ -47,6 +75,10 @@ val dataModule = module {
             // Global custom DNS: a Dns that reads the live snapshot so the DNS server can be changed
             // at runtime without rebuilding this singleton client. Off = system DNS = exact prior behavior.
             .dns(dnsHolder.dns)
+            // Feed connection failures of ranked hosts back to the prober: a best IP that died
+            // mid-session drops its ranking and gets re-probed, instead of winning every connection
+            // until restart. Derived clients (streaming, players) inherit this via newBuilder().
+            .eventListener(tv.own.owntv.core.network.ProberFailoverListener(get<tv.own.owntv.core.network.HostIpProber>()))
             // Platform trust plus the Let's Encrypt roots older/current devices lack. Clients
             // derived with newBuilder() (streaming, players) inherit it.
             .sslSocketFactory(trust.sslSocketFactory, trust.trustManager)

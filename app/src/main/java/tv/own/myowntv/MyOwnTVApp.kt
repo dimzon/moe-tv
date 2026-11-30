@@ -167,6 +167,13 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
         // which is exactly the work that must not sit on the main thread before the first frame.
         // appScope is IO; start() only schedules the checks, it needs no UI state.
         appScope.launch { runCatching { GlobalContext.get().get<AutoRefresh>().start(appScope) } }
+        // Rank the well-known hosts' IPs once per launch (assets/probe_hosts.json): the prober
+        // resolves them through the app's own DNS, probes every IP (TCP + TLS) and orders them
+        // fastest-first; DnsConfigHolder.dns serves known hosts in that order, so a blackholed
+        // edge IP — forum-reported bl.rutube.ru outage — never wins the first connection.
+        // Fire-and-forget on IO; a lookup arriving before the result waits a bounded moment.
+        appScope.launch { runCatching { GlobalContext.get().get<tv.own.owntv.core.network.HostIpProber>().probeAll() } }
+        Perf.stamp("ip-probe-scheduled")
         // Reminders used to be an eager Koin singleton, so their Flow subscription and alarm re-arm
         // ran during startKoin on main, competing with the splash's own DB open. Keep the re-arm on
         // every launch, just move it off the launch path.

@@ -84,6 +84,8 @@ class DnsConfigHolder(
      *  for the stored setting's first read — see [FirstRead]. */
     initialConfig: DnsConfig? = null,
     private val fallbackToSystem: Boolean = true,
+    /** Latency ranking of the well-known hosts (see [HostIpProber]). Null = the feature is off. */
+    private val prober: HostIpProber? = null,
 ) {
 
     @Volatile
@@ -111,23 +113,40 @@ class DnsConfigHolder(
     fun snapshot(): DnsConfig = current
 
     /**
-     * The [Dns] implementation fed to OkHttpClient.Builder. On every lookup it reads
-     * the live [current] snapshot and routes to the appropriate backend, falling back
-     * to system DNS when custom DNS is disabled or errors occur.
+     * The [Dns] implementation fed to OkHttpClient.Builder. A host with a latency ranking
+     * ([HostIpProber]) is served best-IP-first; everything else reads the live [current] snapshot
+     * and routes to the appropriate backend, falling back to system DNS when custom DNS is
+     * disabled or errors occur.
      */
     val dns: Dns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
-            firstRead.await()
-            val cfg = current
-            if (!cfg.dohUsable && !cfg.plainUsable) return Dns.SYSTEM.lookup(hostname)
-            // The stream pool is emptied on every live stop, so each zap opens a new connection and
-            // asks again; a minute's memory keeps the lookup off the zap.
-            val key = "${cfg.dohUrl}|${cfg.host}:${cfg.port}|$hostname"
-            cache.get(key)?.let { return it }
-            val result = if (cfg.dohUsable) resolveViaDoH(hostname, cfg.dohUrl) else resolveViaUdp(hostname, cfg.host, cfg.port)
-            cache.put(key, result)
-            return result
+            if (prober?.knows(hostname) == true) {
+                prober.awaitFirst(hostname, HostIpProber.PROBE_GATE_MS)
+                prober.order(hostname)?.let { return it }
+                // Nothing ranked — the first probe is still running past the gate, the resolve
+                // failed, or a re-probe is in flight. The plain path below is the pre-feature
+                // behavior, unchanged.
+            }
+            return resolveBase(hostname)
         }
+    }
+
+    /**
+     * The resolution every lookup used to do, now shared with [HostIpProber]'s probes: custom DNS
+     * (DoH or plain UDP) when enabled, system DNS otherwise, with the usual fallbacks and the
+     * minute's cache. Waits for the settings' first read, as [lookup] always did.
+     */
+    fun resolveBase(hostname: String): List<InetAddress> {
+        firstRead.await()
+        val cfg = current
+        if (!cfg.dohUsable && !cfg.plainUsable) return Dns.SYSTEM.lookup(hostname)
+        // The stream pool is emptied on every live stop, so each zap opens a new connection and
+        // asks again; a minute's memory keeps the lookup off the zap.
+        val key = "${cfg.dohUrl}|${cfg.host}:${cfg.port}|$hostname"
+        cache.get(key)?.let { return it }
+        val result = if (cfg.dohUsable) resolveViaDoH(hostname, cfg.dohUrl) else resolveViaUdp(hostname, cfg.host, cfg.port)
+        cache.put(key, result)
+        return result
     }
 
     /**
