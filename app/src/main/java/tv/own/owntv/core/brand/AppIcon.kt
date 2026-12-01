@@ -1,5 +1,6 @@
 package tv.own.owntv.core.brand
 
+import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import tv.own.myowntv.R
@@ -18,22 +19,29 @@ enum class AppIcon(
     @DrawableRes val mark: Int,
     /** The simpler drawing for 32 dp and below. */
     @DrawableRes val markSmall: Int,
-    /** 320×180 Android TV banner, also the logo of the TV home-screen channel. */
+    /** 320×180 Android TV banner: the app's tile on the TV home screen (the manifest's `android:banner`). */
     @DrawableRes val banner: Int,
+    /**
+     * The round launcher icon. The TV home screen shows it as the logo of a channel row, so the row
+     * must use this and not [banner]: the banner is 16:9 and belongs to the app tile, not the row.
+     */
+    @DrawableRes val launcher: Int,
+    /** Flat colour behind the launcher icon; below API 26 it is also the fallback tile of the round icon. */
+    @ColorRes val tile: Int,
     /** ARGB of the wordmark's "TV" on a dark surface. */
     val accent: Long,
 ) {
-    PETROL("Petrol", R.string.app_icon_petrol, R.drawable.owntv_mark_petrol, R.drawable.owntv_mark_small_petrol, R.drawable.owntv_banner_petrol, 0xFF5CC2BC),
-    SUNFLOWER("Sunflower", R.string.app_icon_sunflower, R.drawable.owntv_mark_sunflower, R.drawable.owntv_mark_small_sunflower, R.drawable.owntv_banner_sunflower, 0xFFFFD24D),
-    COBALT("Cobalt", R.string.app_icon_cobalt, R.drawable.owntv_mark_cobalt, R.drawable.owntv_mark_small_cobalt, R.drawable.owntv_banner_cobalt, 0xFF8AAAFF),
-    TOMATO("Tomato", R.string.app_icon_tomato, R.drawable.owntv_mark_tomato, R.drawable.owntv_mark_small_tomato, R.drawable.owntv_banner_tomato, 0xFFFF9C84),
-    BOARD("Board", R.string.app_icon_board, R.drawable.owntv_mark_board, R.drawable.owntv_mark_small_board, R.drawable.owntv_banner_board, 0xFF52DBC8),
-    EGGSHELL("", R.string.app_icon_eggshell, R.drawable.owntv_mark_eggshell, R.drawable.owntv_mark_small_eggshell, R.drawable.owntv_banner_eggshell, 0xFF86D3DB),
-    OLIVE("Olive", R.string.app_icon_olive, R.drawable.owntv_mark_olive, R.drawable.owntv_mark_small_olive, R.drawable.owntv_banner_olive, 0xFFA5CC4E),
-    OLIVE_CREAM("OliveCream", R.string.app_icon_olive_cream, R.drawable.owntv_mark_olive_cream, R.drawable.owntv_mark_small_olive_cream, R.drawable.owntv_banner_olive_cream, 0xFFA5CC4E),
+    PETROL("Petrol", R.string.app_icon_petrol, R.drawable.owntv_mark_petrol, R.drawable.owntv_mark_small_petrol, R.drawable.owntv_banner_petrol, R.mipmap.owntv_icon_petrol, R.color.owntv_icon_bg_petrol, 0xFF5CC2BC),
+    SUNFLOWER("Sunflower", R.string.app_icon_sunflower, R.drawable.owntv_mark_sunflower, R.drawable.owntv_mark_small_sunflower, R.drawable.owntv_banner_sunflower, R.mipmap.owntv_icon_sunflower, R.color.owntv_icon_bg_sunflower, 0xFFFFD24D),
+    COBALT("Cobalt", R.string.app_icon_cobalt, R.drawable.owntv_mark_cobalt, R.drawable.owntv_mark_small_cobalt, R.drawable.owntv_banner_cobalt, R.mipmap.owntv_icon_cobalt, R.color.owntv_icon_bg_cobalt, 0xFF8AAAFF),
+    TOMATO("Tomato", R.string.app_icon_tomato, R.drawable.owntv_mark_tomato, R.drawable.owntv_mark_small_tomato, R.drawable.owntv_banner_tomato, R.mipmap.owntv_icon_tomato, R.color.owntv_icon_bg_tomato, 0xFFFF9C84),
+    BOARD("Board", R.string.app_icon_board, R.drawable.owntv_mark_board, R.drawable.owntv_mark_small_board, R.drawable.owntv_banner_board, R.mipmap.owntv_icon_board, R.color.owntv_icon_bg_board, 0xFF52DBC8),
+    EGGSHELL("", R.string.app_icon_eggshell, R.drawable.owntv_mark_eggshell, R.drawable.owntv_mark_small_eggshell, R.drawable.owntv_banner_eggshell, R.mipmap.owntv_icon_eggshell, R.color.owntv_icon_bg_eggshell, 0xFF86D3DB),
+    OLIVE("Olive", R.string.app_icon_olive, R.drawable.owntv_mark_olive, R.drawable.owntv_mark_small_olive, R.drawable.owntv_banner_olive, R.mipmap.owntv_icon_olive, R.color.owntv_icon_bg_olive, 0xFFA5CC4E),
+    OLIVE_CREAM("OliveCream", R.string.app_icon_olive_cream, R.drawable.owntv_mark_olive_cream, R.drawable.owntv_mark_small_olive_cream, R.drawable.owntv_banner_olive_cream, R.mipmap.owntv_icon_olive_cream, R.color.owntv_icon_bg_olive_cream, 0xFFA5CC4E),
 
     // Pixel, drawn by `render_brand.py stage`: the TV set as a dot matrix.
-    PIXEL("Pixel", R.string.app_icon_pixel, R.drawable.owntv_mark_pixel, R.drawable.owntv_mark_small_pixel, R.drawable.owntv_banner_pixel, 0xFF52DBC8);
+    PIXEL("Pixel", R.string.app_icon_pixel, R.drawable.owntv_mark_pixel, R.drawable.owntv_mark_small_pixel, R.drawable.owntv_banner_pixel, R.mipmap.owntv_icon_pixel, R.color.owntv_icon_bg_pixel, 0xFF52DBC8);
 
     /**
      * Whether the drawing at this size is the flip card, whose play triangle sits exactly where

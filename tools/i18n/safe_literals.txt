@@ -1936,7 +1936,6 @@
 1	compiler	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	RestrictedApi
 1	technical	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	SHA-256
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	TvHomePublisher
-1	uri	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	android.resource://${context.packageName}/${AppIconSwitcher.applied(context).banner}
 1	protocol	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	catprog:${entry.key}:${channel.id}
 1	protocol	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	catrow:${entry.key}
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	channel logo write failed id=$channelId

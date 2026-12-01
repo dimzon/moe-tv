@@ -6,9 +6,13 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.tvprovider.media.tv.Channel
 import androidx.tvprovider.media.tv.PreviewChannel
@@ -30,6 +34,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import tv.own.myowntv.R
 import tv.own.owntv.core.CoreBuildInfo
+import tv.own.owntv.core.brand.AppIcon
 import tv.own.owntv.core.brand.AppIconSwitcher
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
@@ -110,6 +115,10 @@ class TvHomePublisher(
         private const val CHANNEL_STABLE_KEY = "pinned-live"
         private const val FAVORITES_STABLE_KEY = "favorites-live"
         private const val MAX_PINNED = 30
+        /** Channel logo asset size: the launcher scales it down to the round row badge. */
+        private const val CHANNEL_LOGO_PX = 240
+        /** The adaptive icon's foreground covers 0.76 of its 108 dp canvas. */
+        private const val ADAPTIVE_ICON_MARK_SCALE = 0.76f
     }
 
     private suspend fun enabled(): Boolean =
@@ -464,15 +473,16 @@ class TvHomePublisher(
                 .build()
                 .toContentValues()
         } else null
-        // Same idea for the pinned row: its title/description/logo must follow the current locale and
+        // Same idea for the pinned row: its title and description must follow the current locale and
         // branding, so an existing row is updated rather than left with whatever it was first given.
+        // The row icon is not set here: every surface gets it from writeChannelLogo below, because
+        // PreviewChannelHelper can only store a decodable bitmap and the banner is the wrong asset.
         val previewChannel = if (surface != TvProviderSurface.CATEGORY_ROW && surface != TvProviderSurface.FAVORITES_LIVE) {
             PreviewChannel.Builder()
                 .setDisplayName(displayName)
                 .setDescription(description)
                 .setAppLinkIntentUri(appLink)
                 .setInternalProviderId(internalId)
-                .setLogo("android.resource://${context.packageName}/${AppIconSwitcher.applied(context).banner}".toUri())
                 .build()
         } else null
         if (existing?.providerProgramId != null) {
@@ -494,10 +504,9 @@ class TvHomePublisher(
                 if (previewChannel != null) {
                     runCatching { channelHelper.updatePreviewChannel(existing.providerProgramId, previewChannel) }
                 }
-                // Re-assert the row icon on every sync: a category/favourites row is a raw Channel and
-                // never got one, and an asset written earlier can be missing after a TvProvider reset.
-                // `updatePreviewChannel` rewrites it only when the logo URI changed, so it cannot heal
-                // those rows by itself.
+                // Re-assert the row icon on every sync: the logo is an asset, not a column, and it can
+                // be missing after a TvProvider reset. `updatePreviewChannel` does not touch it at all
+                // now that the logo URI is gone from the PreviewChannel.
                 writeChannelLogo(existing.providerProgramId)
                 // The launcher hides rows that are not browsable. The compat request is idempotent
                 // and no-ops below API 26.
@@ -524,9 +533,8 @@ class TvHomePublisher(
         }
         if (channelId <= 0L) return null
         // The launcher draws the row header from the channel's logo asset. `PreviewChannelHelper`
-        // writes it only for the pinned PreviewChannel row; category and favourites rows are inserted
-        // as raw Channels, so without this they have no icon and an Android TV launcher that does not
-        // fall back to the app icon shows an empty circle.
+        // cannot supply it (the round icon is an adaptive-icon resource, not a bitmap it can decode),
+        // so every surface — pinned, favourites and raw category Channels alike — gets it here.
         writeChannelLogo(channelId)
 
         val row = (existing ?: TvProviderProgramEntity(
@@ -634,18 +642,16 @@ class TvHomePublisher(
     }
 
     /**
-     * Writes the app's current banner into the channel's [TvContractCompat.Channels.Logo] asset — the
-     * image the launcher shows to the left of the row. This is not a column: the asset lives at
-     * `content://android.media.tv/channel/<id>/logo` and is the only app-controlled source of the row
-     * icon. [PreviewChannelHelper] writes it only for the pinned PreviewChannel row and only when the
-     * logo URI changes; category and favourites rows are raw Channels, and a lost asset would never be
-     * restored otherwise. Failures are logged, never thrown: a TV without a writable logo asset must
-     * still get its row.
+     * Writes the app's round launcher icon into the channel's [TvContractCompat.Channels.Logo] asset —
+     * the image the launcher shows in the round badge at the start of the row. This is not a column:
+     * the asset lives at `content://android.media.tv/channel/<id>/logo` and is the only app-controlled
+     * source of the row icon. It must be [AppIcon.launcher], never [AppIcon.banner]: the banner is the
+     * 16:9 app tile and looks wrong inside the row's circle. Failures are logged, never thrown: a TV
+     * without a writable logo asset must still get its row.
      */
     private fun writeChannelLogo(channelId: Long) {
         if (channelId <= 0L) return
-        val banner = AppIconSwitcher.applied(context).banner
-        val bitmap = runCatching { BitmapFactory.decodeResource(context.resources, banner) }.getOrNull() ?: return
+        val bitmap = channelLogoBitmap() ?: return
         val uri = TvContractCompat.buildChannelLogoUri(channelId)
         // The documented way to write Channels.Logo is an asset file opened "rw". PreviewChannelHelper
         // uses a plain output stream instead; vendor TvProviders implement one or the other, so try
@@ -659,6 +665,41 @@ class TvHomePublisher(
         }.getOrElse { false }
         bitmap.recycle()
         if (written) logD("channel logo written id=$channelId") else logW("channel logo write failed id=$channelId")
+    }
+
+    /**
+     * The round launcher icon in the applied colour, drawn into a square bitmap with transparent
+     * corners — the shape the TV launcher's row badge expects. Above API 26 the framework's
+     * AdaptiveIconDrawable paints the adaptive icon; the extra circle only makes vendor implementations
+     * that return unmasked layers round. Below API 26 there is no adaptive icon, so the same tile is
+     * composed from [AppIcon.tile] and the flat mark.
+     */
+    private fun channelLogoBitmap(): Bitmap? {
+        val icon = AppIconSwitcher.applied(context)
+        val size = CHANNEL_LOGO_PX
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val launcher = runCatching { ContextCompat.getDrawable(context, icon.launcher) }.getOrNull()
+        if (launcher != null) {
+            launcher.setBounds(0, 0, size, size)
+            launcher.draw(canvas)
+        } else {
+            val tile = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ContextCompat.getColor(context, icon.tile) }
+            canvas.drawCircle(size / 2f, size / 2f, size / 2f, tile)
+            val mark = runCatching { ContextCompat.getDrawable(context, icon.mark) }.getOrNull() ?: return null
+            val inset = ((size * (1f - ADAPTIVE_ICON_MARK_SCALE)) / 2f).toInt()
+            mark.setBounds(inset, inset, size - inset, size - inset)
+            mark.draw(canvas)
+        }
+        // DST_IN keeps the icon and drops everything outside the circle, so the corners stay
+        // transparent whichever mask the framework applied.
+        canvas.drawCircle(
+            size / 2f,
+            size / 2f,
+            size / 2f,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) },
+        )
+        return bitmap
     }
 
     private fun stableGroupId(key: String): Long {
