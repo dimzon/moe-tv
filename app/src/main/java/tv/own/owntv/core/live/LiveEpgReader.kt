@@ -8,6 +8,7 @@ import tv.own.owntv.core.customize.SectionCustomizations
 import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
+import tv.own.owntv.core.epg.EpgDedupe
 import tv.own.owntv.core.epg.EpgShift
 import tv.own.owntv.core.parser.XtEpgEntry
 
@@ -65,7 +66,7 @@ class LiveEpgReader(private val epgDao: EpgDao) {
             val shift = EpgShift.minutesFor(cust, ch, globalShiftMinutes)
             if (epgKey != null) {
                 val at = EpgShift.toStored(nowMs, shift)
-                val rows = epgDao.upcoming(epgKey, at, UPCOMING_LIMIT).first()
+                val rows = EpgDedupe.collapse(epgDao.upcoming(epgKey, at, UPCOMING_LIMIT).first())
                 val nowProg = rows.onAirAt(at)
                 val future = rows.filter { it.startMs > (nowProg?.startMs ?: 0) }
                 val nextProg = future.firstOrNull()
@@ -131,7 +132,7 @@ class LiveEpgReader(private val epgDao: EpgDao) {
                 .chunked(400)
                 .flatMap { keys ->
                     chunks++
-                    epgDao.programmeSummariesForChannels(keys, at, at + 1)
+                    EpgDedupe.collapse(epgDao.programmeSummariesForChannels(keys, at, at + 1))
                 }
                 .groupBy { it.epgChannelId }
             for ((channelId, epgKey, _) in group) {
@@ -188,7 +189,7 @@ class LiveEpgReader(private val epgDao: EpgDao) {
         // instant and move what comes back, or the card would disagree with the archive it describes.
         val shift = EpgShift.minutesFor(cust, ch, globalShiftMinutes)
         val at = EpgShift.toStored(atMs, shift)
-        val rows = epgDao.upcoming(epgKey, at, UPCOMING_LIMIT).first()
+        val rows = EpgDedupe.collapse(epgDao.upcoming(epgKey, at, UPCOMING_LIMIT).first())
         val playing = rows.onAirAt(at)
         val then = rows.firstOrNull { it.startMs > (playing?.startMs ?: 0) }
         if (playing == null && then == null) return@withContext null

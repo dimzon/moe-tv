@@ -75,6 +75,7 @@ class EpgViewModel(
     /** "Recently watched" in the category list reads the same history Live TV does. */
     private val historyDao: tv.own.owntv.core.database.dao.HistoryDao,
     private val reminderManager: tv.own.owntv.core.reminder.ReminderManager,
+    private val reminderReconciler: tv.own.owntv.core.reminder.ReminderShiftReconciler,
 ) : ViewModel() {
 
     /** The categories' search text, held here so it survives the player (see LiveViewModel). */
@@ -388,9 +389,14 @@ class EpgViewModel(
     fun toggleReminder(channel: ChannelEntity, programme: EpgProgrammeEntity) {
         viewModelScope.launch {
             reminderFor(channel, programme)?.let { reminderManager.dismiss(it.id); return@launch }
+            // Rows reaching the UI are already on the viewer's clock. Keep the unshifted source
+            // instants too, so changing the guide offset can re-anchor the alarm.
+            val shift = tv.own.owntv.core.epg.EpgShift.minutesFor(custom.value, channel, epgOffset.value)
             reminderManager.add(
                 channel.id, programme.title,
                 programme.startMs, programme.stopMs, reminderLeadMinutes.value,
+                sourceStartMs = tv.own.owntv.core.epg.EpgShift.toStored(programme.startMs, shift),
+                sourceStopMs = tv.own.owntv.core.epg.EpgShift.toStored(programme.stopMs, shift),
             )
         }
     }
@@ -410,6 +416,9 @@ class EpgViewModel(
             // Rows re-read the shift from `custom` — wait for the DataStore edit to land there first,
             // or the refresh below can still render with the old offset.
             kotlinx.coroutines.withTimeoutOrNull(1_000) { custom.first { it.epgShifts[key]?.toIntOrNull() == minutes } }
+            // A reminder set on this channel must follow the new offset, or its alarm fires at the
+            // old wall-clock time while the guide shows the programme later.
+            reminderReconciler.reconcile(channel.id, minutes ?: epgOffset.value)
             // Cached rows are keyed by shift, so the old offset's rows are simply stale. One cache now,
             // so this drops them all rather than only the shifted ones.
             clearRows()

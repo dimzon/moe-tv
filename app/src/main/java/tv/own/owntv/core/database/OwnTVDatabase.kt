@@ -80,8 +80,9 @@ import tv.own.owntv.core.database.dao.CustomCategoryDao
     // v9 stores the provider's category slug (`categories.alias`); nothing reads it yet.
     // v10 makes the provider's numeric category id the primary key — `categories.id` loses the
     // surrogate AUTOINCREMENT row id and `remoteId` becomes a computed string view of it.
+    // v11 stores a reminder's unshifted source window so a guide-offset change can re-anchor it.
     // The old per-version log lives in git history and in CHANGELOG.md.
-    version = 10,
+    version = 11,
 
     exportSchema = true,
 )
@@ -225,8 +226,20 @@ abstract class OwnTVDatabase : RoomDatabase() {
             }
         }
 
+        /** v10 → v11: additive source-time columns for reminders; legacy rows stay at 0. */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(connection: SQLiteConnection) {
+                if (!hasColumn(connection, "programme_reminders", "sourceStartMs")) {
+                    connection.execSQL("ALTER TABLE `programme_reminders` ADD COLUMN `sourceStartMs` INTEGER NOT NULL DEFAULT 0")
+                }
+                if (!hasColumn(connection, "programme_reminders", "sourceStopMs")) {
+                    connection.execSQL("ALTER TABLE `programme_reminders` ADD COLUMN `sourceStopMs` INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+        }
+
         /** The complete supported public-release upgrade chain. Older databases fail closed. */
-        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_8_9, MIGRATION_9_10)
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
 
         /**
          * Canonical CREATE statements for every NON-unique index Room expects on the bulk-synced

@@ -85,4 +85,15 @@ class LiveEpgReaderTest {
         val result = reader.nowProgrammesFor(listOf(channel), custom, 0, nowMs = 200)
         assertTrue(result.isEmpty())
     }
+
+    @Test
+    fun `duplicate on-air rows collapse to the longest span`() = runTest {
+        val rows = listOf(programme("Now", 100, 200), programme("Now", 100, 210))
+        val reader = LiveEpgReader(dao(rows))
+
+        val result = reader.nowNext(channel, custom, 0, nowMs = 150)
+
+        assertEquals("Now", result?.now?.title)
+        assertEquals(210L, result?.now?.stopMs)
+    }
 }

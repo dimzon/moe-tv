@@ -2,6 +2,7 @@ package tv.own.owntv.core.content
 
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.first
+import kotlin.math.abs
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.SectionCustomizations
@@ -121,14 +122,15 @@ class SearchReader(
         hiddenCats: Set<Long>,
     ): List<ProgrammeSearchResult> {
         val now = System.currentTimeMillis()
-        // The stored window is widened by [PROGRAMME_SHIFT_SLACK_MS] on both sides, so a shifted channel
-        // still finds its rows; the exact window is applied after the shift, on the user's clock. The
-        // slack stays small: rows that ended before it would use up [PROGRAMME_ROWS] and push out what
-        // is on now.
+        // The stored window must cover the largest configured guide shift, not an arbitrary two hours:
+        // a +14 h channel keeps its on-air programme 14 h back in storage, and a small slack made its
+        // "On TV" group silently empty. The exact window is applied after the shift, on the user's clock.
+        val range = settings.epgOffsetRangeMinutes
+        val shiftSlackMs = maxOf(abs(range.first), abs(range.last)) * 60_000L
         val rows = epgDao.searchTitles(
             query,
-            now - PROGRAMME_SHIFT_SLACK_MS,
-            now + PROGRAMME_HORIZON_MS + PROGRAMME_SHIFT_SLACK_MS,
+            now - shiftSlackMs,
+            now + PROGRAMME_HORIZON_MS + shiftSlackMs,
             PROGRAMME_ROWS,
         )
         if (rows.isEmpty()) return emptyList()
@@ -204,9 +206,6 @@ class SearchReader(
         /** How far ahead "On TV" looks, and how many programmes it lists. */
         private const val PROGRAMME_HORIZON_MS = 12 * 60 * 60_000L
         private const val PROGRAMME_LIMIT = 20
-
-        /** The largest guide shift "On TV" still allows for when reading stored times. */
-        private const val PROGRAMME_SHIFT_SLACK_MS = 2 * 60 * 60_000L
 
         /** Raw rows read before mapping to channels; one programme can be on many guide channels. */
         private const val PROGRAMME_ROWS = 300

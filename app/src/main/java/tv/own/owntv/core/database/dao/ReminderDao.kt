@@ -38,6 +38,10 @@ interface ReminderDao {
     )
     suspend fun removeIfOlderThan(channelId: String, startMs: Long, at: Long): Int
 
+    /** Reminders for one channel, used when its guide offset changes and alarms must be re-anchored. */
+    @Query("SELECT * FROM programme_reminders WHERE channelId = :channelId ORDER BY startMs ASC")
+    suspend fun forChannel(channelId: String): List<ReminderEntity>
+
     /** Soonest first — the guide marks these with a bell. */
     @Query("SELECT * FROM programme_reminders ORDER BY startMs ASC")
     fun observeAll(): Flow<List<ReminderEntity>>

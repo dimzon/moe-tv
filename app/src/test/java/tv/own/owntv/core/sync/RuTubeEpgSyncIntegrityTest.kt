@@ -115,12 +115,34 @@ class RuTubeEpgSyncIntegrityTest {
         assertFalse(summary.hasFailures)
     }
 
+    @Test
+    fun `empty first day does not stop the current provider day`() = runTest {
+        val dao = FakeEpgDao()
+        val dates = mutableListOf<String>()
+        val syncer = RuTubeEpgSyncer(
+            dao,
+            { emptyMap() },
+            { _, date ->
+                dates += date
+                if (dates.size == 1) emptyList() else listOf(programme("one"))
+            },
+            { emptyList() },
+        ).apply { guideDays = 3 }
+
+        val summary = syncer.sync(listOf("one"))
+
+        assertEquals(1, summary.channelsWithGuide)
+        assertTrue(dates.size >= 2)
+        assertEquals(UtcDates.iso(UtcDates.providerSyncAnchor(System.currentTimeMillis())), dates.first())
+    }
+
     private fun syncer(
         dao: EpgDao,
         fetchBrief: suspend () -> Map<String, List<RutubeProgramme>> = { emptyMap() },
         fetchDay: suspend (String, String) -> List<RutubeProgramme> = { _, _ -> emptyList() },
         fetchAllDays: suspend (String) -> List<RutubeProgramme> = { emptyList() },
-    ) = RuTubeEpgSyncer(dao, fetchBrief, fetchDay, fetchAllDays).apply { guideDays = 1 }
+        guideDays: Int = 1,
+    ) = RuTubeEpgSyncer(dao, fetchBrief, fetchDay, fetchAllDays).apply { this.guideDays = guideDays }
 
     private fun programme(id: String) = RutubeProgramme(
         title = "Programme $id",

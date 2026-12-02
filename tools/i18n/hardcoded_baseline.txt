@@ -160,7 +160,6 @@
 1	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT c.* FROM channels c
 1	app/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels
 1	app/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	rutube://$remoteId
-1	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	0
 1	app/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	0
 2	app/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	contextKey
 1	app/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	custom_category_members

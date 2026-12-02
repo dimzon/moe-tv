@@ -287,9 +287,10 @@ class RutubePlaybackResolver(private val rutube: RutubeApi) {
  * Strategy (TVTube, live-tested):
  *  1. Brief-schedule seed phase: one `tvprogramm=true` pass seeds now/next for all channels.
  *     Cheap and never worse than nothing — failures are logged, never fatal.
- *  2. Full grid: per channel/day `pangolin` fetch (concurrency 6), 7 days out.
- *     A 404 = "no upstream schedule" — empty, not an error, and it stops further days
- *     for that channel without hitting the heavy mobile fallback.
+ *  2. Full grid: per channel/day `pangolin` fetch (concurrency 6), 7 provider days out.
+ *     The first day is one provider day *before* today (see [UtcDates.providerSyncAnchor]) so the
+ *     03:00–07:00 MSK hole is covered. A 404 = "no upstream schedule" for that day — empty, not an
+ *     error, and it never triggers the heavy mobile fallback; the remaining days are still fetched.
  *  3. Mobile all-days fallback ONLY for real fetch errors (not 404).
  *  4. Room upserts + age pruning only for channels that completed without a fetch/write failure.
  */
@@ -343,7 +344,11 @@ class RuTubeEpgSyncer internal constructor(
         }
 
         val semaphore = Semaphore(CONCURRENCY)
-        val today = UtcDates.today()
+        val nowMs = System.currentTimeMillis()
+        // pangolin's day runs 04:00 UTC → 04:00 UTC, so a UTC-midnight anchor leaves a hole around
+        // 03:00–07:00 MSK. Start one provider day earlier and keep the same 7-day window.
+        val anchor = UtcDates.providerSyncAnchor(nowMs)
+        val days = guideDays.coerceAtLeast(1)
         val ids = channelIds.distinct()
         // Each coroutine owns its counters and returns an immutable outcome. Awaiting and folding on
         // one coroutine removes the lost-update race on shared Ints; cancellation is never swallowed.
@@ -351,14 +356,13 @@ class RuTubeEpgSyncer internal constructor(
             ids.map { videoId ->
                 async {
                     semaphore.withPermit {
-                        var dayZeroEmpty = false
                         var failed = false
                         var writesFailed = 0
                         var written = 0
-                        for (offset in 0 until guideDays.coerceAtLeast(1)) {
-                            if (dayZeroEmpty) break
+                        var coversNow = false
+                        for (offset in 0 until days) {
                             currentCoroutineContext().ensureActive()
-                            val date = UtcDates.iso(today + offset)
+                            val date = UtcDates.iso(anchor + offset)
                             val programmes = try {
                                 fetchDay(videoId, date)
                             } catch (e: CancellationException) {
@@ -376,10 +380,8 @@ class RuTubeEpgSyncer internal constructor(
                                     emptyList()
                                 }
                             }
-                            if (offset == 0 && programmes.isEmpty()) {
-                                // 404/no schedule upstream is a successful empty channel, not a failure.
-                                dayZeroEmpty = true
-                                continue
+                            if (programmes.any { it.startUtcMillis <= nowMs && it.endUtcMillis > nowMs }) {
+                                coversNow = true
                             }
                             if (programmes.isNotEmpty()) {
                                 try {
@@ -393,9 +395,40 @@ class RuTubeEpgSyncer internal constructor(
                                 }
                             }
                         }
+                        // Belt and braces: if the whole window missed the current instant — the
+                        // provider moved its boundary, or the channel is off air — try one day
+                        // earlier once. Never fatal, and skipped in small (test) windows.
+                        if (!coversNow && days > 1) {
+                            currentCoroutineContext().ensureActive()
+                            val extra = try {
+                                fetchDay(videoId, UtcDates.iso(anchor - 1))
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                try {
+                                    fetchAllDays(videoId)
+                                } catch (fallback: CancellationException) {
+                                    throw fallback
+                                } catch (fallback: Exception) {
+                                    Log.w(TAG, "RuTube guide extra-day fallback failed $videoId: ${fallback.message}")
+                                    emptyList()
+                                }
+                            }
+                            if (extra.isNotEmpty()) {
+                                try {
+                                    written += writeChannel(videoId, extra)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    failed = true
+                                    writesFailed++
+                                    Log.w(TAG, "RuTube guide extra-day write failed $videoId: ${e.message}")
+                                }
+                            }
+                        }
                         ChannelOutcome(
                             programmesWritten = written,
-                            hasGuide = !failed && !dayZeroEmpty,
+                            hasGuide = !failed && written > 0,
                             failed = failed,
                             failedWrites = writesFailed,
                         )

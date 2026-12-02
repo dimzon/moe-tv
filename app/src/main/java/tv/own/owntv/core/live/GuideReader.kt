@@ -8,6 +8,7 @@ import tv.own.owntv.core.customize.SectionCustomizations
 import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
+import tv.own.owntv.core.epg.EpgDedupe
 import tv.own.owntv.core.epg.EpgShift
 
 /** Guide rows are looked up by epg id in chunks, to stay inside SQLite's variable limit. */
@@ -85,13 +86,15 @@ class GuideReader(private val epgDao: EpgDao) {
             else -> read(epgKey, EpgShift.toStored(from, shift), EpgShift.toStored(to, shift))
                 .map { EpgShift.apply(it, shift) }
         }
-        stored.also { collapsed ->
-            CorePerf.log {
-                "guide_row source=stored channelId=${channel.id} key=$epgKey shift=$shift " +
-                    "rows=${stored.size} collapsed=${collapsed.size} " +
-                    "totalMs=${SystemClock.elapsedRealtime() - startedAt}"
-            }
+        // brief and pangolin can describe the same broadcast with slightly different edges; without
+        // this, the guide draws one block on top of another and the day page lists it twice.
+        val collapsed = EpgDedupe.collapse(stored)
+        CorePerf.log {
+            "guide_row source=stored channelId=${channel.id} key=$epgKey shift=$shift " +
+                "rows=${stored.size} collapsed=${collapsed.size} " +
+                "totalMs=${SystemClock.elapsedRealtime() - startedAt}"
         }
+        collapsed
     }
 
     /**
@@ -133,7 +136,7 @@ class GuideReader(private val epgDao: EpgDao) {
                 .groupBy { it.epgChannelId }
             for ((channelId, epgKey, _) in group) {
                 rowsByKey[epgKey]?.takeIf { it.isNotEmpty() }
-                    ?.let { collected[channelId] = EpgShift.apply(it, shift) }
+                    ?.let { collected[channelId] = EpgShift.apply(EpgDedupe.collapse(it), shift) }
             }
         }
         val ordered = LinkedHashMap<String, List<EpgProgrammeEntity>>(collected.size)

@@ -105,6 +105,7 @@ class LiveViewModel(
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     /** Cards the user pinned to the Android TV home screen (core's TvHomePublisher). */
     private val tvHomePublisher: TvHomePublisher,
+    private val reminderReconciler: tv.own.owntv.core.reminder.ReminderShiftReconciler,
 ) : ViewModel() {
 
     /** Ids of the channels already on the TV home screen — drives the long-press menu label. */
@@ -556,6 +557,7 @@ class LiveViewModel(
             customize.setEpgShift(MediaType.LIVE, key, minutes)
             // The guide read takes the shift off `custom` — let the DataStore edit reach it before refreshing.
             kotlinx.coroutines.withTimeoutOrNull(1_000) { custom.first { it.epgShifts[key]?.toIntOrNull() == minutes } }
+            reminderReconciler.reconcile(channel.id, minutes ?: epgOffset.value)
             epgReader.invalidate(channel.id) // the cached now/next was built on the old shift
             epgRefresh.value++
         }

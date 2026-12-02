@@ -368,13 +368,20 @@ object RutubeParser {
         if (!has(key)) return null
         // Value may be a String ("1700000000"), a number, or a float-ish string ("1700000000.0").
         val raw = when (val v = opt(key)) {
-            is Number -> v.toLong() * 1000L
+            is Number -> v.toLong()
             else -> {
                 val s = optString(key, null)?.trim()?.substringBefore('.') ?: return null
-                val secs = s.toLongOrNull() ?: return null
-                secs * 1000L
+                s.toLongOrNull() ?: return null
             }
         }
-        return raw
+        // Upstream speaks seconds. A producer that switches to millis must not write programmes
+        // tens of thousands of years ahead: such rows are invisible in the guide and never pruned.
+        val seconds = if (raw > MILLIS_CUTOFF) raw / 1000L else raw
+        return seconds.takeIf { it in MIN_EPG_SECONDS..MAX_EPG_SECONDS }?.let { it * 1000L }
     }
+
+    /** 1e11 seconds is year 5138; a 2026 millisecond value is ~1.79e12, so this separates the units. */
+    private const val MILLIS_CUTOFF = 100_000_000_000L
+    private const val MIN_EPG_SECONDS = 946_684_800L // 2000-01-01
+    private const val MAX_EPG_SECONDS = 4_102_444_800L // 2100-01-01
 }

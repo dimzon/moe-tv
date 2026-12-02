@@ -15,6 +15,13 @@ internal object UtcDates {
     private const val MILLIS_PER_DAY = 86_400_000L
 
     /**
+     * RuTube's broadcast day starts at 04:00 UTC (07:00 MSK), not at UTC midnight: a
+     * `programDate=2026-12-02` grid spans 07:00 MSK on Dec 2 → 07:00 MSK on Dec 3. Measuring with UTC
+     * keeps this independent of the device's timezone — only the provider's wall clock matters.
+     */
+    private const val PROVIDER_DAY_START_MS = 4L * 60 * 60 * 1000
+
+    /**
      * One UTC [GregorianCalendar] per thread, borrowed by [iso] and [RutubeParser.parseIsoMillis]
      * instead of a fresh allocation on every parse (the brief feed is re-parsed on every auto-refresh,
      * and each calendar allocates its field array and resolves the zone). A Calendar is mutable and
@@ -32,6 +39,19 @@ internal object UtcDates {
 
     /** Today's UTC epoch day. */
     fun today(): Long = System.currentTimeMillis() / MILLIS_PER_DAY
+
+    /**
+     * The provider day containing [utcMs] — use this for pangolin's `programDate`, not [today].
+     * At 02:00 UTC it is still the previous provider day, because that day runs 04:00 → 04:00 UTC.
+     */
+    fun providerDay(utcMs: Long): Long = (utcMs - PROVIDER_DAY_START_MS) / MILLIS_PER_DAY
+
+    /**
+     * First day to fetch when filling the guide: one provider day before the current one. That
+     * preceding day still covers the early hours until 04:00 UTC, while the current one starts
+     * then; asking both removes the old 03:00–07:00 MSK hole.
+     */
+    fun providerSyncAnchor(utcMs: Long): Long = providerDay(utcMs) - 1
 
     /** "yyyy-MM-dd" for a UTC epoch day — the shape pangolin's `programDate` parameter wants. */
     fun iso(epochDay: Long): String {

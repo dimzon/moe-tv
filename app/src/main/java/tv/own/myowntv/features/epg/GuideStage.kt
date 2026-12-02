@@ -500,18 +500,57 @@ internal fun GuideDayMenu(days: List<Long>, currentDay: Long, onPick: (Long) -> 
 internal fun guideDayLabel(day: Long): String {
     val today = localMidnight(System.currentTimeMillis())
     val formatDay = tv.own.myowntv.ui.format.rememberBestDateFormatter("EEEdMMM")
-    return when ((day - today) / DAY_MS_APPROX) {
-        0L -> stringResource(R.string.content_epg_today)
-        1L -> stringResource(R.string.content_epg_tomorrow)
-        -1L -> stringResource(R.string.content_epg_yesterday)
+    // Compare midnights, not a 24-hour quotient: a 23-hour day would divide to zero and be labelled
+    // "Today" twice, and a 25-hour day could skip a label entirely.
+    return when (day) {
+        today -> stringResource(R.string.content_epg_today)
+        addLocalDays(today, 1) -> stringResource(R.string.content_epg_tomorrow)
+        addLocalDays(today, -1) -> stringResource(R.string.content_epg_yesterday)
         else -> formatDay(day)
     }
 }
 
-private const val DAY_MS_APPROX = 24L * 60 * 60 * 1000
+/**
+ * One device-zone Calendar per thread: these helpers run on every guide recomposition, and a fresh
+ * getInstance() allocates a field array and resolves the zone each time. The zone id is checked on
+ * every borrow because the device timezone can change while the process is alive.
+ */
+private val calendarPool = object : ThreadLocal<java.util.Calendar>() {
+    override fun initialValue(): java.util.Calendar = java.util.Calendar.getInstance()
+}
+
+private fun borrowCalendar(): java.util.Calendar = calendarPool.get()!!.apply {
+    val zone = java.util.TimeZone.getDefault()
+    if (timeZone.id != zone.id) timeZone = zone
+    clear()
+}
+
+/** The same local wall-clock day as [dayMs], [days] later — a real calendar step, not `+24h`. */
+internal fun addLocalDays(dayMs: Long, days: Int): Long = borrowCalendar().apply {
+    timeInMillis = dayMs
+    add(java.util.Calendar.DAY_OF_YEAR, days)
+}.timeInMillis
+
+/** [dayMs] with the time of day from [nowMs], for a day-picker jump across a DST boundary. */
+internal fun atTimeOfDay(dayMs: Long, nowMs: Long): Long {
+    val cal = borrowCalendar()
+    cal.timeInMillis = nowMs
+    val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
+    val minute = cal.get(java.util.Calendar.MINUTE)
+    val second = cal.get(java.util.Calendar.SECOND)
+    val millis = cal.get(java.util.Calendar.MILLISECOND)
+    borrowCalendar().apply {
+        timeInMillis = dayMs
+        set(java.util.Calendar.HOUR_OF_DAY, hour)
+        set(java.util.Calendar.MINUTE, minute)
+        set(java.util.Calendar.SECOND, second)
+        set(java.util.Calendar.MILLISECOND, millis)
+    }
+    return cal.timeInMillis
+}
 
 /** Local midnight of [ms], so days are counted as the viewer lives them (DST included). */
-internal fun localMidnight(ms: Long): Long = java.util.Calendar.getInstance().apply {
+internal fun localMidnight(ms: Long): Long = borrowCalendar().apply {
     timeInMillis = ms
     set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
     set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)

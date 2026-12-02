@@ -79,6 +79,7 @@ val appModule = module {
             get(), // epgRepository
             get(), // externalPlayerLauncher
             get(), // tvHomePublisher
+            get(), // reminderReconciler
         )
     }
     viewModelOf(::PlayerButtonsSettingsViewModel)
@@ -101,6 +102,7 @@ val appModule = module {
             playbackPrefs = get(),
             sourceImporter = get(),
             tvHomePublisher = get(),
+            epgSyncScheduler = get(),
         )
     }
     viewModelOf(::LocalSyncViewModel)
@@ -123,6 +125,7 @@ val appModule = module {
             get(), // epgActivity
             get(), // historyDao
             get(), // reminderManager
+            get(), // reminderReconciler
         )
     }
     viewModelOf(::CustomizeViewModel)

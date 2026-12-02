@@ -431,11 +431,11 @@
     <string name="settings_app_startup">App startup</string>
     <!-- Translators: Description of the app startup setting. 'МОЁ ТВ' is a brand name. -->
     <string name="settings_app_startup_description">What МОЁ ТВ opens when it starts</string>
-    <!-- Translators: Setting label for downloading the channel catalogue again. -->
-    <string name="settings_catalog_sync">Reload channels</string>
-    <!-- Translators: Description of the reload-channels action. -->
-    <string name="settings_catalog_sync_description">Download the RuTube channel catalogue again</string>
-    <!-- Translators: Chip while the channel catalogue is being downloaded. -->
+    <!-- Translators: Setting label for downloading the channel catalogue and guide again. -->
+    <string name="settings_catalog_sync">Reload channels and guide</string>
+    <!-- Translators: Description of the reload action: it downloads both the channel catalogue and the TV programme guide. -->
+    <string name="settings_catalog_sync_description">Download the RuTube channel catalogue and TV guide again</string>
+    <!-- Translators: Chip while the channel catalogue and guide are being downloaded. -->
     <string name="settings_catalog_syncing">Reloading…</string>
     <!-- Translators: Setting label for the shared catalogue/guide refresh schedule. -->
     <string name="settings_auto_refresh">Auto-refresh</string>

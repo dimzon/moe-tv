@@ -262,6 +262,7 @@
 2	technical	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	Proxy-Authorization
 1	log	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	catalogue resync failed
 1	url	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	https://www.gstatic.com/generate_204
+1	protocol	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	manual_catalog
 1	log	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	setAndroidTvHomeEnabled enabled=$enabled
 1	log	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	setAndroidTvHomeEnabled launcher sync failed
 1	protocol	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	timed out
@@ -732,6 +733,8 @@
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	,
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	?
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `programme_reminders` ADD COLUMN `sourceStartMs` INTEGER NOT NULL DEFAULT 0
+1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `programme_reminders` ADD COLUMN `sourceStopMs` INTEGER NOT NULL DEFAULT 0
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_name` ON `channels` (`name`)
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_number` ON `channels` (`number`)
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE INDEX IF NOT EXISTS `index_channels_sortOrder_name` ON `channels` (`sortOrder`, `name`)
@@ -757,8 +760,11 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	id
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	name
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	owntv.db
+2	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	programme_reminders
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	remoteId
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	sortOrder
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	sourceStartMs
+1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	sourceStopMs
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE id IN (:ids)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT * FROM categories ORDER BY sortOrder ASC, name ASC
@@ -941,6 +947,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	DELETE FROM programme_reminders WHERE stopMs <= :now
 2	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM programme_reminders ORDER BY startMs ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM programme_reminders WHERE channelId = :channelId AND startMs = :startMs LIMIT 1
+1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM programme_reminders WHERE channelId = :channelId ORDER BY startMs ASC
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/ReminderDao.kt	SELECT * FROM programme_reminders WHERE id = :id
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/TombstoneDao.kt	(SELECT id FROM user_data_tombstones ORDER BY deletedAt DESC LIMIT :keep)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/TombstoneDao.kt	DELETE FROM user_data_tombstones
@@ -969,6 +976,7 @@
 2	log	app/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	startMs
 2	log	app/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	stopMs
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/FtsEntities.kt	channels_fts
+3	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	0
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	channelId
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	programme_reminders
 2	room-schema	app/src/main/java/tv/own/owntv/core/database/entity/ReminderEntity.kt	startMs
@@ -1562,6 +1570,8 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube brief seed failed: ${e.message}
 1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube brief seed write failed: ${e.message}
 1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube catalogue incomplete; pruning and membership rebuild skipped
+1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube guide extra-day fallback failed $videoId: ${fallback.message}
+1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube guide extra-day write failed $videoId: ${e.message}
 1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube guide fallback failed $videoId: ${fallback.message}
 1	log	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube guide write failed $videoId: ${e.message}
 1	assertion	app/src/main/java/tv/own/owntv/core/sync/RuTubeSyncer.kt	RuTube returned no live channels — refusing to wipe the catalogue

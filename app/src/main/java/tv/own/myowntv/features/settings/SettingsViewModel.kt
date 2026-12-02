@@ -2,10 +2,12 @@
 
 package tv.own.myowntv.features.settings
 
+import tv.own.owntv.core.database.SingleSource
 import tv.own.owntv.core.settings.DataRefreshPolicy
 import tv.own.owntv.core.settings.dataRefreshPolicy
 import tv.own.owntv.core.settings.setDataRefreshPolicy
 import tv.own.owntv.core.setup.SourceImporter
+import tv.own.owntv.core.sync.work.EpgSyncScheduler
 import tv.own.owntv.core.brand.AppIcon
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -50,10 +52,15 @@ class SettingsViewModel(
     private val playbackPrefs: tv.own.owntv.core.player.PlaybackPrefsStore,
     private val sourceImporter: SourceImporter,
     private val tvHomePublisher: tv.own.owntv.core.tv.TvHomePublisher,
+    private val epgSyncScheduler: EpgSyncScheduler,
 ) : ViewModel() {
     companion object {
         private const val TAG = "OwnTVHome"
+        private const val MANUAL_EPG_REASON = "manual_catalog"
     }
+
+    /** Guards against two rapid taps before the first coroutine has set the import state to Running. */
+    private val manualSyncActive = java.util.concurrent.atomic.AtomicBoolean(false)
 
     // ---- Remote server lifecycle, shared by the companion flows below. ----
     /** Server lifecycle (Idle / Starting / Listening with PIN+QR / Failed) for the Remote screen. */
@@ -78,20 +85,33 @@ class SettingsViewModel(
         }
     }
 
-    /** True while the built-in catalogue is being downloaded again from RuTube. */
-    val catalogSyncRunning: StateFlow<Boolean> = sourceImporter.state
-        .map { it is SourceImporter.ImportState.Running }
+    /** True while the manual refresh packet (catalogue and guide) is still running. */
+    val dataSyncRunning: StateFlow<Boolean> = combine(
+        sourceImporter.state.map { it is SourceImporter.ImportState.Running },
+        epgSyncScheduler.observeSync(SingleSource.id).map { it.isActive },
+    ) { catalog, epg -> catalog || epg }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /**
-     * Re-download the RuTube catalogue on demand. Onboarding is normally the only import; this is
-     * the recovery path for a first run that failed after onboarding was marked complete.
+     * Re-download the RuTube catalogue and the guide in one pass. Onboarding is normally the only
+     * import; this is the recovery path for a first run that failed after onboarding was marked
+     * complete. The guide is enqueued only after the catalogue has written its channels, so the
+     * syncer sees the refreshed IDs. A manual reason bypasses both the six-hour staleness gate and
+     * the "wait until playback stops" rule used by automatic refreshes.
      */
     fun resyncCatalog() {
-        if (catalogSyncRunning.value) return
+        if (!manualSyncActive.compareAndSet(false, true)) return
         viewModelScope.launch {
-            runCatching { sourceImporter.ensureRutube() }
-                .onFailure { Log.w(TAG, "catalogue resync failed", it) }
+            try {
+                val catalogOk = runCatching { sourceImporter.ensureRutube() }
+                    .onFailure { Log.w(TAG, "catalogue resync failed", it) }
+                    .isSuccess
+                if (catalogOk) {
+                    epgSyncScheduler.enqueueSync(SingleSource.id, reason = MANUAL_EPG_REASON)
+                }
+            } finally {
+                manualSyncActive.set(false)
+            }
         }
     }
 

@@ -44,6 +44,24 @@ class ReminderManagerTest {
         }
     }
 
+    @Test
+    fun `add stores unshifted source times alongside display times`() = runTest {
+        val dao = FakeReminderDao()
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        try {
+            val manager = ReminderManager(dao, FakeScheduler(), scope = scope, clock = { 1_000L })
+
+            manager.add("channel", "Programme", 10_000L, 20_000L, 5, sourceStartMs = 7_000L, sourceStopMs = 17_000L)
+
+            val stored = dao.all().single()
+            assertEquals(10_000L, stored.startMs)
+            assertEquals(7_000L, stored.sourceStartMs)
+            assertEquals(17_000L, stored.sourceStopMs)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private fun reminder() = ReminderEntity(
         id = 1,
         channelId = "channel",
@@ -67,6 +85,8 @@ class ReminderManagerTest {
         fun emit(value: List<ReminderEntity>) { rows.value = value }
         override fun observeAll(): Flow<List<ReminderEntity>> = rows
         override suspend fun all(): List<ReminderEntity> = rows.value
+        override suspend fun forChannel(channelId: String): List<ReminderEntity> =
+            rows.value.filter { it.channelId == channelId }
         override suspend fun upsert(reminder: ReminderEntity): Long {
             emit(rows.value.filterNot { it.id == reminder.id } + reminder)
             return reminder.id

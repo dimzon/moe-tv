@@ -713,15 +713,16 @@ fun EpgScreen(
     }
     if (dayOpen) {
         val days = remember(state.windowStart, state.windowEnd) {
-            generateSequence(localMidnight(state.windowStart)) { localMidnight(it + 36L * 60 * 60 * 1000) }.takeWhile { it < state.windowEnd }.toList()
+            generateSequence(localMidnight(state.windowStart)) { addLocalDays(it, 1) }.takeWhile { it < state.windowEnd }.toList()
         }
         val currentDay by remember { derivedStateOf { localMidnight(timeAt(scrollPx + timelinePx * 3f / 8f)) } }
         GuideDayMenu(
             days = days,
             currentDay = currentDay,
             onPick = { day ->
-                val now = System.currentTimeMillis()
-                showTime(day + (now - localMidnight(now)))
+                // Rebuild the wall-clock time on the chosen date: adding today's elapsed-since-midnight
+                // would be an hour off on either side of a DST jump.
+                showTime(atTimeOfDay(day, System.currentTimeMillis()))
             },
             onDismiss = { dayOpen = false },
         )

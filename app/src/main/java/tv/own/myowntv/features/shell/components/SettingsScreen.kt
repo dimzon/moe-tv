@@ -233,7 +233,7 @@ fun SettingsScreen(
     val languageVm: LanguageSettingsViewModel = koinViewModel()
     val currentLocaleTag by languageVm.currentTag.collectAsStateWithLifecycle()
     val languageChip = languageChipText(currentLocaleTag)
-    val catalogSyncRunning by settingsVm.catalogSyncRunning.collectAsStateWithLifecycle()
+    val dataSyncRunning by settingsVm.dataSyncRunning.collectAsStateWithLifecycle()
     val dataRefreshPolicy by settingsVm.dataRefreshPolicy.collectAsStateWithLifecycle()
     val livePreview by settingsVm.livePreviewEnabled.collectAsStateWithLifecycle()
     val livePreviewPanelActive by settingsVm.livePreviewPanelActive.collectAsStateWithLifecycle()
@@ -605,7 +605,7 @@ fun SettingsScreen(
             heading = stringResource(R.string.settings_group_app),
             title = stringResource(R.string.settings_catalog_sync),
             desc = stringResource(R.string.settings_catalog_sync_description),
-            chip = if (catalogSyncRunning) stringResource(R.string.settings_catalog_syncing) else null,
+            chip = if (dataSyncRunning) stringResource(R.string.settings_catalog_syncing) else null,
             chipTone = TileTone.PRIMARY,
             onClick = { settingsVm.resyncCatalog() },
         ),
@@ -909,7 +909,7 @@ fun SettingsScreen(
             *autoStartSearchEntries(autoStart).toTypedArray(),
             *tv.own.myowntv.features.settings.lock.settingsLockSearchEntries(settingsLock, settingsLockVm) { saveScroll(); dialogReturn = searchFieldFocus }.toTypedArray(),
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_catalog_sync), stringResource(R.string.settings_search_keywords_catalog_sync), MyOwnTVIcon.REFRESH, TileTone.SECONDARY,
-                chip = if (catalogSyncRunning) stringResource(R.string.settings_catalog_syncing) else null, chipTone = TileTone.PRIMARY, showChevron = false) { settingsVm.resyncCatalog() },
+                chip = if (dataSyncRunning) stringResource(R.string.settings_catalog_syncing) else null, chipTone = TileTone.PRIMARY, showChevron = false) { settingsVm.resyncCatalog() },
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_auto_refresh), stringResource(R.string.settings_search_keywords_auto_refresh), MyOwnTVIcon.CLOCK, TileTone.SECONDARY,
                 chip = tv.own.myowntv.features.settings.dataRefreshPolicyLabel(dataRefreshPolicy), chipTone = TileTone.PRIMARY) { saveScroll(); dialogReturn = searchFieldFocus; showRefreshPolicy = true },
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_check_updates), stringResource(R.string.settings_search_keywords_updates), MyOwnTVIcon.REFRESH, TileTone.PRIMARY,

@@ -91,8 +91,6 @@ internal fun pageActions(time: ProgrammeTime): List<PageAction> = when (time) {
     ProgrammeTime.LATER -> listOf(PageAction.REMIND)
 }
 
-private const val DAY_MS = 24L * 60 * 60 * 1000
-
 /** One line of the page's list: a group heading or a programme. */
 private sealed interface PageLine {
     data class Heading(val text: String) : PageLine
@@ -121,9 +119,15 @@ internal fun ProgrammeDayPage(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
     val today = remember { localMidnight(System.currentTimeMillis()) }
-    var day by remember { mutableIntStateOf(focusStartMs?.let { (((localMidnight(it) - today) / DAY_MS).toInt()).coerceIn(-1, 1) } ?: 0) }
+    var day by remember { mutableIntStateOf(focusStartMs?.let { focused ->
+        when (localMidnight(focused)) {
+            addLocalDays(today, 1) -> 1
+            addLocalDays(today, -1) -> -1
+            else -> 0
+        }
+    } ?: 0) }
     var wanted by remember { mutableStateOf(focusStartMs) }
-    val dayStart = today + day * DAY_MS
+    val dayStart = addLocalDays(today, day)
     val loaded by produceState<List<EpgProgrammeEntity>?>(null, dayStart) { value = null; value = vm.dayProgrammes(channel, dayStart) }
     val list = loaded.orEmpty()
 

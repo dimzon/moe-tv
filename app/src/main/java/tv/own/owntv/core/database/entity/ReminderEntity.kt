@@ -26,7 +26,7 @@ data class ReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val channelId: String,
     val title: String,
-    /** The programme's own guide window. */
+    /** The programme's window on the viewer's clock, including the guide offset at creation time. */
     val startMs: Long,
     val stopMs: Long,
     /** How long before [startMs] the prompt comes up; 0 = at the start. */
@@ -39,6 +39,13 @@ data class ReminderEntity(
      * (channelId, startMs). 0 = a row that predates the column.
      */
     @androidx.room.ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
+    /**
+     * The same window before the guide offset was applied — the source instant from EPG. Kept so a
+     * later offset change can re-anchor the alarm instead of leaving it at the old wall clock.
+     * 0 means a reminder created before v11; those keep their original behaviour.
+     */
+    @androidx.room.ColumnInfo(defaultValue = "0") val sourceStartMs: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val sourceStopMs: Long = 0,
 ) {
     val remindAtMs: Long get() = startMs - leadMinutes * 60_000L
 }

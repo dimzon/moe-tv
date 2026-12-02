@@ -63,6 +63,9 @@ class ReminderManager(
         startMs: Long,
         stopMs: Long,
         leadMinutes: Int = ReminderSchedule.DEFAULT_LEAD_MINUTES,
+        /** The programme's times before the guide offset, when the caller knows them. */
+        sourceStartMs: Long = 0L,
+        sourceStopMs: Long = 0L,
     ): Boolean {
         val now = clock()
         if (!ReminderSchedule.canRemind(startMs, now)) return false
@@ -71,6 +74,7 @@ class ReminderManager(
             title = title, startMs = startMs, stopMs = stopMs, leadMinutes = leadMinutes, createdAt = now,
             // Per-row LWW stamp: a sync apply only replaces this row with an incoming reminder that is newer.
             updatedAt = now,
+            sourceStartMs = sourceStartMs, sourceStopMs = sourceStopMs,
         )
         val id = reminderDao.upsert(reminder)
         ReminderSchedule.wakeAtFor(reminder, now)?.let { scheduler.arm(id, it) }
