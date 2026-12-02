@@ -21,9 +21,10 @@ import java.net.URL
  * not re-send the same report. The crash file itself is kept (Settings → Error log → Export still
  * works). Called from `Application.onCreate` on a daemon thread — network is never on the launch path.
  *
- * A survived platform crash ([CrashRecorder.SURVIVED_LINE]) is **never mailed**: it is an already
- * diagnosed framework bug that no report can change, so it never reaches the inbox. The record
- * stays on disk and shows up in Error log → Export if a user ever asks about a hiccup.
+ * A survived platform crash ([CrashRecorder.SURVIVED_LINE]) or system-server crash
+ * ([CrashRecorder.SYSTEM_SURVIVED_LINE]) is **never mailed**: it is an already diagnosed framework
+ * bug that no report can change, so it never reaches the inbox. The record stays on disk and shows
+ * up in Error log → Export if a user ever asks about a hiccup.
  *
  * A signature listed in [CrashBlacklist] is also not mailed. Its record stays on disk and is not
  * marked uploaded, so removing the blacklist entry makes that report eligible again.
@@ -54,9 +55,11 @@ object CrashUploader {
         if (marker.isFile && marker.readText() == stamp) return
 
         val report = CrashRecorder.read(app) ?: return
-        // A survived platform crash is a diagnosed framework bug the report cannot change: it is
-        // never mailed. The record stays on disk for manual exports only.
-        if (report.contains(CrashRecorder.SURVIVED_LINE)) return
+        // A survived platform or system-server crash is a diagnosed framework bug the report cannot
+        // change: it is never mailed. The record stays on disk for manual exports only.
+        if (report.contains(CrashRecorder.SURVIVED_LINE) ||
+            report.contains(CrashRecorder.SYSTEM_SURVIVED_LINE)
+        ) return
         CrashBlacklist.reasonFor(report)?.let { reason ->
             Log.i(TAG, "crash upload suppressed: $reason")
             return

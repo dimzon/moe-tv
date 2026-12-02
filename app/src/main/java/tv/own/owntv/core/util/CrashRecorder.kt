@@ -26,11 +26,13 @@ import kotlin.system.exitProcess
  * release. Line numbers are kept (`-keepattributes SourceFile,LineNumberTable`), so a retraced
  * trace names the exact line.
  *
- * Two documented exceptions to "every crash dies": a recognized platform crash on the main thread
+ * Three documented exceptions to "every crash dies": a recognized platform crash on the main thread
  * ([isRecoverablePlatformCrash]) is recorded with a `survived:` marker and the main loop is
- * re-entered, and Room's closed-connection race ([isRecoverableRoomClosedDatabaseCrash]) ends only
- * the affected dispatcher thread. Both keep the process running when the bug is not ours: the app
- * is only the bystander.
+ * re-entered, Room's closed-connection race ([isRecoverableRoomClosedDatabaseCrash]) ends only the
+ * affected dispatcher thread, and a system-server failure ([isRecoverableSystemServerCrash]) is
+ * survived wherever it lands — the device is rebooting its runtime or has already swallowed its own
+ * bug. All of them keep the process running when the failure is not ours: the app is only the
+ * bystander.
  */
 object CrashRecorder {
 
@@ -64,6 +66,15 @@ object CrashRecorder {
     private val roomRecoveries = java.util.concurrent.atomic.AtomicInteger()
 
     /**
+     * A dead or wedged system server is the one failure no code can prevent, guard or retry: the
+     * binder came back carrying the server's own bug, or carrying its death. Bounded like the other
+     * fuses, so a misjudged signature cannot loop.
+     */
+    private const val MAX_SYSTEM_RECOVERIES = 3
+
+    private val systemRecoveries = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
      * The line [write] marks a survived platform crash with. [CrashUploader] keys off it to keep
      * these reports out of the mail entirely — a diagnosed platform bug is not actionable, the
      * record stays on disk for manual exports only.
@@ -79,11 +90,36 @@ object CrashRecorder {
     const val ROOM_SURVIVED_LINE =
         "survived: Room closed-database race — the query was dropped, the app kept running"
 
+    /**
+     * The line [write] marks a survived system-server crash with. [CrashUploader] keys off it like
+     * [SURVIVED_LINE]: a device rebooting its runtime is not actionable, the record stays on disk
+     * for manual exports only.
+     */
+    const val SYSTEM_SURVIVED_LINE =
+        "survived: system server failure recognized — the app kept running"
+
     /** Install from `Application.onCreate`, before anything else can throw. */
     fun install(context: Context) {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            // A dying or wedged system server is checked first: nothing of ours can prevent, guard
+            // or retry it, and whatever thread surfaced the exception is only the messenger. On the
+            // main thread the loop is re-entered like the platform recovery; on any other thread
+            // returning here ends only that thread — during a runtime restart the framework kills
+            // the whole process within seconds anyway.
+            if (
+                systemRecoveries.get() < MAX_SYSTEM_RECOVERIES &&
+                isRecoverableSystemServerCrash(error)
+            ) {
+                systemRecoveries.incrementAndGet()
+                runCatching { write(app, thread, error, note = SYSTEM_SURVIVED_LINE) }
+                if (thread === Looper.getMainLooper().thread) {
+                    Looper.loop()
+                    exitProcess(2)
+                }
+                return@setDefaultUncaughtExceptionHandler
+            }
             // Room's invalidation flows can lose their connection to a cancellation race. Nothing
             // in the coroutine hierarchy can retry that query, but nothing needs the thread either:
             // returning here ends only this dispatcher thread; the app and its UI stay alive.
