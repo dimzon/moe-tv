@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import tv.own.owntv.core.CoreBuildInfo
+import tv.own.owntv.core.database.isRecoverableRoomClosedDatabaseCrash
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -25,10 +26,11 @@ import kotlin.system.exitProcess
  * release. Line numbers are kept (`-keepattributes SourceFile,LineNumberTable`), so a retraced
  * trace names the exact line.
  *
- * One documented exception to "every crash dies": a recognized platform crash on the main thread
+ * Two documented exceptions to "every crash dies": a recognized platform crash on the main thread
  * ([isRecoverablePlatformCrash]) is recorded with a `survived:` marker and the main loop is
- * re-entered, so the process keeps running — a crash that has to be guessed at is also one that
- * does not have to be died to, when the bug is the platform's and the app is only the bystander.
+ * re-entered, and Room's closed-connection race ([isRecoverableRoomClosedDatabaseCrash]) ends only
+ * the affected dispatcher thread. Both keep the process running when the bug is not ours: the app
+ * is only the bystander.
  */
 object CrashRecorder {
 
@@ -52,6 +54,16 @@ object CrashRecorder {
     private val platformRecoveries = java.util.concurrent.atomic.AtomicInteger()
 
     /**
+     * Room 2.8.5 made "query after close" an `IllegalStateException`. Its invalidation flows can hit
+     * it on a connection that was closed under a still-running `syncTriggers`, with no app code
+     * holding a reference to that connection. The failing coroutine is already dead; only the thread
+     * needs to survive. Bounded like the platform fuse, so a misjudged signature cannot loop.
+     */
+    private const val MAX_ROOM_RECOVERIES = 3
+
+    private val roomRecoveries = java.util.concurrent.atomic.AtomicInteger()
+
+    /**
      * The line [write] marks a survived platform crash with. [CrashUploader] keys off it to keep
      * these reports out of the mail entirely — a diagnosed platform bug is not actionable, the
      * record stays on disk for manual exports only.
@@ -59,11 +71,33 @@ object CrashRecorder {
     const val SURVIVED_LINE =
         "survived: platform crash recognized — main loop re-entered, the app kept running"
 
+    /**
+     * Unlike [SURVIVED_LINE], this one is deliberately mailed: the closed connection is worth
+     * counting, even though the process no longer dies from it. [CrashUploader] filters on the
+     * exact platform line only.
+     */
+    const val ROOM_SURVIVED_LINE =
+        "survived: Room closed-database race — the query was dropped, the app kept running"
+
     /** Install from `Application.onCreate`, before anything else can throw. */
     fun install(context: Context) {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            // Room's invalidation flows can lose their connection to a cancellation race. Nothing
+            // in the coroutine hierarchy can retry that query, but nothing needs the thread either:
+            // returning here ends only this dispatcher thread; the app and its UI stay alive.
+            if (isRecoverableRoomClosedDatabaseCrash(error) &&
+                roomRecoveries.get() < MAX_ROOM_RECOVERIES
+            ) {
+                roomRecoveries.incrementAndGet()
+                runCatching { write(app, thread, error, note = ROOM_SURVIVED_LINE) }
+                if (thread === Looper.getMainLooper().thread) {
+                    Looper.loop()
+                    exitProcess(2)
+                }
+                return@setDefaultUncaughtExceptionHandler
+            }
             // The one documented exception to "the original handler still gets the original
             // throwable": a recognized platform crash on the main thread is survived instead of
             // delegating, because delegating means dying to a framework cleanup race we cannot
@@ -120,7 +154,13 @@ object CrashRecorder {
      */
     private fun signature(error: Throwable): String = CrashSignature.of(error)
 
-    private fun write(context: Context, thread: Thread, error: Throwable, survived: Boolean = false) {
+    private fun write(
+        context: Context,
+        thread: Thread,
+        error: Throwable,
+        survived: Boolean = false,
+        note: String? = null,
+    ) {
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
             .format(java.util.Date())
         val appName = runCatching {
@@ -135,6 +175,9 @@ object CrashRecorder {
             appendLine("signature ${signature(error)}")
             if (survived) {
                 appendLine(SURVIVED_LINE)
+            }
+            if (note != null) {
+                appendLine(note)
             }
             appendLine()
             appendLine(android.util.Log.getStackTraceString(error))

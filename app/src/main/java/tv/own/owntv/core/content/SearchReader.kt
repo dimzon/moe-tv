@@ -1,5 +1,7 @@
 package tv.own.owntv.core.content
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
@@ -10,6 +12,8 @@ import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ChannelSearchResult
 import tv.own.owntv.core.database.dao.EpgDao
+import tv.own.owntv.core.database.isClosedDatabaseFailure
+import tv.own.owntv.core.database.isCorruptDatabaseFailure
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 import tv.own.owntv.core.epg.EpgDedupe
@@ -85,6 +89,16 @@ class SearchReader(
         limit: Int = MATCH_LIMIT,
     ): SearchResults {
         if (!sources.hasAny) return SearchResults()
+        // A malformed database file or a closed connection must cost the user one empty search,
+        // not the whole app (the 1.15 crash was a SELECT in searchTitles killing the main thread).
+        return guardedRead { searchOrThrow(sources, query, limit) } ?: SearchResults()
+    }
+
+    private suspend fun searchOrThrow(
+        sources: ActiveProfileSources,
+        query: String,
+        limit: Int,
+    ): SearchResults {
         val fts = ftsQuery(query)
         val custLive = customize.observeVisible(MediaType.LIVE).first()
         val hiddenLiveCats = hiddenCategoryIds(sources.liveSourceIds, MediaType.LIVE, custLive)
@@ -163,6 +177,14 @@ class SearchReader(
         limit: Int = LIMIT,
     ): SearchResults {
         if (!sources.hasAny) return SearchResults()
+        return guardedRead { curatedOrThrow(sources, intent, limit) } ?: SearchResults()
+    }
+
+    private suspend fun curatedOrThrow(
+        sources: ActiveProfileSources,
+        intent: SearchIntent,
+        limit: Int,
+    ): SearchResults {
         // Curated lists never dropped user-hidden categories; only a locked one's items are kept out.
         val live = customize.observeVisible(MediaType.LIVE).first()
         return when (intent) {
@@ -193,7 +215,21 @@ class SearchReader(
         )
     }
 
+    /** Keeps a broken database out of the crash reporter: search is a read-only convenience. */
+    private suspend fun <T> guardedRead(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: SQLiteException) {
+        Log.w(TAG, "search database read failed (corrupt=${e.isCorruptDatabaseFailure()}): ${e.message}")
+        null
+    } catch (e: IllegalStateException) {
+        if (!e.isClosedDatabaseFailure()) throw e
+        Log.w(TAG, "search database was closed: ${e.message}")
+        null
+    }
+
     companion object {
+        private const val TAG = "SearchReader"
+
         /** How many rows of each kind a curated list returns. */
         const val LIMIT = 40
 

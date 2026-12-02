@@ -686,7 +686,10 @@
 1	regex	app/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\s+
 1	empty	app/src/main/java/tv/own/owntv/core/content/SearchReader.kt	\0
 1	sql	app/src/main/java/tv/own/owntv/core/content/SearchReader.kt	$it*
+1	log	app/src/main/java/tv/own/owntv/core/content/SearchReader.kt	SearchReader
 1	technical	app/src/main/java/tv/own/owntv/core/content/SearchReader.kt	[^\\p{L}\\p{Nd}]+
+1	log	app/src/main/java/tv/own/owntv/core/content/SearchReader.kt	search database read failed (corrupt=${e.isCorruptDatabaseFailure()}): ${e.message}
+1	log	app/src/main/java/tv/own/owntv/core/content/SearchReader.kt	search database was closed: ${e.message}
 1	empty	app/src/main/java/tv/own/owntv/core/customize/BulkRenameSession.kt	\0
 2	json	app/src/main/java/tv/own/owntv/core/customize/CustomizationJson.kt	catNames
 2	json	app/src/main/java/tv/own/owntv/core/customize/CustomizationJson.kt	catPos
@@ -731,6 +734,9 @@
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	movies_fts
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	room_fts_content_sync_${it}_AFTER_INSERT
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	SQLiteDatabase
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	already-closed object
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	database disk image is malformed
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	,
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	?
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `programme_reminders` ADD COLUMN `sourceStartMs` INTEGER NOT NULL DEFAULT 0
@@ -2088,6 +2094,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	environment unavailable: ${it.javaClass.simpleName}
 1	file-path	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	last_crash.txt
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	signature ${signature(error)}
+1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	survived: Room closed-database race — the query was dropped, the app kept running
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	survived: platform crash recognized — main loop re-entered, the app kept running
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	yyyy-MM-dd HH:mm:ss
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	· RAM ${mem.totalMem shr 20} MiB, free ${mem.availMem shr 20} MiB
