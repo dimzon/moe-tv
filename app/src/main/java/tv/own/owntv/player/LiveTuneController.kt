@@ -416,7 +416,12 @@ class LiveTuneController(
             return
         }
         val url = exoUrlFor(channel, source)
-        if (engine.currentUrl == url && engineHasChannel(channel)) {
+        // An errored engine keeps its last URL and metadata, so promoting it would show the OLD
+        // failure again: the watchdog reads the still-current ERROR as this tune's outcome and the
+        // ladder gives up before the player is ever re-prepared (measured: five "Пятница" retries in
+        // 5 s, each failing in ~10 ms with the previous error nested one level deeper). A deliberate
+        // re-pick or Retry must replay, not unmute.
+        if (engine.currentUrl == url && engineHasChannel(channel) && !engineFailed) {
             engine.setMuted(false) // promote — instant if already playing, otherwise keeps loading
         } else {
             // Leaving a UHD channel: release its 4K decoder before the rebuild (no-op for SD/HD).
@@ -429,7 +434,10 @@ class LiveTuneController(
     }
 
     private suspend fun startOnExoStalker(channel: ChannelEntity, source: SourceEntity, resolved: String?) {
-        if (resolved == null && engineHasChannel(channel)) {
+        // Same rule as [startOnExo]: an engine sitting on this channel's ERROR is replayed, not
+        // promoted, or a retry would only re-present the failure that is already on screen. Falling
+        // through also re-mints the signed URL, which is what a RuTube retry needs anyway.
+        if (resolved == null && engineHasChannel(channel) && !engineFailed) {
             engine.setMuted(false) // promote the preview that already holds this command
             setReconnect(channel, source)
             watchExo(channel, source)
