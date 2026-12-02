@@ -125,6 +125,22 @@ open class MainActivity : ComponentActivity() {
     private var fullscreenRequested = true
 
     /**
+     * Set by "Exit": the task goes to the launcher first and is finished once this activity is stopped.
+     *
+     * `finish()` on a RESUMED activity makes the framework pause a record that is already finishing.
+     * Allwinner H616 Android 10 firmwares (Transpeed_H616 and relatives) lost AOSP's null guard in
+     * `ActivityStack.completePauseLocked` for exactly that case, so every such exit died with an NPE
+     * in system_server (МОЁ ТВ 1.17 (162), signature 14aabde3). A STOPPED activity is finished
+     * without another pause transaction, which is the path that does not crash — hence
+     * `moveTaskToBack` now and `finish()` in [onStop]. The task still leaves recents; only the
+     * removal happens a frame or two later than before.
+     *
+     * Cleared in [onStart]: if the activity comes back to the foreground before the stop hand-off
+     * (a quick relaunch after a mis-press), the user asked to return, not to exit.
+     */
+    private var finishAfterStop = false
+
+    /**
      * Wrap the Activity base with the selected locale so its own `Resources` resolve correctly —
      * Application wrapping alone leaves the Activity wrong, because
      * `ActivityThread.createBaseContextForActivity` never derives from the Application object
@@ -200,12 +216,24 @@ open class MainActivity : ComponentActivity() {
         else { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
     }
 
+    /** "Exit": leave through the launcher, then finish from [onStop] — the crash-free order there. */
+    private fun exitToLauncher() {
+        finishAfterStop = true
+        moveTaskToBack(true)
+    }
+
     override fun onStop() {
         super.onStop()
         // A picture-in-picture window only pauses the activity, so playback there never reaches this.
         if (!isChangingConfigurations) visibility.activityStopped()
         handOff.onActivityStopped()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // "Exit" finishes only now, once the pause has completed — see [finishAfterStop] for why
+        // finishing while resumed kills Allwinner H616 Android 10 boxes.
+        if (finishAfterStop) {
+            finishAfterStop = false
+            finish()
+        }
     }
 
     override fun onDestroy() {
@@ -227,6 +255,9 @@ open class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Back in the foreground before the exit's stop hand-off ran (a quick relaunch after a
+        // mis-press): not an exit any more.
+        finishAfterStop = false
         // Paired with onStop (see [onVisibility]); notably the TV screensaver, which kicks in during a long pause.
         visibility.activityStarted()
         // Staleness-based auto refresh on resume (interval modes only — STARTUP is cold-start only). The
@@ -467,7 +498,7 @@ open class MainActivity : ComponentActivity() {
                                 pendingDeepLink = pendingDeepLink,
                                 onDeepLinkConsumed = { pendingDeepLink = null },
                                 isOffline = !isOnline,
-                                onExitApp = { finish() },
+                                onExitApp = ::exitToLauncher,
                                 onStartupSettled = { startupSettled = true },
                                 modifier = Modifier.fillMaxSize(),
                             )
