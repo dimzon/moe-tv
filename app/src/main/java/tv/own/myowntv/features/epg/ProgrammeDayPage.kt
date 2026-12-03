@@ -340,7 +340,6 @@ private fun OpenProgramme(
     val actions = guideProgrammeActions(
         vm, channel, p, now,
         onWatch = onWatch,
-        onEpgOffset = {},
     )
     val buttons = pageActions(time).map { kind ->
         when (kind) {

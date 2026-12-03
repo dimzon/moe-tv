@@ -139,16 +139,6 @@
     <string name="content_epg_bits_separator">" · "</string>
     <!-- Translators: Context-menu option in the EPG to tune to a live channel. -->
     <string name="content_epg_watch_channel">Watch channel</string>
-    <!-- Translators: Opens the per-channel adjustment that shifts guide programme times. -->
-    <string name="content_epg_time_offset">EPG time offset</string>
-    <!-- Translators: Compact signed EPG offset labels. "sign" is + or −; values are localized numbers. -->
-    <string name="content_epg_shift_minutes"><xliff:g id="sign">%1$s</xliff:g><xliff:g id="minutes">%2$s</xliff:g>m</string>
-    <string name="content_epg_shift_hours"><xliff:g id="sign">%1$s</xliff:g><xliff:g id="hours">%2$s</xliff:g>h</string>
-    <string name="content_epg_shift_hours_minutes"><xliff:g id="sign">%1$s</xliff:g><xliff:g id="hours">%2$s</xliff:g>h <xliff:g id="minutes">%3$s</xliff:g>m</string>
-    <string name="content_epg_offset_channel_description">Move the guide for “<xliff:g id="channel">%1$s</xliff:g>”. Use this when an East/West feed shares its guide with the other version — a negative offset pulls the guide earlier.</string>
-    <string name="content_epg_offset_following_global">Following the global offset (<xliff:g id="offset">%1$s</xliff:g>)</string>
-    <string name="content_epg_offset_channel_only">This channel only · global is <xliff:g id="offset">%1$s</xliff:g></string>
-    <string name="content_epg_offset_use_global">Use global</string>
     <string name="content_preview_single_stream">Preview off — your provider allows one stream at a time</string>
     <!-- Translators: Placeholder of a search field that searches inside one category. "name" is the category name, e.g. Search Sky Cinema. -->
     <string name="content_search_in">Search <xliff:g id="name">%1$s</xliff:g></string>
@@ -164,12 +154,8 @@
     <string name="content_menu_group_watch">Watch</string>
     <!-- Translators: Group label in a channel's options menu, above actions on the channel itself. Shown in capitals by the style. -->
     <string name="content_menu_group_channel">Channel</string>
-    <!-- Translators: Group label in a channel's options menu, above the TV-guide matching actions. Shown in capitals by the style. -->
-    <string name="content_menu_group_guide_data">Guide data</string>
     <!-- Translators: Group label in an options menu, above Move and Move to category. Shown in capitals by the style. -->
     <string name="content_menu_group_organise">Organize</string>
-    <!-- Translators: Value beside EPG time offset in a channel's menu: the channel follows the app-wide offset. One short word. -->
-    <string name="content_epg_offset_global_short">Global</string>
     <!-- Translators: Heading above the provider's channel groups, with the country code the groups share, e.g. GROUPS · DE. Shown in capitals by the style. -->
     <string name="content_live_groups_country">Groups · <xliff:g id="country">%1$s</xliff:g></string>
     <!-- Translators: Channel count beside the category name in the Live TV header, e.g. 9 channels. -->

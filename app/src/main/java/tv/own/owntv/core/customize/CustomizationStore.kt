@@ -181,14 +181,6 @@ class CustomizationStore(private val context: Context, private val locks: Catego
             it.copy(categoryPositions = mergeCategoryPositions(it.categoryPositions, onScreen, carried.toSet()))
         }
 
-    /** Shift this channel's guide by [minutes]; null clears the override → the global EPG offset.
-     *  An explicit 0 IS an override — it pins one channel to the feed's own times while a global
-     *  offset moves the rest. */
-    suspend fun setEpgShift(type: MediaType, itemKey: String, minutes: Int?) =
-        update(type) {
-            it.copy(epgShifts = if (minutes == null) it.epgShifts - itemKey else it.epgShifts + (itemKey to minutes.toString()))
-        }
-
     /**
      * Applies all accepted bulk-rename results in ONE atomic edit, so a 2000-row rename
      * lands as a single DataStore write. Values are trimmed; blank values are dropped (a bulk rule

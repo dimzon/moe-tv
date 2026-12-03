@@ -312,14 +312,12 @@ internal class GuideProgrammeActions(
     val onWatchChannel: () -> Unit,
     val isFavorite: Boolean,
     val onFavorite: () -> Unit,
-    val epgOffsetValue: String?,
-    val onEpgOffset: (() -> Unit)?,
 )
 
 /**
  * What [p] on [ch] can do at [now], through the guide's view model: Remind me until it starts, Watch
- * the channel, favourite it, and shift its guide by a per-channel offset. The TV Guide and Live TV's
- * schedule both build their menu from this, so the two never disagree.
+ * the channel, favourite it. The TV Guide and Live TV's schedule both build their menu from this, so
+ * the two never disagree.
  */
 @Composable
 internal fun guideProgrammeActions(
@@ -328,7 +326,6 @@ internal fun guideProgrammeActions(
     p: EpgProgrammeEntity,
     now: Long,
     onWatch: () -> Unit,
-    onEpgOffset: () -> Unit,
 ): GuideProgrammeActions {
     val reminderRows by vm.reminderRows.collectAsStateWithLifecycle()
     val favoriteIds by vm.favoriteChannelIds.collectAsStateWithLifecycle()
@@ -338,16 +335,13 @@ internal fun guideProgrammeActions(
         onWatchChannel = onWatch,
         isFavorite = ch.id in favoriteIds,
         onFavorite = { vm.toggleFavoriteChannel(ch) },
-        epgOffsetValue = vm.currentEpgShift(ch)?.let { tv.own.myowntv.features.live.liveEpgShiftLabel(it) }
-            ?: stringResource(R.string.content_epg_offset_global_short),
-        onEpgOffset = onEpgOffset,
     )
 }
 
 /**
  * ☰ Programme options, 560 wide at the right: "Wish" + "20:05 – 21:40 · 259 Sky Cinema Family";
  * DETAILS Program details (focused first) · NEW Remind me (5 min before) · WATCH Watch channel ·
- * CHANNEL favourite, EPG time offset (Global). Also Live TV's ▶ Schedule → OK menu.
+ * CHANNEL favourite. Also Live TV's ▶ Schedule → OK menu.
  */
 @Composable
 internal fun GuideProgrammeMenu(title: String, subtitle: String, actions: GuideProgrammeActions, leadMinutes: Int, onDetails: () -> Unit, onDismiss: () -> Unit) {
@@ -382,12 +376,6 @@ internal fun GuideProgrammeMenu(title: String, subtitle: String, actions: GuideP
             icon = MyOwnTVIcon.FAVORITE,
             onClick = { actions.onFavorite(); onDismiss() },
         )
-        if (actions.onEpgOffset != null) {
-            StageMenuItem(
-                text = stringResource(R.string.content_epg_time_offset), icon = MyOwnTVIcon.CLOCK, value = actions.epgOffsetValue,
-                onClick = { onDismiss(); actions.onEpgOffset.invoke() },
-            )
-        }
     }
 }
 
@@ -430,16 +418,14 @@ internal fun GuideOrderMenu(
 
 /**
  * Hold OK / ☰ where nothing is on (a channel with no guide, or a gap in its feed): what the programme
- * menu offers for the channel itself — watch it, favourite it, and give it a guide.
+ * menu offers for the channel itself — watch it, favourite it.
  */
 @Composable
 internal fun GuideChannelMenu(
     channel: ChannelEntity,
     isFavorite: Boolean,
-    epgOffsetValue: String,
     onWatch: () -> Unit,
     onFavorite: () -> Unit,
-    onEpgOffset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
@@ -457,7 +443,6 @@ internal fun GuideChannelMenu(
             text = stringResource(if (isFavorite) R.string.content_epg_remove_favourite else R.string.content_epg_add_favourite),
             icon = MyOwnTVIcon.FAVORITE, onClick = { onFavorite(); onDismiss() },
         )
-        StageMenuItem(text = stringResource(R.string.content_epg_time_offset), icon = MyOwnTVIcon.CLOCK, value = epgOffsetValue, onClick = { onDismiss(); onEpgOffset() })
     }
 }
 

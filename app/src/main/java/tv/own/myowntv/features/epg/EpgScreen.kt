@@ -70,7 +70,6 @@ import tv.own.myowntv.features.live.okAction
 import tv.own.owntv.core.live.ProviderTags
 import tv.own.myowntv.features.live.edgeScrollSpec
 import tv.own.myowntv.features.live.liveCategoryEntries
-import tv.own.myowntv.features.live.liveEpgShiftLabel
 import tv.own.myowntv.ui.components.MyOwnTVIcon
 import tv.own.myowntv.ui.components.OwnTVSpinner
 import tv.own.myowntv.ui.stage.StageButton
@@ -349,7 +348,6 @@ fun EpgScreen(
     var menuFor by remember { mutableStateOf<Pair<ChannelEntity, EpgProgrammeEntity>?>(null) }
     var detailsFor by remember { mutableStateOf<Pair<ChannelEntity, EpgProgrammeEntity>?>(null) }
     var channelMenuFor by remember { mutableStateOf<ChannelEntity?>(null) }
-    var offsetChannel by remember { mutableStateOf<ChannelEntity?>(null) }
     var orderOpen by remember { mutableStateOf(false) }
     var dayOpen by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
@@ -360,7 +358,7 @@ fun EpgScreen(
     // Where focus goes back to when an overlay closes: the control or button that opened it.
     var returnTo by remember { mutableStateOf<(() -> Unit)?>(null) }
     val anyOverlay = menuFor != null || detailsFor != null || channelMenuFor != null ||
-        offsetChannel != null || orderOpen || dayOpen
+        orderOpen || dayOpen
     var hadOverlay by remember { mutableStateOf(false) }
     LaunchedEffect(anyOverlay) {
         if (anyOverlay) { hadOverlay = true; return@LaunchedEffect }
@@ -382,7 +380,6 @@ fun EpgScreen(
     fun actionsFor(ch: ChannelEntity, p: EpgProgrammeEntity): GuideProgrammeActions = guideProgrammeActions(
         vm, ch, p, liveNow,
         onWatch = { watch(ch) },
-        onEpgOffset = { offsetChannel = ch },
     )
 
     // Channel names as the rows show them: provider tags parsed off, and the category's own name left out
@@ -704,10 +701,8 @@ fun EpgScreen(
         GuideChannelMenu(
             channel = ch,
             isFavorite = ch.id in vm.favoriteChannelIds.collectAsStateWithLifecycle().value,
-            epgOffsetValue = vm.currentEpgShift(ch)?.let { liveEpgShiftLabel(it) } ?: stringResource(R.string.content_epg_offset_global_short),
             onWatch = { watch(ch) },
             onFavorite = { vm.toggleFavoriteChannel(ch) },
-            onEpgOffset = { offsetChannel = ch },
             onDismiss = { channelMenuFor = null },
         )
     }
@@ -725,15 +720,6 @@ fun EpgScreen(
                 showTime(atTimeOfDay(day, System.currentTimeMillis()))
             },
             onDismiss = { dayOpen = false },
-        )
-    }
-    offsetChannel?.let { channel ->
-        tv.own.myowntv.features.live.EpgOffsetDialog(
-            channelName = channel.name,
-            currentMinutes = vm.currentEpgShift(channel),
-            globalMinutes = vm.globalEpgShift(),
-            onSet = { vm.setEpgShift(channel, it) },
-            onDismiss = { offsetChannel = null },
         )
     }
 

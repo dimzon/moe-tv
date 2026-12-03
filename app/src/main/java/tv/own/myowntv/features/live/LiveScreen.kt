@@ -231,7 +231,6 @@ fun LiveScreen(
     var channelPaneFocused by remember { mutableStateOf(false) }
     var railPaneFocused by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<ChannelEntity?>(null) }
-    var offsettingEpg by remember { mutableStateOf<ChannelEntity?>(null) }
     var contextChannel by remember { mutableStateOf<ChannelEntity?>(null) } // long-press quick menu
     // Multiview: whether the menu offers it at all, how many tiles the grid has, and the confirmation
     // after a channel is kept (null = nothing to say).
@@ -324,9 +323,9 @@ fun LiveScreen(
         if (opened) { contextMenuOpen = true; return@LaunchedEffect }
         if (!contextMenuOpen) return@LaunchedEffect
         contextMenuOpen = false
-        // A follow-up dialog (rename / EPG offset / move) grabs focus itself — only restore
+        // A follow-up dialog (rename / move) grabs focus itself — only restore
         // for plain closes (Cancel, Favourite, Hide, Close). Those dialogs restore on their own close.
-        if (renaming != null || offsettingEpg != null || enteringMoveMode ||
+        if (renaming != null || enteringMoveMode ||
             moveItem != null || creatingCategory
         ) return@LaunchedEffect
         restoreToContextRow()
@@ -361,14 +360,6 @@ fun LiveScreen(
         if (moveState != null) { reorderWasOpen = true; return@LaunchedEffect }
         if (!reorderWasOpen) return@LaunchedEffect
         reorderWasOpen = false
-        restoreToContextRow()
-    }
-    // Same for the EPG-offset dialog: it owns focus while open, so hand it back to the channel row.
-    var epgOffsetWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(offsettingEpg) {
-        if (offsettingEpg != null) { epgOffsetWasOpen = true; return@LaunchedEffect }
-        if (!epgOffsetWasOpen) return@LaunchedEffect
-        epgOffsetWasOpen = false
         restoreToContextRow()
     }
     // Category rail focus restoration.
@@ -916,16 +907,6 @@ fun LiveScreen(
         )
     }
 
-    offsettingEpg?.let { ch ->
-        EpgOffsetDialog(
-            channelName = ch.name,
-            currentMinutes = vm.currentEpgShift(ch),
-            globalMinutes = vm.globalEpgShift(),
-            onSet = { vm.setEpgShift(ch, it) },
-            onDismiss = { offsettingEpg = null },
-        )
-    }
-
     // Long-press a channel → quick actions.
     contextChannel?.let { ch ->
         ChannelContextMenu(
@@ -934,7 +915,6 @@ fun LiveScreen(
             subtitle = listOfNotNull(headerLabel, vm.sourceNameOf(ch.sourceId)).joinToString(" · "),
             isFavorite = favoriteIds.contains(ch.id),
             isHomePinned = homePinnedIds.contains(ch.id),
-            epgShiftMinutes = vm.currentEpgShift(ch),
             canMove = selectedKey is LiveKey.Folder || selectedKey is LiveKey.Custom || selectedKey == LiveKey.Favorites,
             isHistory = selectedKey == LiveKey.History,
             onToggleFavorite = { vm.toggleFavorite(ch); contextChannel = null },
@@ -951,7 +931,6 @@ fun LiveScreen(
             },
             onRename = { renaming = ch; contextChannel = null },
             onHide = { vm.hideChannel(ch); contextChannel = null },
-            onEpgOffset = { offsettingEpg = ch; contextChannel = null },
             onDetails = { programmeDetails = ch; contextChannel = null },
             onPlayExternal = { vm.playExternal(ch); contextChannel = null },
             // Only offered once Multiview is switched on. Adding is silent apart from the toast: the
@@ -1068,8 +1047,7 @@ fun LiveScreen(
 /**
  * ☰ Channel options: the Stage options menu, 540 wide over the stage, above the scrim. Header
  * = the logo plate, "256 · Sky Cinema Premieren" and "category · playlist"; the actions in the groups
- * WATCH · CHANNEL · GUIDE DATA · ORGANISE with their values (EPG time offset "Global"). The order
- * and visibility are the user's (Settings › Long-press menus ›
+ * WATCH · CHANNEL · ORGANISE. The order and visibility are the user's (Settings › Long-press menus ›
  * Live TV); in the shipped order a group label is drawn wherever the group changes, in the user's own
  * order there are none.
  */
@@ -1082,12 +1060,10 @@ private fun ChannelContextMenu(
     isHomePinned: Boolean,
     canMove: Boolean,
     isHistory: Boolean,
-    epgShiftMinutes: Int?,
     onToggleFavorite: () -> Unit,
     onToggleHomeScreen: () -> Unit,
     onRename: () -> Unit,
     onHide: () -> Unit,
-    onEpgOffset: () -> Unit,
     onPlayExternal: () -> Unit,
     // Null unless Multiview is switched on: keep this channel for the grid.
     onAddToMultiview: (() -> Unit)?,
@@ -1104,9 +1080,8 @@ private fun ChannelContextMenu(
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     androidx.activity.compose.BackHandler { onDismiss() }
-    val offsetValue = epgShiftMinutes?.let { liveEpgShiftLabel(it) } ?: stringResource(R.string.content_epg_offset_global_short)
     // Group ids = the four groups, in their order.
-    val watch = 0; val chan = 1; val guide = 2; val organise = 3; val details = 4
+    val watch = 0; val chan = 1; val organise = 2; val details = 3
     val actions = buildList {
         add(MenuAction("programme_details", stringResource(R.string.content_programme_details), MyOwnTVIcon.INFO, group = details, onClick = onDetails))
         if (onAddToMultiview != null) {
@@ -1128,7 +1103,6 @@ private fun ChannelContextMenu(
         add(MenuAction("rename", stringResource(R.string.content_rename), MyOwnTVIcon.PENCIL, group = chan, onClick = onRename))
         add(MenuAction("hide", stringResource(R.string.content_hide_channel), MyOwnTVIcon.EYE_OFF, group = chan, onClick = onHide))
         if (isHistory) add(MenuAction("remove_history", stringResource(R.string.content_remove_history), MyOwnTVIcon.HISTORY, group = chan, onClick = onRemoveFromHistory))
-        add(MenuAction("epg_offset", stringResource(R.string.content_epg_time_offset), MyOwnTVIcon.CLOCK, group = guide, onClick = onEpgOffset))
         if (canMove) {
             add(MenuAction("move", stringResource(R.string.content_move), MyOwnTVIcon.MOVE, group = organise, onClick = onMove))
             add(MenuAction("move_to_category", stringResource(R.string.content_move_to_category), MyOwnTVIcon.FOLDER, group = organise, onClick = onMoveToCategory))
@@ -1137,11 +1111,9 @@ private fun ChannelContextMenu(
             add(MenuAction("remove_from_category", stringResource(R.string.content_remove_from_category), MyOwnTVIcon.CLOSE, group = organise, onClick = onRemoveFromCategory))
         }
     }
-    val values = mapOf("epg_offset" to offsetValue)
     val groupLabels = listOf(
         stringResource(R.string.content_menu_group_watch),
         stringResource(R.string.content_menu_group_channel),
-        stringResource(R.string.content_menu_group_guide_data),
         stringResource(R.string.content_menu_group_organise),
         stringResource(R.string.content_menu_group_details),
     ).map { it.uppercase(androidx.compose.ui.text.intl.Locale.current.platformLocale) }
@@ -1173,7 +1145,6 @@ private fun ChannelContextMenu(
                     tv.own.myowntv.ui.stage.StageMenuItem(
                         text = action.label,
                         icon = action.icon,
-                        value = values[action.key],
                         onClick = action.onClick,
                         modifier = if (index == 0) Modifier.focusRequester(focus) else Modifier,
                     )
@@ -1183,83 +1154,8 @@ private fun ChannelContextMenu(
     }
 }
 
-/**
- * Per-channel EPG time offset. Providers often hang both the East and the West stream of a network
- * off ONE guide, so one of them runs hours out; this moves that channel's guide only. Shared with the
- * Guide screen (long-press a channel → EPG offset). The change is written on "Done", so stepping
- * through a few hours is a single edit.
- */
-@Composable
-internal fun EpgOffsetDialog(
-    channelName: String,
-    currentMinutes: Int?,
-    globalMinutes: Int,
-    onSet: (Int?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var minutes by remember { mutableStateOf(currentMinutes ?: globalMinutes) }
-    val valueFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { valueFocus.requestFocus() } }
-    tv.own.myowntv.ui.stage.StagePopup(
-        onDismiss = onDismiss,
-        title = stringResource(R.string.content_epg_time_offset),
-        body = stringResource(R.string.content_epg_offset_channel_description, channelName),
-        eyebrow = null,
-        width = 760.mpx,
-        buttons = {
-            if (currentMinutes != null) tv.own.myowntv.ui.stage.StageButton(stringResource(R.string.content_epg_offset_use_global), onClick = { onSet(null); onDismiss() }, height = 56.mpx, textSize = 19)
-            tv.own.myowntv.ui.stage.StageButton(stringResource(R.string.common_cancel), onClick = onDismiss, height = 56.mpx, textSize = 19)
-            tv.own.myowntv.ui.stage.StageButton(stringResource(R.string.common_done), onClick = { onSet(minutes); onDismiss() }, height = 56.mpx, textSize = 19, tinted = true)
-        },
-    ) {
-        // ◀ ▶ shift by half an hour, -12 h … +14 h; Done keeps it.
-        tv.own.myowntv.ui.stage.StageSurface(
-            onClick = { onSet(minutes); onDismiss() },
-            radius = 18.mpx,
-            focusStyle = tv.own.myowntv.ui.stage.StageFocus.FX,
-            modifier = Modifier.fillMaxWidth().height(84.mpx).focusRequester(valueFocus).onPreviewKeyEvent { e ->
-                val d = when (e.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
-                if (d != 0 && e.type == KeyEventType.KeyDown) minutes = (minutes + d * 30).coerceIn(-12 * 60, 14 * 60)
-                d != 0
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 22.mpx), verticalAlignment = Alignment.CenterVertically) {
-                tv.own.myowntv.ui.components.MyOwnTVIcon(tv.own.myowntv.ui.components.MyOwnTVIcon.CHEVRON, tv.own.myowntv.ui.theme.StageColors.Muted, Modifier.size(26.mpx).graphicsLayer { rotationZ = 180f })
-                Text(liveEpgShiftLabel(minutes), style = tv.own.myowntv.ui.theme.stageText(36, 800), color = tv.own.myowntv.ui.theme.stageAccent.accent, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
-                tv.own.myowntv.ui.components.MyOwnTVIcon(tv.own.myowntv.ui.components.MyOwnTVIcon.CHEVRON, tv.own.myowntv.ui.theme.StageColors.Muted, Modifier.size(26.mpx))
-            }
-        }
-        Text(
-            stringResource(if (currentMinutes == null) R.string.content_epg_offset_following_global else R.string.content_epg_offset_channel_only, liveEpgShiftLabel(globalMinutes)),
-            style = tv.own.myowntv.ui.theme.stageText(15, 500), color = tv.own.myowntv.ui.theme.StageColors.Muted, modifier = Modifier.padding(top = 12.mpx),
-        )
-    }
-}
-
 /** Remind me's value: "5 min before", or "At the start" when the reminder comes at the start. */
 @Composable
 internal fun reminderLeadText(minutes: Int): String =
     if (minutes == 0) stringResource(R.string.settings_reminder_at_start)
     else stringResource(R.string.content_remind_before, stringResource(R.string.player_duration_minutes, minutes))
-
-@Composable
-internal fun liveEpgShiftLabel(minutes: Int): String {
-    if (minutes == 0) return stringResource(R.string.common_off)
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.firstLocaleCompat() ?: java.util.Locale.US
-    val number = java.text.NumberFormat.getIntegerInstance(locale)
-    val sign = if (minutes < 0) "−" else "+"
-    val absolute = kotlin.math.abs(minutes)
-    val hours = absolute / 60
-    val remainder = absolute % 60
-    return when {
-        hours == 0 -> stringResource(R.string.content_epg_shift_minutes, sign, number.format(remainder))
-        remainder == 0 -> stringResource(R.string.content_epg_shift_hours, sign, number.format(hours))
-        else -> stringResource(
-            R.string.content_epg_shift_hours_minutes,
-            sign,
-            number.format(hours),
-            number.format(remainder),
-        )
-    }
-}

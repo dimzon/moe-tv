@@ -240,7 +240,6 @@ val dataModule = module {
     // AlarmManager during startKoin on the main thread (see MyOwnTVApp).
     single { tv.own.owntv.core.reminder.ReminderScheduler(androidContext(), get()) } bind tv.own.owntv.core.reminder.ReminderAlarmScheduler::class
     single { tv.own.owntv.core.reminder.ReminderManager(get(), get()) }
-    single { tv.own.owntv.core.reminder.ReminderShiftReconciler(get(), get()) }
     // settings, userDataResolver — the four-section backup container (favorites / history / manual
     // reorder / reminders). The customizations, the settings block and the wallpaper left the
     // payload with the sync matrix; sources are not backed up: the one RuTube row is recreated on demand.

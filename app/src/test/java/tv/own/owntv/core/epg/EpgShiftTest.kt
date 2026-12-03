@@ -1,7 +1,6 @@
 package tv.own.owntv.core.epg
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import tv.own.owntv.core.customize.CustomizeKeys
@@ -10,8 +9,9 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 
 /**
- * EPG time offset — a guide shared by the East and West feed of a network is hours out on one of
- * them, so the user shifts that channel's guide on its own.
+ * EPG time offset — switched off: EPG and streams come from the same source and are synchronized,
+ * so every shift counts as 0. The stored per-channel overrides are kept on disk but no longer read,
+ * and the query-window math stays an identity at 0.
  */
 class EpgShiftTest {
 
@@ -23,25 +23,12 @@ class EpgShiftTest {
         epgChannelId = "cbs", startMs = startMs, stopMs = stopMs, title = "News",
     )
 
+    /** A stored per-channel override is ignored: the guide always follows the global shift (0). */
     @Test
-    fun perChannelOverrideWinsOverTheGlobalOffset() {
+    fun perChannelOverridesAreIgnored() {
         val cust = SectionCustomizations(epgShifts = mapOf(key to "-180"))
-        assertEquals(-180, EpgShift.minutesFor(cust, channel, globalMinutes = 60))
-        assertEquals(-180, EpgShift.overrideFor(cust, channel))
-    }
-
-    @Test
-    fun withoutAnOverrideTheGlobalOffsetApplies() {
-        val cust = SectionCustomizations()
         assertEquals(60, EpgShift.minutesFor(cust, channel, globalMinutes = 60))
-        assertNull(EpgShift.overrideFor(cust, channel))
-    }
-
-    /** An explicit 0 pins one channel to the feed's own times while the global offset moves the rest. */
-    @Test
-    fun anExplicitZeroOverridesTheGlobalOffset() {
-        val cust = SectionCustomizations(epgShifts = mapOf(key to "0"))
-        assertEquals(0, EpgShift.minutesFor(cust, channel, globalMinutes = 180))
+        assertEquals(0, EpgShift.minutesFor(cust, channel, globalMinutes = 0))
     }
 
     @Test

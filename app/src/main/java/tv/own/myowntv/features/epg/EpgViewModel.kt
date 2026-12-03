@@ -75,7 +75,6 @@ class EpgViewModel(
     /** "Recently watched" in the category list reads the same history Live TV does. */
     private val historyDao: tv.own.owntv.core.database.dao.HistoryDao,
     private val reminderManager: tv.own.owntv.core.reminder.ReminderManager,
-    private val reminderReconciler: tv.own.owntv.core.reminder.ReminderShiftReconciler,
 ) : ViewModel() {
 
     /** The categories' search text, held here so it survives the player (see LiveViewModel). */
@@ -398,31 +397,6 @@ class EpgViewModel(
                 sourceStartMs = tv.own.owntv.core.epg.EpgShift.toStored(programme.startMs, shift),
                 sourceStopMs = tv.own.owntv.core.epg.EpgShift.toStored(programme.stopMs, shift),
             )
-        }
-    }
-
-    /** The channel's own guide shift in minutes, or null when it follows the global offset. */
-    fun currentEpgShift(channel: ChannelEntity): Int? =
-        tv.own.owntv.core.epg.EpgShift.overrideFor(custom.value, channel)
-
-    /** The global guide shift — the per-channel dialog's "follow global" default. */
-    fun globalEpgShift(): Int = epgOffset.value
-
-    /** Shift this channel's guide by [minutes] (null → follow the global offset), then refresh. */
-    fun setEpgShift(channel: ChannelEntity, minutes: Int?) {
-        viewModelScope.launch {
-            val key = CustomizeKeys.channel(channel)
-            customize.setEpgShift(MediaType.LIVE, key, minutes)
-            // Rows re-read the shift from `custom` — wait for the DataStore edit to land there first,
-            // or the refresh below can still render with the old offset.
-            kotlinx.coroutines.withTimeoutOrNull(1_000) { custom.first { it.epgShifts[key]?.toIntOrNull() == minutes } }
-            // A reminder set on this channel must follow the new offset, or its alarm fires at the
-            // old wall-clock time while the guide shows the programme later.
-            reminderReconciler.reconcile(channel.id, minutes ?: epgOffset.value)
-            // Cached rows are keyed by shift, so the old offset's rows are simply stale. One cache now,
-            // so this drops them all rather than only the shifted ones.
-            clearRows()
-            _cacheRevision.value++ // visible rows re-read with the new shift
         }
     }
 

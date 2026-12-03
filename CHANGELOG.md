@@ -38,6 +38,7 @@
 - **EPG channel matcher, guide candidates and channel "Sources"**
 - **Settings and player texts for the removed archive, catch-up, timeshift, recordings and seek step**
 - **Guide-wide EPG shift option (a per-channel shift stays in the channel's long-press menu)**
+- **Per-channel EPG shift**
 - **android-youtube-player (MIT) dependency**
 - **Translation trees other than English, Russian, Ukrainian and Belarusian**
 

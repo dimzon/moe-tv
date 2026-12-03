@@ -829,16 +829,17 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     // --- EPG time offset ---
 
-    /** How far the guide may be shifted, in minutes (±12/14 h, in 30-minute steps from the UI). */
+    /** The shift range the (removed) UI once stepped through; the guide's search-window widening
+     *  still uses its magnitude as a safe bound even though the shift itself is always 0. */
     val epgOffsetRangeMinutes: IntRange = -12 * 60..14 * 60
 
     /**
-     * Global guide shift, in minutes (0 = off). Some feeds publish their XMLTV in a timezone that
-     * isn't the one the channels actually air in; this moves every programme by a fixed amount.
-     * A per-channel override in the channel's long-press menu wins over this — that's what a
-     * mixed East/West lineup on a single guide needs, since one global shift can only fix one half.
+     * Global guide shift, in minutes — always 0. EPG and streams come from the same source and are
+     * synchronized, so nothing needs moving: the stored [Keys.EPG_OFFSET_MIN] value is deliberately
+     * left on disk (no storage change) but is no longer read, and the per-channel override is gone
+     * with it. Programme times render in the device's own timezone.
      */
-    val epgOffsetMinutes: Flow<Int> = prefsFlow { it[Keys.EPG_OFFSET_MIN] ?: 0 }
+    val epgOffsetMinutes: Flow<Int> = flowOf(0)
 
     /**
      * How many days of guide to keep, forward from now.
@@ -859,10 +860,6 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     suspend fun setGuideDaysToKeep(days: Int) {
         context.dataStore.edit { it[Keys.GUIDE_DAYS_TO_KEEP] = days.coerceIn(GuideRetention.MIN_DAYS, GuideRetention.MAX_DAYS) }
-    }
-
-    suspend fun setEpgOffsetMinutes(minutes: Int) {
-        context.dataStore.edit { it[Keys.EPG_OFFSET_MIN] = minutes.coerceIn(epgOffsetRangeMinutes) }
     }
 
     /**

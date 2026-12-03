@@ -105,7 +105,6 @@ class LiveViewModel(
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     /** Cards the user pinned to the Android TV home screen (core's TvHomePublisher). */
     private val tvHomePublisher: TvHomePublisher,
-    private val reminderReconciler: tv.own.owntv.core.reminder.ReminderShiftReconciler,
 ) : ViewModel() {
 
     /** Ids of the channels already on the TV home screen — drives the long-press menu label. */
@@ -549,26 +548,6 @@ class LiveViewModel(
     fun cancelCategoryMove() {
         _categoryMoveState.value = null
     }
-
-    /** Shift this channel's guide by [minutes] (null → follow the global EPG offset). */
-    fun setEpgShift(channel: ChannelEntity, minutes: Int?) {
-        viewModelScope.launch {
-            val key = CustomizeKeys.channel(channel)
-            customize.setEpgShift(MediaType.LIVE, key, minutes)
-            // The guide read takes the shift off `custom` — let the DataStore edit reach it before refreshing.
-            kotlinx.coroutines.withTimeoutOrNull(1_000) { custom.first { it.epgShifts[key]?.toIntOrNull() == minutes } }
-            reminderReconciler.reconcile(channel.id, minutes ?: epgOffset.value)
-            epgReader.invalidate(channel.id) // the cached now/next was built on the old shift
-            epgRefresh.value++
-        }
-    }
-
-    /** The channel's own guide shift in minutes, or null when it follows the global offset. */
-    fun currentEpgShift(channel: ChannelEntity): Int? =
-        tv.own.owntv.core.epg.EpgShift.overrideFor(custom.value, channel)
-
-    /** The global guide shift, shown as the per-channel dialog's "follow global" default. */
-    fun globalEpgShift(): Int = epgOffset.value
 
     /** The playlist's name, for the channel menu's "category · playlist" line. */
     fun sourceNameOf(sourceId: Long): String? = sourceById[sourceId]?.name

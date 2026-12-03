@@ -100,10 +100,8 @@
 2	technical	app/src/main/java/tv/own/myowntv/features/epg/ProgrammeDayPage.kt	◀ ▶
 1	technical	app/src/main/java/tv/own/myowntv/features/epg/ProgrammeDayPage.kt	✓
 1	performance	app/src/main/java/tv/own/myowntv/features/home/HomeViewModel.kt	home-data
-1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	+
 1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	add_to_multiview
 1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	channel
-2	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	epg_offset
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	favourite
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	hide
 1	protocol	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	home_screen
@@ -115,7 +113,6 @@
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	remove_history
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	rename
 2	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	·
-1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	−
 1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	▶
 1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	◀
 3	empty	app/src/main/java/tv/own/myowntv/features/live/LiveStage.kt	\0
@@ -1103,7 +1100,6 @@
 1	log	app/src/main/java/tv/own/owntv/core/live/WatchSession.kt	watch close sourceId=$sourceId watching=${_watching.value}
 1	log	app/src/main/java/tv/own/owntv/core/live/WatchSession.kt	watch open sourceId=$sourceId watching=${_watching.value}
 1	preference-key	app/src/main/java/tv/own/owntv/core/menu/ContentMenus.kt	add_to_multiview
-1	preference-key	app/src/main/java/tv/own/owntv/core/menu/ContentMenus.kt	epg_offset
 1	preference-key	app/src/main/java/tv/own/owntv/core/menu/ContentMenus.kt	favourite
 1	preference-key	app/src/main/java/tv/own/owntv/core/menu/ContentMenus.kt	hide
 1	protocol	app/src/main/java/tv/own/owntv/core/menu/ContentMenus.kt	home_screen

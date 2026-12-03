@@ -1,6 +1,5 @@
 package tv.own.owntv.core.epg
 
-import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.SectionCustomizations
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
@@ -8,29 +7,19 @@ import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 /**
  * Moves a channel's guide in time.
  *
- * Providers routinely publish ONE XMLTV feed for a network and hang both its East and West streams
- * off it — so the West channel's guide runs hours ahead of what's actually on screen. The user picks
- * a shift (globally in Settings, or per channel in the long-press menu) and it is applied here, at
- * the point programmes are read: every consumer downstream (guide grid, now/next, "On now", the
- * catch-up picker and the archive URLs built from those programmes) then sees the corrected wall
- * clock, with no stored timestamp ever rewritten. A resync or a guide refresh can't undo it.
+ * The shift is switched off: EPG and streams come from the same source and are synchronized, so
+ * every channel's shift counts as 0. The stored per-channel overrides (`SectionCustomizations.epgShifts`)
+ * and the global offset key are kept on disk — no storage change — but are no longer read, and
+ * programme times render in the device's own timezone. The query-window math stays: with a 0 shift
+ * it is an identity that costs nothing (a guide row goes through it on every read), and the
+ * reminders' unshifted source window still flows through it.
  *
- * Sign convention: a positive shift moves a programme LATER. So a guide running 3 h ahead of the
- * channel is corrected with −180.
+ * Sign convention (kept for the math): a positive shift moves a programme LATER.
  */
 object EpgShift {
 
-    /** Minutes to move [ch]'s guide by: the per-channel override if set, else [globalMinutes]. */
-    fun minutesFor(cust: SectionCustomizations, ch: ChannelEntity, globalMinutes: Int): Int =
-        forKey(cust, CustomizeKeys.channel(ch), globalMinutes)
-
-    /** [minutesFor] for a pre-computed customization key. */
-    fun forKey(cust: SectionCustomizations, itemKey: String, globalMinutes: Int): Int =
-        cust.epgShifts[itemKey]?.toIntOrNull() ?: globalMinutes
-
-    /** The per-channel override alone (null = follow the global offset). */
-    fun overrideFor(cust: SectionCustomizations, ch: ChannelEntity): Int? =
-        cust.epgShifts[CustomizeKeys.channel(ch)]?.toIntOrNull()
+    /** Minutes to move [ch]'s guide by — always [globalMinutes]; the per-channel override is gone. */
+    fun minutesFor(cust: SectionCustomizations, ch: ChannelEntity, globalMinutes: Int): Int = globalMinutes
 
     /**
      * The stored-time instant matching display time [displayMs] — what a query window must be
