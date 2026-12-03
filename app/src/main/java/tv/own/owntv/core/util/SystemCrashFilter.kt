@@ -1,6 +1,5 @@
 package tv.own.owntv.core.util
 
-import android.os.DeadSystemException
 import android.os.RemoteException
 
 /**
@@ -23,7 +22,8 @@ import android.os.RemoteException
  * Recognition is deliberately strict:
  *
  * - `DeadSystemException` anywhere in the cause chain. A dead system server can never be an app
- *   bug, so frames of ours on the stack do not exclude it.
+ *   bug, so frames of ours on the stack do not exclude it. It is matched by class name, not with
+ *   `is`: the class is API 24, and referencing it would make this file unloadable on our API 23 floor.
  * - Otherwise, a `RemoteException` whose own stack carries `com.android.server.` frames — and only
  *   when no frame of ours is in the local stack: a remote failure surfacing at one of our call
  *   sites is a state the calling code may legitimately want to handle itself.
@@ -40,6 +40,8 @@ import android.os.RemoteException
  * the normal way.
  */
 
+private const val DEAD_SYSTEM_EXCEPTION = "android.os.DeadSystemException"
+
 /** True when [error] is one of the system-server crashes described above. */
 fun isRecoverableSystemServerCrash(error: Throwable): Boolean {
     // The local stack is the app's view of where the reply landed. A reconstructed server crash
@@ -49,7 +51,7 @@ fun isRecoverableSystemServerCrash(error: Throwable): Boolean {
     var current: Throwable? = error
     var depth = 0
     while (current != null && depth <= 10) {
-        if (current is DeadSystemException) return true
+        if (current.javaClass.name == DEAD_SYSTEM_EXCEPTION) return true
         if (!appFrames && current is RemoteException && isServerCrashReply(current)) return true
         current = current.cause
         depth++

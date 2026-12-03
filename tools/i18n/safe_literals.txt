@@ -2166,6 +2166,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/util/PlatformCrashFilter.kt	tv.own
 1	technical	app/src/main/java/tv/own/owntv/core/util/PlatformCrashFilter.kt	updateKeepClearForAccessibilityFocusRect
 1	protocol	app/src/main/java/tv/own/owntv/core/util/SystemCrashFilter.kt	Remote stack trace
+1	technical	app/src/main/java/tv/own/owntv/core/util/SystemCrashFilter.kt	android.os.DeadSystemException
 1	technical	app/src/main/java/tv/own/owntv/core/util/SystemCrashFilter.kt	com.android.server.
 1	technical	app/src/main/java/tv/own/owntv/core/util/SystemCrashFilter.kt	tv.own
 1	protocol	app/src/main/java/tv/own/owntv/core/weather/WeatherData.kt	clearNight
