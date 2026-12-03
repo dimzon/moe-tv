@@ -33,8 +33,9 @@ object CrashUploader {
     private const val TAG = "OwnTV-CrashUploader"
 
     // Maintainer's FormSubmit inbox (the same public hash SmartRuTube reports to). Swap this hash to
-    // route МОЁ ТВ crash mail to a dedicated address.
-    private const val ENDPOINT = "https://formsubmit.co/ajax/44e36d25fc0b0a147876d92d6807267f"
+    // route МОЁ ТВ crash mail to a dedicated address. Stored rot13-scrambled: a plain strings dump
+    // of the APK no longer reveals the form-to-mail URL to scrapers (friction, not security).
+    private val ENDPOINT = rot13("uggcf://sbezfhozvg.pb/nwnk/44r36q25sp0o0n147876q92q6807267s")
     private const val TIMEOUT_MS = 8_000
     private const val MAX_CHARS = 14_000
 
@@ -121,5 +122,18 @@ object CrashUploader {
         val name = runCatching { app.packageManager.getApplicationLabel(app.applicationInfo).toString() }
             .getOrDefault("МОЁ ТВ")
         return "$name ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) crash $signature"
+    }
+
+    /** rot13: shifts letters by 13 and back; digits and separators pass through. */
+    private fun rot13(value: String): String {
+        val out = StringBuilder(value.length)
+        for (c in value) {
+            when {
+                c in 'a'..'z' -> out.append('a' + (c - 'a' + 13) % 26)
+                c in 'A'..'Z' -> out.append('A' + (c - 'A' + 13) % 26)
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
     }
 }

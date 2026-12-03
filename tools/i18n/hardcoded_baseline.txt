@@ -298,7 +298,6 @@
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash upload skipped: ${it.message}
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash-upload
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	false
-1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	https://formsubmit.co/ajax/44e36d25fc0b0a147876d92d6807267f
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	https://github.com
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	report
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	success
