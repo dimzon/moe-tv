@@ -292,6 +292,15 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Saved instance state lives in the recents task record and survives both app updates and
+        // device reboots, so this activity can be handed a parcel written by some long-gone build.
+        // Inside such a parcel the platform stores fragment classes by their R8-obfuscated names,
+        // which R8 reassigns on every release: restoring crashes with Fragment$InstantiationException
+        // ("Trying to instantiate a class hm4 that is not a Fragment", crash eb8b17cb on 1.18/166 —
+        // a Hisilicon box that kept a task record from the pre-Compose app). Nothing here ever uses
+        // android.app.Fragment, so dropping the parcel (android.app.Activity#FRAGMENTS_TAG) before
+        // super.onCreate() is always safe and makes the platform skip restoreAllState() entirely.
+        savedInstanceState?.remove("android:fragments")
         // Must be installed BEFORE super.onCreate() per the library's contract. It also applies
         // postSplashScreenTheme (Theme.MyOwnTV), so the activity ends up in the same theme as before.
         val splash = installSplashScreen()

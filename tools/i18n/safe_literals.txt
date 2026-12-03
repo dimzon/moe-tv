@@ -27,6 +27,7 @@
 1	log	app/src/main/java/tv/own/myowntv/MainActivity.kt	OwnTVHome
 1	compiler	app/src/main/java/tv/own/myowntv/MainActivity.kt	RememberReturnType
 1	compiler	app/src/main/java/tv/own/myowntv/MainActivity.kt	RestrictedApi
+1	technical	app/src/main/java/tv/own/myowntv/MainActivity.kt	android:fragments
 1	log	app/src/main/java/tv/own/myowntv/MainActivity.kt	database probe failed: $error
 1	performance	app/src/main/java/tv/own/myowntv/MainActivity.kt	db-probed
 1	performance	app/src/main/java/tv/own/myowntv/MainActivity.kt	destination-ready
