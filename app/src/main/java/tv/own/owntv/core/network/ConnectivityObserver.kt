@@ -44,11 +44,12 @@ class ConnectivityObserver(private val context: Context) {
             lastKnownOnline = online
             online
         } catch (e: RuntimeException) {
-            if (!e.hasDeadSystemException()) throw e
-            // Some TV firmwares restart system_server while the app is polling. The framework then
-            // throws from activeNetwork/getNetworkCapabilities; keep the last good verdict and let the
-            // next 20-second poll recover instead of killing the process.
-            Log.w(TAG, "connectivity service is restarting; using last known online=$lastKnownOnline", e)
+            if (!e.isTransientConnectivityFailure()) throw e
+            // Some TV firmwares restart system_server while the app is polling; others answer
+            // getNetworkCapabilities with SecurityException ("Package android does not belong to
+            // <uid>") while the service is in a bad state. Either way keep the last good verdict and
+            // let the next 20-second poll recover instead of killing the app over a banner query.
+            Log.w(TAG, "connectivity query failed; using last known online=$lastKnownOnline", e)
             lastKnownOnline
         }
     }
@@ -64,8 +65,8 @@ class ConnectivityObserver(private val context: Context) {
             val caps = manager.getNetworkCapabilities(manager.activeNetwork ?: return false) ?: return false
             !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         } catch (e: RuntimeException) {
-            if (!e.hasDeadSystemException()) throw e
-            Log.w(TAG, "connectivity service is restarting; treating network as unmetered", e)
+            if (!e.isTransientConnectivityFailure()) throw e
+            Log.w(TAG, "connectivity query failed; treating network as unmetered", e)
             false
         }
     }
@@ -141,11 +142,24 @@ private const val MAX_CAUSE_DEPTH = 10
 
 /** ConnectivityManager wraps a dead system_server in RuntimeException on some Android versions.
  *  Match by name to keep this loadable on API 23, and inspect causes to catch that wrapper. */
-internal fun Throwable.hasDeadSystemException(): Boolean {
+internal fun Throwable.hasDeadSystemException(): Boolean =
+    hasCause { it.javaClass.name == DEAD_SYSTEM_EXCEPTION }
+
+/**
+ * A connectivity query can fail for reasons that belong to the system, not the app: a restarted
+ * system_server, or TV firmware whose getNetworkCapabilities throws SecurityException
+ * ("Package android does not belong to <uid>") while the service is in a bad state — seen on
+ * UGOOS AM8 (Android 11). Both are transient; retry on the next poll instead of dying over a
+ * banner/metered query.
+ */
+internal fun Throwable.isTransientConnectivityFailure(): Boolean =
+    hasCause { it.javaClass.name == DEAD_SYSTEM_EXCEPTION || it is SecurityException }
+
+private fun Throwable.hasCause(predicate: (Throwable) -> Boolean): Boolean {
     var current: Throwable? = this
     var depth = 0
     while (current != null && depth <= MAX_CAUSE_DEPTH) {
-        if (current.javaClass.name == DEAD_SYSTEM_EXCEPTION) return true
+        if (predicate(current)) return true
         current = current.cause
         depth++
     }

@@ -1,6 +1,7 @@
 package tv.own.owntv.core.util
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -100,6 +101,67 @@ class CrashSignatureTest {
 
         assertTrue(CrashSignature.of(first).matches(Regex("[0-9a-f]{8}")))
     }
+
+    @Test
+    fun `the UGOOS connectivity crash keeps its own signature`() {
+        assertEquals(
+            "01fe1ee9",
+            CrashSignature.of(
+                remoteBinderCrash(
+                    "android.app.AppOpsManager.checkPackage(AppOpsManager.java:7739)",
+                    "com.android.server.ConnectivityService.getNetworkCapabilities(ConnectivityService.java:1669)",
+                    "android.net.IConnectivityManager\$Stub.onTransact(IConnectivityManager.java:978)",
+                    "android.os.Binder.execTransactInternal(Binder.java:1154)",
+                    "android.os.Binder.execTransact(Binder.java:1123)",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `remote stack in the message separates binder failures`() {
+        val connectivity = remoteBinderCrash(
+            "com.android.server.ConnectivityService.getNetworkCapabilities(ConnectivityService.java:1669)",
+        )
+        val pause = remoteBinderCrash(
+            "com.android.server.wm.ActivityStack.completePauseLocked(ActivityStack.java:1847)",
+        )
+        val bare = CrashSignature.of("android.os.RemoteException", emptyArray())
+
+        assertNotEquals(bare, CrashSignature.of(connectivity))
+        assertNotEquals(bare, CrashSignature.of(pause))
+        assertNotEquals(CrashSignature.of(connectivity), CrashSignature.of(pause))
+    }
+
+    @Test
+    fun `remote frames in the message survive framework wrappers`() {
+        val root = remoteBinderCrash(
+            "com.android.server.ConnectivityService.getNetworkCapabilities(ConnectivityService.java:1669)",
+        )
+
+        assertEquals(CrashSignature.of(root), CrashSignature.of(RuntimeException("query failed", root)))
+    }
+
+    @Test
+    fun `source lines in a remote stack do not split reports`() {
+        val first = remoteBinderCrash(
+            "com.android.server.ConnectivityService.getNetworkCapabilities(ConnectivityService.java:1669)",
+        )
+        val second = remoteBinderCrash(
+            "com.android.server.ConnectivityService.getNetworkCapabilities(ConnectivityService.java:9999)",
+        )
+
+        assertEquals(CrashSignature.of(first), CrashSignature.of(second))
+    }
+
+    /** Parcel.readException shape: the server's trace is in the message, the local stack is empty. */
+    private fun remoteBinderCrash(vararg frames: String): Throwable =
+        android.os.RemoteException(
+            buildString {
+                appendLine("Remote stack trace:")
+                frames.forEach { appendLine("\tat $it") }
+            },
+        ).apply { stackTrace = emptyArray() }
 
     private fun errorWithFrames(error: Throwable, vararg frames: StackTraceElement): Throwable =
         error.apply { stackTrace = frames.toList().toTypedArray() }

@@ -41,6 +41,32 @@ class ConnectivityObserverTest {
         assertFalse(first.hasDeadSystemException())
     }
 
+    @Test
+    fun `SecurityException from a TV firmware is a transient connectivity failure`() {
+        val error = SecurityException("Package android does not belong to 10148")
+
+        assertTrue(error.isTransientConnectivityFailure())
+    }
+
+    @Test
+    fun `SecurityException wrapped by the framework is still recognized`() {
+        val error = RuntimeException("query failed", SecurityException("Package android does not belong to 10148"))
+
+        assertTrue(error.isTransientConnectivityFailure())
+    }
+
+    @Test
+    fun `DeadSystemException stays a transient connectivity failure`() {
+        assertTrue(RuntimeException(deadSystemException()).isTransientConnectivityFailure())
+    }
+
+    @Test
+    fun `ordinary runtime failures are not transient connectivity failures`() {
+        val error = RuntimeException("network failure", IllegalStateException("root"))
+
+        assertFalse(error.isTransientConnectivityFailure())
+    }
+
     private fun deadSystemException(): Throwable =
         Class.forName("android.os.DeadSystemException")
             .getDeclaredConstructor()

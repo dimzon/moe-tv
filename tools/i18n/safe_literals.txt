@@ -1122,8 +1122,8 @@
 1	technical	app/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	owntv-dns
 1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	ConnectivityObserver
 1	technical	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	android.os.DeadSystemException
-1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	connectivity service is restarting; treating network as unmetered
-1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	connectivity service is restarting; using last known online=$lastKnownOnline
+1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	connectivity query failed; treating network as unmetered
+1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	connectivity query failed; using last known online=$lastKnownOnline
 1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	could not watch the default network
 1	log	app/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	could not watch the network
 1	url	app/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	$base${if ('?' in base) '&' else '?'}dns=$query
@@ -2097,7 +2097,10 @@
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	yyyy-MM-dd HH:mm:ss
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	· RAM ${mem.totalMem shr 20} MiB, free ${mem.availMem shr 20} MiB
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	· uptime ${SystemClock.elapsedRealtime() / 1000} s
+1	empty	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	Remote stack trace
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	SHA-256
+1	technical	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	at
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	unknown
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	$name ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) crash $signature
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash upload suppressed: $reason
