@@ -2102,12 +2102,17 @@
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	SHA-256
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	at
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashSignature.kt	unknown
-1	technical	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	$name ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) crash $signature
+1	technical	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	$name ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) $kind
+1	technical	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash $signature
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash upload suppressed: $reason
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	https://github.com/dimzon/moe-tv-site
+1	technical	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	playback log
+1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	playback log upload failed: ${it.message}
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	signature
 1	url	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	uggcf://sbezfhozvg.pb/nwnk/44r36q25sp0o0n147876q92q6807267s
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	unknown
+1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	upload failed: ${t.message}
+1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	upload rejected: $code $response
 2	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	Authorization failed
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	CertPath
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	CertificateException

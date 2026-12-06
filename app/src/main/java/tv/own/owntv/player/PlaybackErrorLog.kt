@@ -279,15 +279,14 @@ object PlaybackErrorLog {
     }
 
     /**
-     * Write the whole log — plus the live diagnostics ring, when it has anything — to the public
-     * **Download** folder and return its user-visible path. Android 10+ goes through MediaStore, which
-     * needs no storage permission and creates the standard folder when necessary; Android 8–9 creates
-     * the directory directly. Runs synchronously on the caller's IO dispatcher; the file is a few kB.
+     * The same text [export] writes to a file. Also used by "Send to developer": the user-triggered
+     * report goes through the crash reporter's FormSubmit transport, so no text is duplicated in two
+     * renderers. Synchronous — call from an IO dispatcher.
      */
-    fun export(context: Context): String? = runCatching {
+    fun reportText(context: Context): String {
         val appContext = context.applicationContext
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-        val text = buildString {
+        return buildString {
             appendLine("OwnTV playback report")
             appendLine("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Exported ${stamp.format(java.util.Date())}")
@@ -312,7 +311,16 @@ object PlaybackErrorLog {
                 appendLine(live)
             }
         }
-        writeToDownloads(appContext, text)
+    }
+
+    /**
+     * Write the whole log — plus the live diagnostics ring, when it has anything — to the public
+     * **Download** folder and return its user-visible path. Android 10+ goes through MediaStore, which
+     * needs no storage permission and creates the standard folder when necessary; Android 8–9 creates
+     * the directory directly. Runs synchronously on the caller's IO dispatcher; the file is a few kB.
+     */
+    fun export(context: Context): String? = runCatching {
+        writeToDownloads(context.applicationContext, reportText(context))
     }.getOrNull()
 
     private fun writeToDownloads(context: Context, text: String): String {

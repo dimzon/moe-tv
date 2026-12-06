@@ -293,8 +293,6 @@
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	application/json
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	application/json; charset=utf-8
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash report uploaded
-1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash upload failed: ${t.message}
-1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash upload rejected: $code $response
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash upload skipped: ${it.message}
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	crash-upload
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	false

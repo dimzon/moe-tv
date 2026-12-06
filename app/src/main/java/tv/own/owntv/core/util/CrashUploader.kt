@@ -7,6 +7,8 @@ import tv.own.owntv.core.CoreBuildInfo
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Sends the last recorded crash ([CrashRecorder]) to the maintainer through a public FormSubmit
@@ -28,6 +30,10 @@ import java.net.URL
  *
  * A signature listed in [CrashBlacklist] is also not mailed. Its record stays on disk and is not
  * marked uploaded, so removing the blacklist entry makes that report eligible again.
+ *
+ * [sendPlaybackLog] uses the very same inbox and JSON shape for a user-triggered report from
+ * More → Error log. Nothing is sent on a timer there: the D-pad press is the consent, and the screen
+ * shows whether the mail was accepted.
  */
 object CrashUploader {
     private const val TAG = "OwnTV-CrashUploader"
@@ -71,12 +77,30 @@ object CrashUploader {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?: "unknown"
-        val body = if (report.length > MAX_CHARS) report.substring(0, MAX_CHARS) + "\n...[truncated]" else report
+        if (!post(app, subject(app, "crash $signature"), report)) return
+        marker.writeText(stamp)
+        Log.i(TAG, "crash report uploaded")
+    }
 
+    /**
+     * Mail the playback report the user chose to send. Shares the crash reporter's endpoint, size
+     * limit and JSON shape; unlike a crash there is no marker — each press is a deliberate send.
+     * Blocking IO wrapped in Dispatchers.IO, so the More screen can `await` the answer and show it.
+     */
+    suspend fun sendPlaybackLog(context: Context, report: String): Boolean = withContext(Dispatchers.IO) {
+        val app = context.applicationContext
+        runCatching { post(app, subject(app, "playback log"), report) }
+            .onFailure { Log.w(TAG, "playback log upload failed: ${it.message}") }
+            .getOrDefault(false)
+    }
+
+    /** POST one report as mail. Blocking; both callers already run off the main thread. */
+    private fun post(app: Context, subject: String, report: String): Boolean {
+        val body = if (report.length > MAX_CHARS) report.substring(0, MAX_CHARS) + "\n...[truncated]" else report
         val json = JSONObject()
-            // Name, version and crash signature in the subject: the version separates releases and
-            // the signature threads repeated reports of one crash in a mail client's conversation view.
-            .put("_subject", subject(app, signature))
+            // Name, version and report kind in the subject: the version separates releases, and the
+            // crash signature threads repeated reports in a mail client's conversation view.
+            .put("_subject", subject)
             .put("_captcha", "false")
             .put("_template", "table")
             .put("report", body)
@@ -100,14 +124,12 @@ object CrashUploader {
             val code = connection.responseCode
             val input = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = input?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code == HttpURLConnection.HTTP_OK && JSONObject(response).optString("success") == "true") {
-                marker.writeText(stamp)
-                Log.i(TAG, "crash report uploaded")
-            } else {
-                Log.w(TAG, "crash upload rejected: $code $response")
-            }
+            if (code == HttpURLConnection.HTTP_OK && JSONObject(response).optString("success") == "true") return true
+            Log.w(TAG, "upload rejected: $code $response")
+            return false
         } catch (t: Throwable) {
-            Log.w(TAG, "crash upload failed: ${t.message}")
+            Log.w(TAG, "upload failed: ${t.message}")
+            return false
         } finally {
             connection?.disconnect()
         }
@@ -115,13 +137,13 @@ object CrashUploader {
 
     /**
      * "МОЁ ТВ 1.9 (114) crash 1a2b3c4d" — the app's launcher label, the version it was built with,
-     * and the crash signature. Mail clients thread identical subjects, so every report of the same
+     * and what the report is. Mail clients thread identical subjects, so every report of the same
      * crash on the same release lands in one conversation.
      */
-    private fun subject(app: Context, signature: String): String {
+    private fun subject(app: Context, kind: String): String {
         val name = runCatching { app.packageManager.getApplicationLabel(app.applicationInfo).toString() }
             .getOrDefault("МОЁ ТВ")
-        return "$name ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) crash $signature"
+        return "$name ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) $kind"
     }
 
     /** rot13: shifts letters by 13 and back; digits and separators pass through. */

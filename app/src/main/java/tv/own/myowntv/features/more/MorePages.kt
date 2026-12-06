@@ -63,6 +63,7 @@ import tv.own.myowntv.R
 import tv.own.owntv.core.i18n.SupportedLocales
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.update.UpdateManager
+import tv.own.owntv.core.util.CrashUploader
 import tv.own.myowntv.features.home.ChannelPlate
 import tv.own.myowntv.features.home.OnNowCard
 import tv.own.myowntv.features.settings.SettingsViewModel
@@ -456,6 +457,9 @@ internal fun HistoryPage(
 // Error log
 // ---------------------------------------------------------------------------------------------
 
+/** Result of the user-triggered "Send to developer" upload, shown beside the tool. */
+private enum class LogSendState { SENDING, SENT, FAILED }
+
 @Composable
 internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () -> Unit) {
     val context = LocalContext.current
@@ -463,10 +467,12 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
     var refresh by remember { mutableIntStateOf(0) }
     var exportPath by remember { mutableStateOf<String?>(null) }
     var exportFailed by remember { mutableStateOf(false) }
+    var sendState by remember { mutableStateOf<LogSendState?>(null) }
     val entries by produceState<List<PlaybackErrorLog.Entry>?>(initialValue = null, refresh) {
         value = withContext(Dispatchers.IO) { PlaybackErrorLog.read(context) }
     }
     val exportFocus = remember { FocusRequester() }
+    val sendFocus = remember { FocusRequester() }
     val firstRow = remember { FocusRequester() }
     val sep = stringResource(R.string.content_epg_bits_separator)
 
@@ -486,6 +492,7 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
                 PlaybackErrorLog.clear(context)
                 exportPath = null
                 exportFailed = false
+                sendState = null
                 refresh++
                 onCountChanged()
                 runCatching { exportFocus.requestFocus() }
@@ -493,6 +500,35 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
         }
         androidx.compose.runtime.SideEffect { setEntry { runCatching { (if (entries.isNullOrEmpty()) exportFocus else firstRow).requestFocus() }.getOrDefault(false) } }
         Text(stringResource(R.string.settings_playback_error_description_full), style = stageText(17, 500), color = StageColors.Muted, modifier = Modifier.padding(top = 10.mpx))
+        // Same text as Export, but straight to the maintainer's inbox through the crash reporter's
+        // form — the D-pad press is the consent, and the answer is shown right here.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.mpx),
+            modifier = Modifier.padding(top = 12.mpx),
+        ) {
+            StageTool(
+                stringResource(R.string.settings_send_to_developer),
+                boxed = true,
+                icon = MyOwnTVIcon.SEND,
+                modifier = Modifier.focusRequester(sendFocus),
+                onClick = {
+                    // One report per press: a second press while the first is in flight does nothing.
+                    if (sendState != LogSendState.SENDING) scope.launch {
+                        sendState = LogSendState.SENDING
+                        val text = withContext(Dispatchers.IO) { PlaybackErrorLog.reportText(context) }
+                        val sent = CrashUploader.sendPlaybackLog(context, text)
+                        sendState = if (sent) LogSendState.SENT else LogSendState.FAILED
+                    }
+                },
+            )
+            when (sendState) {
+                LogSendState.SENDING -> Text(stringResource(R.string.settings_send_in_progress), style = stageText(16, 500), color = StageColors.Muted)
+                LogSendState.SENT -> Text(stringResource(R.string.settings_send_done), style = stageText(16, 500), color = stageAccent.accent)
+                LogSendState.FAILED -> Text(stringResource(R.string.settings_send_failed), style = stageText(16, 500), color = StageColors.Danger)
+                null -> Unit
+            }
+        }
         exportPath?.let { Text(stringResource(R.string.settings_backup_saved_to, it), style = stageText(16, 500), color = stageAccent.accent, modifier = Modifier.padding(top = 8.mpx)) }
         if (exportFailed) Text(stringResource(R.string.settings_backup_export_error), style = stageText(16, 500), color = StageColors.Danger, modifier = Modifier.padding(top = 8.mpx))
         val list = entries
