@@ -113,6 +113,21 @@ object LiveDiagnosticsLog {
     /** Oldest-first snapshot of the in-memory ring buffer (e.g. for an in-app export action). */
     fun snapshot(): String = synchronized(lock) { ring.joinToString("\n") }
 
+    /**
+     * The last [maxLines] lines of the rolling file, when "Detailed playback logging" has it. Unlike
+     * [snapshot] this survives a process restart — which is what makes a report sent after the box
+     * relaunched still carry the failure's own lines rather than only the quiet session after it.
+     *
+     * Empty when the file does not exist or the read fails. Safe to call from an IO dispatcher; the
+     * writer may be appending, so the last line can be partial.
+     */
+    fun persistedTail(maxLines: Int): List<String> {
+        val f = logFile ?: return emptyList()
+        return runCatching {
+            if (!f.isFile) emptyList() else f.readLines().takeLast(maxLines)
+        }.getOrDefault(emptyList())
+    }
+
     /** Path of the rolling diagnostic file on disk, once [init] has run. */
     fun file(): File? = logFile
 }

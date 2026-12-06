@@ -145,6 +145,7 @@ class HttpClient(private val client: OkHttpClient) {
          *  path segments. Safe on free text, not just on a bare URL. */
         fun redactUrl(url: String): String = url
             .replace(QUERY_CREDENTIALS, "$1=***")
+            .replace(SIGNED_QUERY_PARAMS, "$1$2=***")
             .replace(PATH_CREDENTIALS, "$1•••/•••/")
             // Short path form with two credential segments followed by a numeric id.
             // A non-credential path of the same shape loses two segments of a log line, never a secret.
@@ -155,6 +156,12 @@ class HttpClient(private val client: OkHttpClient) {
         // a second while a live channel plays with detailed logging on.
         // Session credentials in query values must be masked too.
         private val QUERY_CREDENTIALS = Regex("(?i)(username|password|user|pass|token|data|auth|signature|sig|key|mac)=[^&]*")
+        // Signed-CDN parameters. RuTube's `s` is a signature with a year-2036 expiry (`e`), so a logged
+        // live URL stays playable long after the report is read; `hdnts`/`expires`/`hmac` are the same
+        // idea on other CDNs. Anchored to a query separator so a long name merely ending in `s`
+        // (`tags=`, `ids=`) keeps its value: unlike [QUERY_CREDENTIALS] these names are too generic to
+        // match as a substring.
+        private val SIGNED_QUERY_PARAMS = Regex("(?i)([?&;])(s|hdnts|expires|exp|hmac|hash|md5)=[^&;]*")
         // `timeshift` is the catch-up/archive form (/timeshift/user/pass/duration/start/id.ts) — it embeds
         // the same credentials as a live URL, so it must be masked here too.
         private val PATH_CREDENTIALS = Regex("(?i)(://[^/]+/(?:live|movie|series|vod|timeshift)/)([^/]+)/([^/]+)/")

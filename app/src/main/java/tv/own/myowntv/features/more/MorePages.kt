@@ -516,7 +516,9 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
                     // One report per press: a second press while the first is in flight does nothing.
                     if (sendState != LogSendState.SENDING) scope.launch {
                         sendState = LogSendState.SENDING
-                        val text = withContext(Dispatchers.IO) { PlaybackErrorLog.reportText(context) }
+                        val text = withContext(Dispatchers.IO) {
+                            PlaybackErrorLog.reportText(context, PlaybackErrorLog.MAIL_DIAGNOSTIC_LINES)
+                        }
                         val sent = CrashUploader.sendPlaybackLog(context, text)
                         sendState = if (sent) LogSendState.SENT else LogSendState.FAILED
                     }

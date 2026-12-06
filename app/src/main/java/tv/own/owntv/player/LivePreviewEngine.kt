@@ -1329,7 +1329,6 @@ class LivePreviewEngine(
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
-            logStateChange(playbackState)
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
                     _state.value = State.LOADING; _buffering.value = true
@@ -1428,6 +1427,9 @@ class LivePreviewEngine(
                 }
                 else -> { _buffering.value = false; mainHandler.removeCallbacks(stallWatchdog) }
             }
+            // After the branch, not before: `buffering` and `hasPlayed` are assigned there, so logging
+            // first printed the PREVIOUS transition's values ("state=READY … buffering=true").
+            logStateChange(playbackState)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) { _isPlaying.value = isPlaying }
@@ -1738,7 +1740,16 @@ class LivePreviewEngine(
         allowAlternateFormat: Boolean = true,
     ) {
         if (released) return
-        LiveDiagnosticsLog.event("play() engine=$engineId url=${HttpClient.redactUrl(url)} muted=$muted")
+        // Which tune a failure belongs to. A retry on an engine that still holds the previous ERROR is
+        // how one error message used to get wrapped one level deeper on every attempt; the number in
+        // the play() line lets a report tell "this tune's error" from "the previous tune's error".
+        val tuneNo = ++tuneNumber
+        if (_state.value == State.ERROR) {
+            LiveDiagnosticsLog.event(
+                "play() starts on an engine still in ERROR (tune=#$tuneNo): ${HttpClient.redactUrl(_errorInfo.value?.raw ?: "-")}"
+            )
+        }
+        LiveDiagnosticsLog.event("play() engine=$engineId tune=#$tuneNo url=${HttpClient.redactUrl(url)} muted=$muted")
         // THE reset. Everything a new channel must not inherit from the previous one lives in
         // [TuneState], so forgetting it is one assignment that cannot be partially done.
         tune = TuneState(
@@ -1988,6 +1999,14 @@ class LivePreviewEngine(
 
     /** Which instance this is, so several engines' lines can be told apart in one log. */
     private val engineId: String get() = Integer.toHexString(System.identityHashCode(this))
+
+    /**
+     * Monotonic number of [play] calls on this engine. Written into every play() line and quoted by
+     * the failed-open diagnostics, so a report can prove whether an ERROR the watchdog saw belongs to
+     * the tune it was armed for or to one that started (or was replaced) later.
+     */
+    @Volatile var tuneNumber: Long = 0L
+        private set
 
     fun setMuted(m: Boolean) {
         // Kept: which engine is unmuted, and who changed it. Multiview's doubled sound was finally
@@ -2270,8 +2289,15 @@ class LivePreviewEngine(
             _state.value = State.ERROR; _isPlaying.value = false; _buffering.value = false
             // The err: line under the error. With nothing more specific to show, say what happened rather
             // than the last reconnect's internal trigger ("buffering stalled" read as a double negative).
+            // failingSinceMs restarts on every resumed READY, so a stream that flaps can spend its whole
+            // reconnect ladder inside one second and report "no data for 0s" — which reads like a bug.
+            // Say what is true instead: the ladder gave up after N reconnects.
             val raw = tune.lastCodecError ?: diagnostics.recentError()
-                ?: "no data for ${failingSecs}s; gave up after ${tune.retryCount} reconnects"
+                ?: if (failingSecs > 0L) {
+                    "no data for ${failingSecs}s; gave up after ${tune.retryCount} reconnects"
+                } else {
+                    "gave up after ${tune.retryCount} reconnects"
+                }
             _error.value = PlayerErrors.visibleFailure(raw, currentUrl, PlaybackFailure.LostConnection)
             _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), raw)
             return

@@ -281,7 +281,11 @@ class LiveTuneController(
             currentCoroutineContext().ensureActive()
             if (!previewRequest.isCurrent(generation, channel.id) || _liveOnExo.value) return@launch
             if (host.needsResolve(source)) {
-                if (engineHasChannel(channel)) {
+                // An engine sitting on this channel's ERROR must be reopened, not unmuted: committing
+                // the preview would leave the failure on screen and make the next OK take the
+                // "preview had already failed" path instead of retrying the stream. Mirrors the
+                // !engineFailed guard on the plain-URL branch below (and in [startOnExo]).
+                if (engineHasChannel(channel) && !engineFailed) {
                     engine.setMuted(muted)
                     previewRequest = previewRequest.commit()
                     return@launch
@@ -300,6 +304,7 @@ class LiveTuneController(
                 exoStalkerCmd = channel.streamUrl
                 setReconnect(channel, source)
                 engine.play(resolved.url, muted, request(channel, source, resolved.captions))
+                notePlayResult(channel)
                 previewRequest = previewRequest.commit()
                 return@launch
             }
@@ -316,6 +321,7 @@ class LiveTuneController(
             exoStalkerCmd = null
             setReconnect(null, null)
             engine.play(url, muted, request(channel, source, captions))
+            notePlayResult(channel)
             previewRequest = previewRequest.commit()
         }
     }
@@ -429,6 +435,7 @@ class LiveTuneController(
             exoStalkerCmd = null
             setReconnect(null, null)
             engine.play(url, muted = false, request(channel, source, host.captions(source, channel.streamUrl)))
+            notePlayResult(channel)
         }
         watchExo(channel, source)
     }
@@ -496,6 +503,7 @@ class LiveTuneController(
         exoStalkerCmd = channel.streamUrl
         setReconnect(channel, source)
         engine.play(url, muted = false, request(channel, source, captions))
+        notePlayResult(channel)
         watchExo(channel, source)
     }
 
@@ -643,6 +651,18 @@ class LiveTuneController(
     // --- Small helpers ----------------------------------------------------------------------------
 
     private fun isCurrent(channel: ChannelEntity): Boolean = current?.id == channel.id
+
+    /**
+     * Say when a tune never reached LOADING. The watchdog would then read whatever ERROR the previous
+     * tune left, wrap it again and hand it back as this tune's cause — the nested "error before first
+     * frame" chain in the reports. One line at the play() that failed to take names the real problem.
+     */
+    private fun notePlayResult(channel: ChannelEntity) {
+        val state = engine.state.value
+        if (state == LivePreviewEngine.State.LOADING) return
+        val error = engine.errorInfo.value?.raw
+        engineLog("'${channel.name}' — play() did not start loading: state=$state tune=#${engine.tuneNumber} error=${error ?: "-"}")
+    }
 
     /** The engine's metadata is written by the same [play] call that loads the URL, so unlike
      *  [exoStalkerCmd] it cannot get ahead of a cancelled resolve. */

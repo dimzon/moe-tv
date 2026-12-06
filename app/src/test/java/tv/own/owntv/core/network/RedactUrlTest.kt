@@ -50,6 +50,23 @@ class RedactUrlTest {
     }
 
     @Test
+    fun `a signed CDN query keeps its host and path but loses the signature`() {
+        assertEquals(
+            "https://bl.rutube.ru/livestream/11bb/index.m3u8?s=***&e=2096580214&scheme=https",
+            redact("https://bl.rutube.ru/livestream/11bb/index.m3u8?s=M7y-AhToJlIs8_VMqOyiSQ&e=2096580214&scheme=https"),
+        )
+        assertEquals(
+            "https://cdn.invalid/a.m3u8?hdnts=***&x=1",
+            redact("https://cdn.invalid/a.m3u8?hdnts=exp=1~acl=/*~hmac=abc&x=1"),
+        )
+    }
+
+    @Test
+    fun `a longer parameter name ending in s is not a signature`() {
+        assertEquals("https://cdn.invalid/list?tags=news&ids=7", redact("https://cdn.invalid/list?tags=news&ids=7"))
+    }
+
+    @Test
     fun `userinfo credentials are masked`() {
         assertEquals("http://***@proxy.invalid:3128/", redact("http://bob:hunter2@proxy.invalid:3128/"))
     }

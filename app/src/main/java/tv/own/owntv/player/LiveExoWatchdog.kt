@@ -62,6 +62,10 @@ class LiveExoWatchdog(
      * rather than returning, because "it started" is not the end of the story.
      */
     suspend fun watch(channelName: String) = coroutineScope {
+        // The tune this watchdog was armed for. If a newer play() has run by the time an ERROR is
+        // observed, the error belongs to that newer tune — the one diagnostic that tells the two apart
+        // in a report.
+        val armedTune = engine.tuneNumber
         // Runs alongside the terminal-state wait below: audio and position can be progressing fine, so
         // ExoPlayer never reaches ERROR, while a video track never renders a single frame.
         launch {
@@ -114,6 +118,7 @@ class LiveExoWatchdog(
             // onPlayerError assigns the state before the detail, and a collector can resume inline on
             // Dispatchers.Main.immediate — so yield first, or the detail is always read as null.
             yield()
+            log("'$channelName' saw ERROR while opening: watchdog tune=#$armedTune, engine tune=#${engine.tuneNumber}")
             handOver("ExoPlayer error before first frame: ${engine.errorInfo.value?.raw ?: engine.error.value}")
             return@coroutineScope
         }

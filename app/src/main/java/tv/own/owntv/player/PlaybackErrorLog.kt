@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
+import tv.own.owntv.core.CoreBuildInfo
 import tv.own.owntv.core.network.HttpClient
 import java.io.File
 import java.util.concurrent.Executors
@@ -24,6 +25,13 @@ object PlaybackErrorLog {
     private const val MAX = 25
     private const val FILE_NAME = "playback_errors.json"
     private const val EXPORT_NAME = "owntv-playback-report.txt"
+
+    /**
+     * Diagnostics kept per block in a mailed report. A live session writes a few lines per tune and the
+     * report also carries every error entry, so an uncapped ring would push the newest lines out of the
+     * transport's size limit; 60 lines covers several tunes and leaves room for the rest of the text.
+     */
+    const val MAIL_DIAGNOSTIC_LINES = 60
 
     /** What an entry is. The log used to hold hard failures only, which is exactly why a "the picture
      *  judders / the sound drifts" report produced an empty log. */
@@ -282,12 +290,19 @@ object PlaybackErrorLog {
      * The same text [export] writes to a file. Also used by "Send to developer": the user-triggered
      * report goes through the crash reporter's FormSubmit transport, so no text is duplicated in two
      * renderers. Synchronous — call from an IO dispatcher.
+     *
+     * [maxDiagnosticLines] caps each diagnostics block to its newest lines. A mailed report is cut from
+     * the tail at the transport's character cap, which used to keep the OLDEST diagnostics and drop the
+     * ones leading up to the report; passing [MAIL_DIAGNOSTIC_LINES] here keeps the useful end. The file
+     * export passes no cap and keeps the whole history.
      */
-    fun reportText(context: Context): String {
+    fun reportText(context: Context, maxDiagnosticLines: Int = Int.MAX_VALUE): String {
         val appContext = context.applicationContext
         val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
         return buildString {
-            appendLine("OwnTV playback report")
+            // The version also travels in the mail subject, but a report that is pasted or forwarded
+            // without its subject must still say which build it came from.
+            appendLine("OwnTV ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode}) playback report")
             appendLine("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Exported ${stamp.format(java.util.Date())}")
             appendLine()
@@ -305,10 +320,38 @@ object PlaybackErrorLog {
                 e.raw?.let { appendLine("  raw   : $it") }
                 appendLine()
             }
-            val live = LiveDiagnosticsLog.snapshot()
-            if (live.isNotBlank()) {
+            // "Detailed playback logging" writes the same lines to a rolling file. Unlike the in-memory
+            // ring that file survives a restart, so a report sent after the box relaunched still carries
+            // the failure's own context instead of only the quiet session after it. The section exists
+            // only while that opt-in setting is on. init() is idempotent: the file path is normally set
+            // when an engine is built, which a report sent straight from Settings never does.
+            LiveDiagnosticsLog.init(appContext)
+            val liveLines = LiveDiagnosticsLog.snapshot().lineSequence()
+                .filter(String::isNotBlank)
+                .toList()
+            val persisted = if (LiveDiagnosticsLog.enabled) {
+                LiveDiagnosticsLog.persistedTail(maxDiagnosticLines)
+            } else {
+                emptyList()
+            }
+            // The file holds the current session's lines too. Cut them at the ring's oldest line (the
+            // LATEST occurrence — identical lines repeat across sessions); if the ring's beginning has
+            // already been trimmed out of the file, dropping exact duplicates is the best boundary left.
+            val earlier = when {
+                persisted.isEmpty() -> emptyList()
+                liveLines.isEmpty() -> persisted
+                else -> {
+                    val boundary = persisted.lastIndexOf(liveLines.first())
+                    if (boundary > 0) persisted.subList(0, boundary) else persisted.filterNot { it in liveLines }
+                }
+            }
+            if (earlier.isNotEmpty()) {
+                appendLine("--- live diagnostics (persisted, earlier session) ---")
+                earlier.takeLast(maxDiagnosticLines).forEach { appendLine(it) }
+            }
+            if (liveLines.isNotEmpty()) {
                 appendLine("--- live diagnostics (most recent) ---")
-                appendLine(live)
+                liveLines.takeLast(maxDiagnosticLines).forEach { appendLine(it) }
             }
         }
     }
