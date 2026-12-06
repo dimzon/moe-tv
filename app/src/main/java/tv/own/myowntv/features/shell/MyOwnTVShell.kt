@@ -1447,12 +1447,14 @@ fun MyOwnTVShell(
     }
 
     // Automatic update check (GitHub Releases) shortly after launch, once per session: a small
-        // top-right status card shows "Checking… / up to date" (auto-hides) or stays with
-        // Update now / Later when a release is newer. Hidden while in Settings (its manual
-        // "Check for updates" dialog drives the same state machine) and during playback.
-        // Interrupted restore: the marker outlives the process, so if it's still set at launch
-        // the last restore didn't complete. Acknowledging clears it.
-        val restoreSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    // top-right status card shows "Checking… / up to date" (auto-hides). If a newer release is found,
+    // the card is replaced by the modal update dialog — its buttons are reachable with the D-pad,
+    // unlike a card over the top-right pills, which are deliberately not focusable while browsing.
+    // Hidden while in Settings (its manual "Check for updates" dialog drives the same state
+    // machine) and during playback.
+    // Interrupted restore: the marker outlives the process, so if it's still set at launch
+    // the last restore didn't complete. Acknowledging clears it.
+    val restoreSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val incompleteRestore by restoreSettings.restoreInProgress.collectAsStateWithLifecycle(initialValue = null)
     var restoreNoticeDismissed by remember { mutableStateOf(false) }
     incompleteRestore?.takeIf { !restoreNoticeDismissed }?.let { description ->
@@ -1461,42 +1463,48 @@ fun MyOwnTVShell(
             scope.launch { restoreSettings.clearRestoreMarker() }
         }
         IncompleteRestoreDialog(
-                description = description,
-                onDismiss = dismissRestoreNotice,
-            )
+            description = description,
+            onDismiss = dismissRestoreNotice,
+        )
     }
 
-        val updateManager = koinInject<UpdateManager>()
-        var showStartupToast by remember { mutableStateOf(false) }
-        var showChangelog by remember { mutableStateOf(false) }
-        val settingsRepo = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
-        val updateCheckOnStart by settingsRepo.updateCheckOnStart.collectAsStateWithLifecycle(initialValue = false)
-        LaunchedEffect(updateCheckOnStart) {
-            // Once per launch: a rebuilt shell must not bring the "latest version" card back.
-            if (updateCheckOnStart && !showStartupToast && !shellVm.startupUpdateCheckDone) {
-                kotlinx.coroutines.delay(5_000)
-                shellVm.startupUpdateCheckDone = true
-                showStartupToast = true
-                updateManager.check()
-            }
+    val updateManager = koinInject<UpdateManager>()
+    val updateState by updateManager.state.collectAsStateWithLifecycle()
+    var showStartupToast by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    val settingsRepo = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
+    val updateCheckOnStart by settingsRepo.updateCheckOnStart.collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(updateCheckOnStart) {
+        // Once per launch: a rebuilt shell must not bring the "latest version" card back.
+        if (updateCheckOnStart && !showStartupToast && !shellVm.startupUpdateCheckDone) {
+            kotlinx.coroutines.delay(5_000)
+            shellVm.startupUpdateCheckDone = true
+            showStartupToast = true
+            updateManager.check()
         }
-        if (showChangelog) {
-            // Full "What's New" changelog (same dialog the manual Settings check uses), shown when
-            // the startup card's "What's New" is pressed. No re-check — the release is already loaded.
-            val dismissChangelog: () -> Unit = {
-                showChangelog = false
-                showStartupToast = false
-                updateManager.reset()
-            }
-            UpdateDialog(onDismiss = dismissChangelog, checkOnOpen = false)
-        } else if (showStartupToast && selectedSection != MainSection.SETTINGS && playerMode == PlayerMode.NONE) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
-                UpdateStatusToast(
-                    onDone = { showStartupToast = false; updateManager.reset() },
-                    onViewChangelog = { showChangelog = true },
-                )
-            }
+    }
+    LaunchedEffect(updateState, showStartupToast, showUpdateDialog, selectedSection, playerMode) {
+        // A new version is the only outcome that needs an answer. Open the same modal dialog the
+        // Settings check uses: it traps focus, so the first D-pad press cannot lose the prompt.
+        if (showStartupToast && !showUpdateDialog && updateState is UpdateManager.State.Available &&
+            selectedSection != MainSection.SETTINGS && playerMode == PlayerMode.NONE
+        ) {
+            showUpdateDialog = true
         }
+    }
+    if (showUpdateDialog) {
+        val dismissUpdateDialog: () -> Unit = {
+            showUpdateDialog = false
+            showStartupToast = false
+            updateManager.reset()
+        }
+        // No re-check — the release is already loaded by the startup check.
+        UpdateDialog(onDismiss = dismissUpdateDialog, checkOnOpen = false)
+    } else if (showStartupToast && selectedSection != MainSection.SETTINGS && playerMode == PlayerMode.NONE) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+            UpdateStatusToast(onDone = { showStartupToast = false; updateManager.reset() })
+        }
+    }
     }
     // Last in the root Box: shell feedback, including NOTIFY reminders, must draw over opaque
     // fullscreen/Multiview content rather than behind it.
