@@ -1282,8 +1282,9 @@
     <string name="settings_send_in_progress">Sending…</string>
     <!-- Translators: Status on the Error log screen after the report was accepted. -->
     <string name="settings_send_done">Sent. Thanks for the report.</string>
-    <!-- Translators: Status on the Error log screen when the upload failed (no connection, etc.). -->
-    <string name="settings_send_failed">Couldn\'t send. Check your connection.</string>
+    <!-- Translators: Status on the Error log screen when the upload failed. Keep the quoted Export
+         button name identical to settings_export: it is the manual fallback for sending the report. -->
+    <string name="settings_send_failed">Couldn\'t send. Press “Export” and send the saved file to the developer.</string>
     <string name="settings_detailed_playback_logging_description">Keep a full trace of what the live engine does — every tune, fallback and reconnect — in Logcat and in the exported report. Leave it off unless you are chasing a problem; it never changes playback, only how much is written down.</string>
     <string name="settings_video_seconds"><xliff:g id="seconds">%1$d</xliff:g>s of video</string>
     <string name="settings_panel_width_summary">Category <xliff:g id="category">%1$d</xliff:g>%% · List <xliff:g id="list">%2$d</xliff:g>%% · <xliff:g id="preview_label">%3$s</xliff:g> <xliff:g id="preview">%4$d</xliff:g>%%</string>

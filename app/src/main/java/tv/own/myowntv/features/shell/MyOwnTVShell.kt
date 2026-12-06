@@ -666,7 +666,10 @@ fun MyOwnTVShell(
     LaunchedEffect(sidebarFocus) {
         tv.own.owntv.core.util.Perf.stamp("shell-composed")
         withFrameNanos { }
-        focusRail()
+        // The start-up action may have opened a channel by now. Focusing the rail then either loses the
+        // race with the player's own grab or leaves focus on a rail that is about to be removed — and
+        // the full-screen HUD is left with no D-pad focus at all. The player owns focus while it shows.
+        if (playerMode == PlayerMode.NONE) focusRail()
     }
 
     LaunchedEffect(pendingDeepLink) {
@@ -1483,11 +1486,13 @@ fun MyOwnTVShell(
             updateManager.check()
         }
     }
-    LaunchedEffect(updateState, showStartupToast, showUpdateDialog, selectedSection, playerMode) {
+    LaunchedEffect(updateState, showStartupToast, showUpdateDialog, selectedSection) {
         // A new version is the only outcome that needs an answer. Open the same modal dialog the
-        // Settings check uses: it traps focus, so the first D-pad press cannot lose the prompt.
+        // Settings check uses: it traps focus, so the first D-pad press cannot lose the prompt. It is
+        // shown over playback too: an app that opens straight into a channel used to show nothing at
+        // all until the user left the player, which left Settings as the only way to update.
         if (showStartupToast && !showUpdateDialog && updateState is UpdateManager.State.Available &&
-            selectedSection != MainSection.SETTINGS && playerMode == PlayerMode.NONE
+            selectedSection != MainSection.SETTINGS
         ) {
             showUpdateDialog = true
         }

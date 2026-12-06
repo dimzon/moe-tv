@@ -651,7 +651,7 @@
     <string name="settings_send_to_developer">Надіслати розробнику</string>
     <string name="settings_send_in_progress">Надсилаємо…</string>
     <string name="settings_send_done">Надіслано. Дякуємо за звіт.</string>
-    <string name="settings_send_failed">Не вдалося надіслати. Перевірте з\'єднання.</string>
+    <string name="settings_send_failed">Не вдалося надіслати. Натисніть «Експорт» і надішліть збережений файл розробнику.</string>
     <string name="settings_detailed_playback_logging_description">Веде повне трасування дій рушія прямого ефіру — кожне перемикання, відкат і перепідключення — у Logcat та в експортованому звіті. Лишайте вимкненим, якщо ви не шукаєте причину проблеми: ця опція не впливає на відтворення, а лише збільшує об\'єм даних, що записуються.</string>
     <string name="settings_video_seconds"><xliff:g id="seconds">%1$d</xliff:g> сек. відео</string>
     <string name="settings_panel_width_summary">Категорії <xliff:g id="category">%1$d</xliff:g>%% · Список <xliff:g id="list">%2$d</xliff:g>%% · <xliff:g id="preview_label">%3$s</xliff:g> <xliff:g id="preview">%4$d</xliff:g>%%</string>

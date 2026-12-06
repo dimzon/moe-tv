@@ -28,6 +28,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -346,16 +348,37 @@ fun PlayerHud(
         // Don't auto-hide under an overlay — hiding is what triggers the catch-all focus grab below.
         if (controlsVisible && !forceShow && !inert) { delay(4500); controlsVisible = false }
     }
-    LaunchedEffect(controlsVisible, error, dialog, inert) {
-        // Never steal focus while a dialog is open (its rows own it) or while a shell overlay is up
-        // (inert — the overlay owns the D-pad); when either closes this re-runs and hands focus back.
-        if (dialog != HudDialog.NONE || inert) return@LaunchedEffect
-        if (controlsVisible) {
+    // One place for "put the D-pad back in the HUD": the focused control, or the catch-all that
+    // receives Right/OK while the controls are hidden.
+    val requestHudFocus: () -> Unit = {
+        if (dialog != HudDialog.NONE || inert) Unit
+        else if (controlsVisible) {
             when (error) {
                 null -> runCatching { playFocus.requestFocus() }
                 else -> runCatching { retryFocus.requestFocus() }
             }
         } else runCatching { catchFocus.requestFocus() }
+    }
+    LaunchedEffect(controlsVisible, error, dialog, inert) {
+        // Never steal focus while a dialog is open (its rows own it) or while a shell overlay is up
+        // (inert — the overlay owns the D-pad); when either closes this re-runs and hands focus back.
+        if (dialog != HudDialog.NONE || inert) return@LaunchedEffect
+        // One frame later: at start-up a data-store read decides whether a channel opens, and the shell
+        // is meanwhile handing focus to its rail (MyOwnTVShell's first-frame focusRail). A request made
+        // in the same frame loses that race, the rail is then removed for the full-screen player, and
+        // the HUD ends up with no focused control at all — the remote does nothing. Reported from the
+        // field as "no focus to the right when the app opens straight into a channel".
+        withFrameNanos { }
+        requestHudFocus()
+    }
+    // Coming back from the background, PiP or a dialog window needs a fresh request too: the activity
+    // window regains focus, but Compose does not re-run the effect above, so the D-pad would stay dead.
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(windowInfo.isWindowFocused) {
+        if (windowInfo.isWindowFocused) {
+            withFrameNanos { }
+            requestHudFocus()
+        }
     }
 
     // The player sits over opaque video (never a glass surface — see Glass.kt), so its HUD buttons

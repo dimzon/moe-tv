@@ -651,7 +651,7 @@
     <string name="settings_send_to_developer">Адаслаць распрацоўніку</string>
     <string name="settings_send_in_progress">Адпраўляем…</string>
     <string name="settings_send_done">Адаслана. Дзякуй за справаздачу.</string>
-    <string name="settings_send_failed">Не ўдалося адаслаць. Праверце злучэнне.</string>
+    <string name="settings_send_failed">Не ўдалося адправіць. Націсніце «Экспарт» і дашліце захаваны файл распрацоўніку.</string>
     <string name="settings_detailed_playback_logging_description">Вядзе поўную трасіроўку дзеянняў рухавіка прамога эфіру — кожнае пераключэнне, адкат і перападключэнне — у Logcat і ў экспартуемай справаздчы. Пакідайце выключаным, калі вы не шукаеце прычыну праблемы: гэтая опцыя не ўплывае на прайграванне, а толькі павялічвае аб\'ём запісываемых даных.</string>
     <string name="settings_video_seconds"><xliff:g id="seconds">%1$d</xliff:g> сек. відэа</string>
     <string name="settings_panel_width_summary">Катэгорыі <xliff:g id="category">%1$d</xliff:g>%% · Спіс <xliff:g id="list">%2$d</xliff:g>%% · <xliff:g id="preview_label">%3$s</xliff:g> <xliff:g id="preview">%4$d</xliff:g>%%</string>

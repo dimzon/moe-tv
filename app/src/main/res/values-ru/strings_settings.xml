@@ -651,7 +651,7 @@
     <string name="settings_send_to_developer">Отправить разработчику</string>
     <string name="settings_send_in_progress">Отправляем…</string>
     <string name="settings_send_done">Отправлено. Спасибо за отчёт.</string>
-    <string name="settings_send_failed">Не удалось отправить. Проверьте соединение.</string>
+    <string name="settings_send_failed">Не удалось отправить. Нажмите «Экспорт» и пришлите сохранённый файл разработчику.</string>
     <string name="settings_detailed_playback_logging_description">Ведёт полную трассировку действий движка прямого эфира — каждое переключение, откат и переподключение — в Logcat и в экспортируемом отчёте. Оставляйте выключенным, если вы не ищете причину проблемы: эта опция не влияет на воспроизведение, а только увеличивает объём записываемых данных.</string>
     <string name="settings_video_seconds"><xliff:g id="seconds">%1$d</xliff:g> сек. видео</string>
     <string name="settings_panel_width_summary">Категории <xliff:g id="category">%1$d</xliff:g>%% · Список <xliff:g id="list">%2$d</xliff:g>%% · <xliff:g id="preview_label">%3$s</xliff:g> <xliff:g id="preview">%4$d</xliff:g>%%</string>
