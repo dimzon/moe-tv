@@ -98,18 +98,19 @@ Push без успешного выполнения этих трёх коман
 ### Где хранится mapping
 
 1. **Локальная копия после `build-release.cmd` / `publish.cmd`:**
-   `build/mapping/<variant>-<versionName_>-<versionCode>.txt`.
+   `build/mapping/<variant>-<versionName_>-<versionCode>.txt.gz` (gzip, ~15x меньше
+   сырого текста; упаковывает `tools/archive-mapping.cmd`).
    Для universal и опубликованной версии это, например,
-   `build/mapping/universalRelease-1.14_145.txt`.
+   `build/mapping/universalRelease-1.14_145.txt.gz`.
    Если `VERSION_NAME` не задан, имя версии в файле отсутствует:
-   `build/mapping/universalRelease-145.txt`.
+   `build/mapping/universalRelease-145.txt.gz`.
    Архивирование выполняет `tools/archive-mapping.cmd`; каталог `build/` в `.gitignore`.
 
 2. **Публичная release-копия (основная для чужих crash reports):**
    `publish.cmd` загружает mapping в релиз `v<версия>` репозитория `dimzon/moe-tv-site`
-   с именем `MoeTV_<версия>_<versionCode>_universal_mapping.txt`.
+   с именем `MoeTV_<версия>_<versionCode>_universal_mapping.txt.gz`.
    Прямая ссылка:
-   `https://github.com/dimzon/moe-tv-site/releases/download/v<версия>/MoeTV_<версия>_<versionCode>_universal_mapping.txt`.
+   `https://github.com/dimzon/moe-tv-site/releases/download/v<версия>/MoeTV_<версия>_<versionCode>_universal_mapping.txt.gz`.
    Эта копия переживает `gradle clean`, смену машины и является приоритетной для опубликованных APK.
 
 3. **CI artifact:**
@@ -125,15 +126,18 @@ Push без успешного выполнения этих трёх коман
 
 Пример для отчёта **МОЁ ТВ 1.14 (145)**:
 
-- локально: `build/mapping/universalRelease-1.14_145.txt`;
-- публично: `MoeTV_1.14_145_universal_mapping.txt` в релизе
+- локально: `build/mapping/universalRelease-1.14_145.txt.gz`;
+- публично: `MoeTV_1.14_145_universal_mapping.txt.gz` в релизе
   `https://github.com/dimzon/moe-tv-site/releases/tag/v1.14`;
 - скачать без браузера:
-  `gh release download v1.14 --repo dimzon/moe-tv-site --pattern "MoeTV_1.14_145_universal_mapping.txt" --dir build/mapping`.
+  `gh release download v1.14 --repo dimzon/moe-tv-site --pattern "MoeTV_1.14_145_universal_mapping.txt.gz" --dir build/mapping`.
 
 ### Retrace
 
-- CLI: `java -cp "C:\Work\tools\androidsdk\cmdline-tools\latest\lib\r8.jar" com.android.tools.r8.retrace.Retrace mapping.txt stack.txt`.
+- Для `.txt.gz` — хелпер сам распакует карту в %TEMP% и вызовет retrace:
+  `tools\retrace.cmd build\mapping\universalRelease-1.14_145.txt.gz stack.txt`.
+- Ручной CLI (сырой файл без упаковки):
+  `java -cp "C:\Work\tools\androidsdk\cmdline-tools\latest\lib\r8.jar" com.android.tools.r8.retrace.Retrace mapping.txt stack.txt`.
   Это проверенный путь на текущей машине; R8 jar не хранится в репозитории.
   В Android Studio можно использовать встроенный **Analyze Stack Trace**.
 - Без карты строки `SourceFile:NN` бессмысленны.

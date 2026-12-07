@@ -13,8 +13,9 @@ rem
 rem  Does, in order:
 rem    1. builds the universal release APK (VERSION_NAME=<version>,
 rem       VERSION_CODE still auto-increments from versioncode.txt);
-rem    2. archives mapping.txt in build\mapping\ and copies it next to the APK in
-rem       %TEMP% - without the matching R8 map a crash report cannot be retraced;
+rem    2. archives mapping.txt.gz in build\mapping\ and packs the universal map
+rem       next to the APK in %TEMP% - without the matching R8 map a crash report
+rem       cannot be retraced;
 rem    3. creates (or updates) the GitHub release v<version> on the public
 rem       download-site repo and uploads the APK and the mapping there - the app's
 rem       in-app updater reads exactly that release;
@@ -46,10 +47,10 @@ set "VC="
 if exist "versioncode.txt" set /p VC=<versioncode.txt
 if not defined VC set "VC=unknown"
 set "MAPPING=app\build\outputs\mapping\universalRelease\mapping.txt"
-set "MAPASSET=%TEMP%\MoeTV_%VER%_%VC%_universal_mapping.txt"
+set "MAPASSET=%TEMP%\MoeTV_%VER%_%VC%_universal_mapping.txt.gz"
 if not exist "%MAPPING%" (echo R8 mapping not found: %MAPPING% & exit /b 1)
 call "%~dp0tools\archive-mapping.cmd" universalRelease || exit /b 1
-copy /y "%MAPPING%" "%MAPASSET%" >nul || exit /b 1
+call "%~dp0tools\gzip-file.cmd" "%MAPPING%" "%MAPASSET%" || exit /b 1
 
 copy /y "%APK%" "%ASSET%" >nul || exit /b 1
 
