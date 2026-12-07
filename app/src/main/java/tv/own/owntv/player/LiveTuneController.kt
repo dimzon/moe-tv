@@ -564,7 +564,6 @@ class LiveTuneController(
             if (!isStillExo(channel)) return@launch
             val detail = "no picture within ${armedBudgetMs / 1000}s of tuning"
             engineLog("'${channel.name}' — giving up: $detail")
-            host.recordLadderEvent(PlayerFailureReason.LIVE_NO_FALLBACK, "'${channel.name}': $detail")
             exoWatchJob?.cancel()
             exoResolveJob?.cancel()
             abandon(channel, detail, outcome = "timeout")
@@ -608,7 +607,6 @@ class LiveTuneController(
                 return
             }
             engineLog("'${channel.name}' — no fallback left ($detail)")
-            host.recordLadderEvent(PlayerFailureReason.LIVE_NO_FALLBACK, "'${channel.name}': $detail")
             abandon(channel, detail)
             return
         }
@@ -619,14 +617,23 @@ class LiveTuneController(
         startOnExo(channel, source)
     }
 
-    /** Put the failure on screen: a stream that delivers no segment produces no frame AND no error, so
-     *  the honest answer is written by whoever decided to stop trying. */
+    /**
+     * Put the failure on screen: a stream that delivers no segment produces no frame AND no error, so
+     *  the honest answer is written by whoever decided to stop trying.
+     *
+     * The persisted event carries the opening snapshot with it. This line also goes to the diagnostics
+     * ring, but that ring rotates away days before a user exports a report — an entry that says only
+     * "never opened it" cannot say whether the open hung in resolve, on the network, or on an empty
+     * buffer, which is exactly what the next report needs to distinguish.
+     */
     private fun abandon(channel: ChannelEntity, detail: String, outcome: String = "no_fallback") {
-        logOpeningTerminal(channel, outcome)
+        val snapshot = logOpeningTerminal(channel, outcome)
+        host.recordLadderEvent(PlayerFailureReason.LIVE_NO_FALLBACK, "'${channel.name}': $detail — $snapshot")
         engine.abandon("'${channel.name}': $detail")
     }
 
-    private fun logOpeningTerminal(channel: ChannelEntity, outcome: String) {
+    /** The terminal opening snapshot as one log line, for the engine ring and the persisted event. */
+    private fun logOpeningTerminal(channel: ChannelEntity, outcome: String): String {
         val now = host.nowMs()
         val elapsedMs = if (tuneStartedAtMs > 0L) (now - tuneStartedAtMs).coerceAtLeast(0L) else 0L
         val postponedMs = if (armedBudgetMs > 0L) (elapsedMs - armedBudgetMs).coerceAtLeast(0L) else 0L
@@ -639,7 +646,9 @@ class LiveTuneController(
             budgetMs = armedBudgetMs,
             postponedMs = postponedMs,
         )
-        engineLog("'${channel.name}' ${snapshot.line()}")
+        val line = snapshot.line()
+        engineLog("'${channel.name}' $line")
+        return line
     }
 
     private fun cancelLadderJobs() {

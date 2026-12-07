@@ -61,6 +61,7 @@
 - **Esc from a USB keyboard or scrcpy works as Back**
 - **Sync no longer crashes at startup on TV boxes that reject WorkManager's network callback**
 - **An Android 14 TV platform crash — accessibility switched off as a window is closing — no longer kills the app**
+- **A live channel that gives up with no fallback now records why it never opened (stage, buffer, resolve, last data) in the playback report**
 
 ### 🔧 Internals
 - **Live-only database schema rebuilt through v8**
