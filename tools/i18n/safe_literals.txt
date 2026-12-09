@@ -2588,7 +2588,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — no fallback left ($detail); leaving ExoPlayer's own reconnects running
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — play() did not start loading: state=$state tune=#${engine.tuneNumber} error=${error ?: "-"}
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}': $detail
-1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}': $detail — $snapshot
+1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}': $detail — url=${HttpClient.redactUrl(url)} — $snapshot
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}': $label — $reason
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	-
 1	technical	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	ExoPlayer

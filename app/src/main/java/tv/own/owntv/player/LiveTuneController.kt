@@ -23,6 +23,7 @@ import tv.own.owntv.core.settings.SourceOverrides
 import tv.own.owntv.core.stalker.ReconnectUrlProvider
 import tv.own.owntv.core.stalker.ResolvedPlayback
 import tv.own.owntv.core.stalker.RuTubeUnavailableException
+import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.stalker.StreamUrlResolver
 
 /** Everything a live tune hands the engine besides the URL. */
@@ -621,14 +622,21 @@ class LiveTuneController(
      * Put the failure on screen: a stream that delivers no segment produces no frame AND no error, so
      *  the honest answer is written by whoever decided to stop trying.
      *
-     * The persisted event carries the opening snapshot with it. This line also goes to the diagnostics
-     * ring, but that ring rotates away days before a user exports a report — an entry that says only
-     * "never opened it" cannot say whether the open hung in resolve, on the network, or on an empty
-     * buffer, which is exactly what the next report needs to distinguish.
+     * The persisted event carries the failed URL and the opening snapshot with it. This line also goes
+     * to the diagnostics ring, but that ring rotates away days before a user exports a report — an
+     * entry that says only "never opened it" cannot say whether the open hung in resolve, on the
+     * network, or on an empty buffer, which is exactly what the next report needs to distinguish.
      */
     private fun abandon(channel: ChannelEntity, detail: String, outcome: String = "no_fallback") {
         val snapshot = logOpeningTerminal(channel, outcome)
-        host.recordLadderEvent(PlayerFailureReason.LIVE_NO_FALLBACK, "'${channel.name}': $detail — $snapshot")
+        // The URL the ladder spent itself on. The ring's play() line that names it has rotated out of
+        // the mailed report minutes after the failure, and the opening snapshot deliberately carries
+        // no URL — without it here a provider 404 is a channel name with nothing to look up.
+        val url = engine.currentUrl ?: channel.streamUrl
+        host.recordLadderEvent(
+            PlayerFailureReason.LIVE_NO_FALLBACK,
+            "'${channel.name}': $detail — url=${HttpClient.redactUrl(url)} — $snapshot",
+        )
         engine.abandon("'${channel.name}': $detail")
     }
 
