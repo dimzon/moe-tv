@@ -19,10 +19,17 @@ class PlaybackEnginesTest {
     }
 
     @Test
-    fun `running low trims, critical and complete go further`() {
+    fun `a backgrounded app being trimmed is not foreground pressure`() {
+        // COMPLETE arrives while the app sleeps in the background LRU tail. Counting it as CRITICAL
+        // latched the process-wide memory policy during sleep: the pending restore was discarded and
+        // auto-preview suppressed, so waking left the last channel frozen with no error.
+        assertEquals(Pressure.NONE, PlaybackEngines.pressureOf(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
+    }
+
+    @Test
+    fun `running low and critical are the foreground pressure steps`() {
         assertEquals(Pressure.LOW, PlaybackEngines.pressureOf(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW))
         assertEquals(Pressure.CRITICAL, PlaybackEngines.pressureOf(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL))
-        assertEquals(Pressure.CRITICAL, PlaybackEngines.pressureOf(ComponentCallbacks2.TRIM_MEMORY_COMPLETE))
     }
 
     @Test

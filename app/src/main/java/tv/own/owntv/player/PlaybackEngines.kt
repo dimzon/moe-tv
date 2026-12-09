@@ -136,14 +136,21 @@ class PlaybackEngines(
 
     companion object {
         /**
-         * `RUNNING_CRITICAL` and `COMPLETE` move the ExoPlayer engines to the low-RAM buffer;
-         * `RUNNING_LOW` is watched but has no live action of its own. `UI_HIDDEN` fires on every Home
-         * press and is deliberately not pressure. `BACKGROUND` and `MODERATE` arrive while nothing is
-         * playing (the television frees its streams on Home).
+         * `RUNNING_CRITICAL` moves the ExoPlayer engines to the low-RAM buffer; `RUNNING_LOW` is
+         * watched but has no live action of its own.
+         *
+         * Only the `RUNNING_*` levels are pressure: they mean the system is short of memory while the
+         * app is still on screen, so the decoders it holds are the ones to give back. `UI_HIDDEN`
+         * fires on every Home press and is deliberately not pressure. `BACKGROUND`, `MODERATE` and
+         * `COMPLETE` all mean the app sits in the background LRU list (the television frees its
+         * streams on Home) — treating `COMPLETE` as critical latched the process-wide low-memory
+         * policy while the app slept, so the next foreground discarded the pending restore and
+         * suppressed auto-preview: the last channel stayed frozen with no error until the user
+         * relaunched from Home.
          */
         @Suppress("DEPRECATION") // the RUNNING_* levels are still the only signal on older TV builds
         fun pressureOf(level: Int): Pressure = when (level) {
-            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL, ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> Pressure.CRITICAL
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> Pressure.CRITICAL
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> Pressure.LOW
             else -> Pressure.NONE
         }
