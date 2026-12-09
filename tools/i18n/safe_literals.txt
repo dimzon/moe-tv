@@ -732,7 +732,9 @@
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	movies_fts
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	room_fts_content_sync_${it}_AFTER_INSERT
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
+1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	.lck
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	SQLiteDatabase
+1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	Unable to lock file
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	already-closed object
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	database disk image is malformed
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	,
@@ -2093,7 +2095,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	environment unavailable: ${it.javaClass.simpleName}
 1	file-path	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	last_crash.txt
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	signature ${signature(error)}
-1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	survived: Room closed-database race — the query was dropped, the app kept running
+1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	survived: Room connection failure — the query was dropped, the app kept running
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	survived: platform crash recognized — main loop re-entered, the app kept running
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	survived: system server failure recognized — the app kept running
 1	technical	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	yyyy-MM-dd HH:mm:ss

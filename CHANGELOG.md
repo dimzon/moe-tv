@@ -64,6 +64,7 @@
 - **A live channel that gives up with no fallback now records why it never opened (stage, buffer, resolve, last data) in the playback report**
 - **A live channel that gives up with no fallback now records the stream URL it died on, redacted, in the playback report**
 - **Waking from sleep resumes the last channel instead of leaving it frozen with no error**
+- **A database lock-file failure no longer kills the app: the query is dropped and the next launch offers the recovery screen**
 
 ### 🔧 Internals
 - **Live-only database schema rebuilt through v8**

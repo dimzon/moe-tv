@@ -3,8 +3,9 @@ package tv.own.owntv.core.database
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.FileNotFoundException
 
-/** Only the two database signatures seen in the field are recognized; anything else still crashes. */
+/** Only the database signatures seen in the field are recognized; anything else still crashes. */
 class DatabaseFailuresTest {
 
     @Test
@@ -14,20 +15,53 @@ class DatabaseFailuresTest {
                 "/data/user/0/com.github.dimzon.owntv/databases/owntv.db",
         )
         assertTrue(error.isClosedDatabaseFailure())
-        assertTrue(isRecoverableRoomClosedDatabaseCrash(error))
+        assertTrue(isRecoverableRoomConnectionCrash(error))
     }
 
     @Test
     fun `another illegal state is not survived`() {
         val error = IllegalStateException("check failed")
         assertFalse(error.isClosedDatabaseFailure())
-        assertFalse(isRecoverableRoomClosedDatabaseCrash(error))
+        assertFalse(isRecoverableRoomConnectionCrash(error))
     }
 
     @Test
     fun `closed connection wording without sqlite database is not survived`() {
         val error = IllegalStateException("attempt to re-open an already-closed object")
-        assertFalse(isRecoverableRoomClosedDatabaseCrash(error))
+        assertFalse(isRecoverableRoomConnectionCrash(error))
+    }
+
+    @Test
+    fun `room lock file failure is recognized from the retraced stack`() {
+        // Crash 5ba37aa5 (1.20/183): the invalidation tracker lazily opened a connection and
+        // Room's FileLock could not write the database's .lck file.
+        val error = IllegalStateException(
+            "Unable to open database '/data/user/0/com.github.dimzon.owntv/databases/owntv.db'. " +
+                "Was a proper path / name used in Room's database builder?",
+            IllegalStateException(
+                "Unable to lock file: '/data/user/0/com.github.dimzon.owntv/databases/owntv.db.lck'.",
+                FileNotFoundException(
+                    "/data/user/0/com.github.dimzon.owntv/databases/owntv.db.lck: " +
+                        "open failed: EACCES (Permission denied)",
+                ),
+            ),
+        )
+        assertTrue(error.isDatabaseLockFailure())
+        assertTrue(isRecoverableRoomConnectionCrash(error))
+    }
+
+    @Test
+    fun `a lock message without a file failure is not survived`() {
+        val error = IllegalStateException("Unable to lock file: '/data/x/owntv.db.lck'.")
+        assertFalse(error.isDatabaseLockFailure())
+        assertFalse(isRecoverableRoomConnectionCrash(error))
+    }
+
+    @Test
+    fun `a missing file without the lock message is not survived`() {
+        val error = IllegalStateException("something failed", FileNotFoundException("owntv.db-journal"))
+        assertFalse(error.isDatabaseLockFailure())
+        assertFalse(isRecoverableRoomConnectionCrash(error))
     }
 
     @Test

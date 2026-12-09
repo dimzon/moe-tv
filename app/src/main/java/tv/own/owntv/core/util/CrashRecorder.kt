@@ -7,7 +7,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import tv.own.owntv.core.CoreBuildInfo
-import tv.own.owntv.core.database.isRecoverableRoomClosedDatabaseCrash
+import tv.own.owntv.core.database.isRecoverableRoomConnectionCrash
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -28,7 +28,7 @@ import kotlin.system.exitProcess
  *
  * Three documented exceptions to "every crash dies": a recognized platform crash on the main thread
  * ([isRecoverablePlatformCrash]) is recorded with a `survived:` marker and the main loop is
- * re-entered, Room's closed-connection race ([isRecoverableRoomClosedDatabaseCrash]) ends only the
+ * re-entered, Room's connection failures ([isRecoverableRoomConnectionCrash]) end only the
  * affected dispatcher thread, and a system-server failure ([isRecoverableSystemServerCrash]) is
  * survived wherever it lands — the device is rebooting its runtime or has already swallowed its own
  * bug. All of them keep the process running when the failure is not ours: the app is only the
@@ -58,8 +58,10 @@ object CrashRecorder {
     /**
      * Room 2.8.5 made "query after close" an `IllegalStateException`. Its invalidation flows can hit
      * it on a connection that was closed under a still-running `syncTriggers`, with no app code
-     * holding a reference to that connection. The failing coroutine is already dead; only the thread
-     * needs to survive. Bounded like the platform fuse, so a misjudged signature cannot loop.
+     * holding a reference to that connection. The same flows can also fail to OPEN their lazily
+     * created connection when the database's lock file is not writable. Either way the failing
+     * coroutine is already dead; only the thread needs to survive. Bounded like the platform fuse,
+     * so a misjudged signature cannot loop.
      */
     private const val MAX_ROOM_RECOVERIES = 3
 
@@ -83,12 +85,12 @@ object CrashRecorder {
         "survived: platform crash recognized — main loop re-entered, the app kept running"
 
     /**
-     * Unlike [SURVIVED_LINE], this one is deliberately mailed: the closed connection is worth
+     * Unlike [SURVIVED_LINE], this one is deliberately mailed: a Room connection failure is worth
      * counting, even though the process no longer dies from it. [CrashUploader] filters on the
      * exact platform line only.
      */
     const val ROOM_SURVIVED_LINE =
-        "survived: Room closed-database race — the query was dropped, the app kept running"
+        "survived: Room connection failure — the query was dropped, the app kept running"
 
     /**
      * The line [write] marks a survived system-server crash with. [CrashUploader] keys off it like
@@ -123,7 +125,7 @@ object CrashRecorder {
             // Room's invalidation flows can lose their connection to a cancellation race. Nothing
             // in the coroutine hierarchy can retry that query, but nothing needs the thread either:
             // returning here ends only this dispatcher thread; the app and its UI stay alive.
-            if (isRecoverableRoomClosedDatabaseCrash(error) &&
+            if (isRecoverableRoomConnectionCrash(error) &&
                 roomRecoveries.get() < MAX_ROOM_RECOVERIES
             ) {
                 roomRecoveries.incrementAndGet()
