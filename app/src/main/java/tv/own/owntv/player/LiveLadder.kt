@@ -92,6 +92,12 @@ class LiveLadder {
     /** False once a newer tune owns the ladder, so a late failure from the old one cannot advance it. */
     fun owns(streamUrl: String): Boolean = url == streamUrl
 
+    /**
+     * Whether a rung this tune has not tried remains. [advance] may still refuse it once the
+     * whole-tune budget is spent; this answers only "is there anything left to climb to".
+     */
+    fun hasNext(): Boolean = order.any { it !in spent }
+
     /** True once this tune has spent its whole budget; [advance] then refuses to climb any further. */
     fun expired(nowMs: Long): Boolean = deadlineAtMs?.let { nowMs >= it } == true
 

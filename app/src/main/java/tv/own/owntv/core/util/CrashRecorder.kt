@@ -100,6 +100,15 @@ object CrashRecorder {
     const val SYSTEM_SURVIVED_LINE =
         "survived: system server failure recognized — the app kept running"
 
+    /**
+     * The fuse under every bystander recovery is spent: this process already survived
+     * [MAX_SYSTEM_RECOVERIES] system-server failures, and each recovery nests another main loop on
+     * the stack, so this one is allowed to be fatal. Written into the report so it says why it died
+     * instead of looking like the filter missed a crash it was built for.
+     */
+    private const val SYSTEM_FUSE_SPENT_LINE =
+        "recovery fuse spent: $MAX_SYSTEM_RECOVERIES system server failures already survived this run; this one is fatal"
+
     /** Install from `Application.onCreate`, before anything else can throw. */
     fun install(context: Context) {
         val app = context.applicationContext
@@ -110,16 +119,20 @@ object CrashRecorder {
             // main thread the loop is re-entered like the platform recovery; on any other thread
             // returning here ends only that thread — during a runtime restart the framework kills
             // the whole process within seconds anyway.
-            if (
-                systemRecoveries.get() < MAX_SYSTEM_RECOVERIES &&
-                isRecoverableSystemServerCrash(error)
-            ) {
-                systemRecoveries.incrementAndGet()
-                runCatching { write(app, thread, error, note = SYSTEM_SURVIVED_LINE) }
-                if (thread === Looper.getMainLooper().thread) {
-                    Looper.loop()
-                    exitProcess(2)
+            if (isRecoverableSystemServerCrash(error)) {
+                if (systemRecoveries.get() < MAX_SYSTEM_RECOVERIES) {
+                    systemRecoveries.incrementAndGet()
+                    runCatching { write(app, thread, error, note = SYSTEM_SURVIVED_LINE) }
+                    if (thread === Looper.getMainLooper().thread) {
+                        Looper.loop()
+                        exitProcess(2)
+                    }
+                    return@setDefaultUncaughtExceptionHandler
                 }
+                // Fuse spent: record the real reason this bystander crash is now fatal, then let
+                // the process die the normal way.
+                runCatching { write(app, thread, error, note = SYSTEM_FUSE_SPENT_LINE) }
+                if (previous != null) previous.uncaughtException(thread, error) else exitProcess(2)
                 return@setDefaultUncaughtExceptionHandler
             }
             // Room's invalidation flows can lose their connection to a cancellation race. Nothing

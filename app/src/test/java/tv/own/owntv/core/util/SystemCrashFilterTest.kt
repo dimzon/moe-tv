@@ -108,6 +108,43 @@ class SystemCrashFilterTest {
         assertTrue(isRecoverableSystemServerCrash(pauseAckCrash()))
     }
 
+    /** Verbatim shape of crash 03f96c45 (1.22/195, Transpeed H616, Android 10): the server's trace
+     *  arrives as TEXT inside the RemoteException's message, while the exception's own stack is the
+     *  client-side binder reply path in android.os.Parcel. */
+    @Test
+    fun `the pause ack reply is recognized when the server trace arrives as message text`() {
+        val remote = object : android.os.RemoteException() {
+            override val message: String?
+                get() = "Remote stack trace:\n" +
+                    "\tat com.android.server.wm.ActivityStack.completePauseLocked(ActivityStack.java:1847)\n" +
+                    "\tat com.android.server.wm.ActivityStack.activityPausedLocked(ActivityStack.java:1773)"
+        }.apply {
+            stackTrace = arrayOf(
+                StackTraceElement("android.os.Parcel", "createException", "Parcel.java", 2077),
+                StackTraceElement("android.os.Parcel", "readException", "Parcel.java", 2039),
+            )
+        }
+        val error = NullPointerException(
+            "Attempt to read from field 'com.android.server.wm.TaskRecord " +
+                "com.android.server.wm.ActivityRecord.task' on a null object reference",
+        ).apply {
+            stackTrace = arrayOf(
+                StackTraceElement("android.os.Parcel", "createException", "Parcel.java", 2077),
+                StackTraceElement("android.os.Parcel", "readException", "Parcel.java", 2039),
+                StackTraceElement(
+                    "android.app.IActivityTaskManager\$Stub\$Proxy", "activityPaused",
+                    "IActivityTaskManager.java", 4489,
+                ),
+                StackTraceElement(
+                    "android.app.servertransaction.PauseActivityItem", "postExecute",
+                    "PauseActivityItem.java", 64,
+                ),
+            )
+            initCause(remote)
+        }
+        assertTrue(isRecoverableSystemServerCrash(error))
+    }
+
     @Test
     fun `dead system exception at one of our call sites is still recognized`() {
         val error = RuntimeException(android.os.DeadSystemException()).apply {

@@ -231,13 +231,17 @@ class LiveTuneController(
         _previewBlocked.value = false
         engineLog("tune '${channel.name}' -> ExoPlayer")
         arm(channel, source)
-        if (previewFailed) {
+        if (previewFailed && ladder.hasNext()) {
             // The preview already found the engine can't open this channel. Promoting it put the
             // preview's error on screen for ~1 s while the ladder moved on to the next rung: go there
             // directly.
             engineLog("'${channel.name}' — its ExoPlayer preview had already failed; trying the next rung")
             advance(channel, source, "the ExoPlayer preview had already failed", aboutFormat = false)
         } else {
+            // With nothing left to climb to, giving up here would end the channel on the preview's
+            // failure alone: a resolver source (RuTube) has a single rung, and the muted preview has
+            // no watchdog to retry it. [startOnExo] replays the stream instead of promoting the
+            // error, and a second failure climbs the (now exhausted) ladder as usual.
             startOnExo(channel, source, resolved)
         }
     }

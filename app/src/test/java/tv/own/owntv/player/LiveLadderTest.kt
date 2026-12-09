@@ -215,6 +215,23 @@ class LiveLadderTest {
     }
 
     @Test
+    fun `hasNext says whether another rung is left, whatever the budget says`() {
+        // The tune controller asks this before spending a failure from the preview on [advance]:
+        // with no rung left that call would abandon the channel without a single full-screen try.
+        val ladder = ladderFor("http://n.test/live/1.ts")
+        assertTrue(ladder.hasNext())
+        assertEquals(Rung.EXO_TS, ladder.advance())
+        assertFalse(ladder.hasNext())
+    }
+
+    @Test
+    fun `a resolver channel has no next rung after its only attempt`() {
+        // RuTube and similar resolver sources arm a single rung; a failed preview must not be the
+        // thing that exhausts it.
+        assertFalse(ladderFor("http://resolver.test/live/1", hasHls = false).hasNext())
+    }
+
+    @Test
     fun `every rung carries a format label for the playback log`() {
         val ladder = LiveLadder()
         assertEquals("ExoPlayer + HLS", ladder.label(Rung.EXO_HLS))

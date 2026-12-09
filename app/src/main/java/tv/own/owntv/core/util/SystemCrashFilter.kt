@@ -28,12 +28,13 @@ import android.os.RemoteException
  *   when no frame of ours is in the local stack: a remote failure surfacing at one of our call
  *   sites is a state the calling code may legitimately want to handle itself.
  *
- * The frame check is the real key: `Parcel.readException` records the server's trace verbatim in
- * the reconstructed exception's stack (on the device the cause also carries the `"Remote stack
- * trace:"` message marker), and the `com.android.server` package does not exist on the app side of
- * the binder — a locally created exception can never hold those frames. A remote exception whose
- * message is present but is not the marker is rejected even with server frames: that is an ordinary
- * remote failure wearing an unusual stack, not a server crash reply.
+ * The frame check is the real key: `Parcel.readException` carries the server's trace back with the
+ * reply, either as frames of the reconstructed exception or verbatim inside its
+ * `"Remote stack trace:"` message, and the `com.android.server` package does not exist on the app
+ * side of the binder — a locally created exception can never hold those frames. Both shapes are
+ * accepted (crash 03f96c45 arrived as message text); a remote exception whose message is present
+ * but is not the marker is rejected even with server frames: that is an ordinary remote failure
+ * wearing an unusual stack, not a server crash reply.
  *
  * A plain `RemoteException` (a service that answered with an error), a `DeadObjectException` (one
  * service died while the system lives on) and vendor traces outside `com.android.server.` all die
@@ -61,8 +62,15 @@ fun isRecoverableSystemServerCrash(error: Throwable): Boolean {
 
 /** The one remote reply that means the server failed on its own — see the class KDoc. */
 private fun isServerCrashReply(remote: RemoteException): Boolean {
-    if (remote.message != null && remote.message?.startsWith("Remote stack trace") != true) {
+    val message = remote.message
+    if (message != null && !message.startsWith("Remote stack trace")) {
         return false
     }
+    // On a device the server's trace usually arrives as TEXT inside the message ("Remote stack
+    // trace:" followed by the frames) while the exception's own stack is the client-side reply
+    // path in `android.os.Parcel`. Checking only the stack missed exactly that shape: crash
+    // 03f96c45 (1.22/195, Transpeed H616, Android 10) was the same completePauseLocked NPE as
+    // 14aabde3 and was still mailed as fatal. A reconstructed trace in the stack is accepted too.
+    if (message != null && message.contains("com.android.server.")) return true
     return remote.stackTrace.any { it.className.startsWith("com.android.server.") }
 }
