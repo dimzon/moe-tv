@@ -101,5 +101,15 @@ internal object LiveStartRungs {
     fun stalledOpenIsDecoder(decoderFailedThisLoad: Boolean, videoReady: Boolean?): Boolean =
         decoderFailedThisLoad && videoReady == false
 
+    /**
+     * Whether a full buffer with no picture may still be a decoder that is *starting* rather than one
+     * that is stuck: none has been created yet and the video renderer is not ready. Measured on an
+     * Amlogic box (SEI Robotics Movix Pro, Android 11): the tunneled setup took ~6.5 s before the video
+     * decoder existed, and the channel showed its first frame at 6.7 s — after the 5 s verdict that
+     * wrote it off. The open deadline still bounds the wait.
+     */
+    fun stuckOpenIsStillStarting(decoderInitialized: Boolean, videoReady: Boolean?): Boolean =
+        !decoderInitialized && videoReady == false
+
     private val DECODER_REBUILD_DELAYS_MS = listOf(500L, 1_500L, 3_000L)
 }

@@ -92,6 +92,15 @@ class LiveStartRungsTest {
     }
 
     @Test
+    fun `an open with no decoder yet is still starting, not stuck`() {
+        assertTrue(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = false, videoReady = false))
+        assertFalse(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = true, videoReady = false))
+        assertFalse(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = false, videoReady = true))
+        // No video renderer has reported: not the silent decoder this waits for.
+        assertFalse(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = false, videoReady = null))
+    }
+
+    @Test
     fun `no user-agent retry once it is spent or the source sets its own`() {
         assertEquals(Rung.FAIL, LiveStartRungs.after(none.copy(identityRefusal = true, fallbackUserAgentAvailable = false)))
     }

@@ -632,6 +632,10 @@ class LiveTuneController(
      * network, or on an empty buffer, which is exactly what the next report needs to distinguish.
      */
     private fun abandon(channel: ChannelEntity, detail: String, outcome: String = "no_fallback") {
+        // The tune is decided. The alarm exists to make exactly this decision, so leaving it armed
+        // files a second LIVE_NO_FALLBACK for the same tune when the budget runs out later (seen in a
+        // mailed report: the watchdog gave up at 6 s, the 30 s alarm repeated it 24 s after).
+        standDownAlarm()
         val snapshot = logOpeningTerminal(channel, outcome)
         // The URL the ladder spent itself on. The ring's play() line that names it has rotated out of
         // the mailed report minutes after the failure, and the opening snapshot deliberately carries

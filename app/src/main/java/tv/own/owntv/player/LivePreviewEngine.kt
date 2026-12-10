@@ -1049,7 +1049,13 @@ class LivePreviewEngine(
             val waitedMs = android.os.SystemClock.elapsedRealtime() - openStartMs
             // (1) enough buffered to start, and it isn't starting.
             if (buffered >= startMs && buffered > 0L) {
-                if (++openStuckPolls >= OPEN_STUCK_POLLS) {
+                if (LiveStartRungs.stuckOpenIsStillStarting(tune.lastVideoDecoder == null, videoRendererReady())) {
+                    // The video decoder has not even been created yet. On some boxes the tunneled setup
+                    // alone takes longer than this verdict's patience (6.5 s measured on an Amlogic SEI
+                    // box whose healthy open then took 6.7 s), so this is not yet evidence of a broken
+                    // stream: let the open deadline decide.
+                    openStuckPolls = 0
+                } else if (++openStuckPolls >= OPEN_STUCK_POLLS) {
                     logHlsPlaylist("open stalled")
                     val detail = "${buffered}ms buffered (needs ${startMs}ms) after ${waitedMs}ms, no frame, " +
                         rendererReadiness()
