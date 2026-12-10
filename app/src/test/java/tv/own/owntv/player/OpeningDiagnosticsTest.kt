@@ -57,6 +57,36 @@ class OpeningDiagnosticsTest {
     }
 
     @Test
+    fun `a provider refusal is named by its reason`() {
+        // Playback reports on the Xiaomi and Hisilicon TVs: a 404 from the stream host is the
+        // provider's answer, not an app fault, and the snapshot has to say which one it was.
+        val line = OpeningDiagnostics(
+            outcome = "no_fallback",
+            stage = "network",
+            elapsedMs = 3_790L,
+            budgetMs = 30_000L,
+            postponedMs = 0L,
+            errorCode = "ERROR_CODE_IO_BAD_HTTP_STATUS",
+            reason = "HTTP_404",
+        ).line()
+
+        assertTrue(line.contains("reason=HTTP_404"))
+    }
+
+    @Test
+    fun `a snapshot without an error reports no reason`() {
+        val line = OpeningDiagnostics(
+            outcome = "timeout",
+            stage = "network",
+            elapsedMs = 30_000L,
+            budgetMs = 30_000L,
+            postponedMs = 0L,
+        ).line()
+
+        assertTrue(line.contains("reason=none"))
+    }
+
+    @Test
     fun `snapshot has no field that can carry a signed URL`() {
         val line = OpeningDiagnostics(
             outcome = "engine_error",

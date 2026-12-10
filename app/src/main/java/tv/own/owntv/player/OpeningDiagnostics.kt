@@ -22,6 +22,12 @@ internal data class OpeningDiagnostics(
     val decoderRebuilds: Int = 0,
     val lastBytesAgoMs: Long? = null,
     val errorCode: String? = null,
+    /**
+     * The semantic failure behind the last error ([PlayerFailureReason] name, e.g. `HTTP_404`), so a
+     * provider refusing a stream reads differently from an app fault. Diagnostics only: nothing
+     * branches on it.
+     */
+    val reason: String? = null,
 ) {
     fun line(): String = buildString {
         append("event=open_terminal outcome=").append(outcome)
@@ -41,5 +47,6 @@ internal data class OpeningDiagnostics(
         append(" decoderRebuilds=").append(decoderRebuilds)
         append(" lastBytesAgoMs=").append(lastBytesAgoMs ?: -1L)
         append(" errorCode=").append(errorCode ?: "none")
+        append(" reason=").append(reason ?: "none")
     }
 }

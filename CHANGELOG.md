@@ -65,6 +65,8 @@
 - **A live channel that gives up with no fallback now records the stream URL it died on, redacted, in the playback report**
 - **Waking from sleep resumes the last channel instead of leaving it frozen with no error**
 - **A database lock-file failure no longer kills the app: the query is dropped and the next launch offers the recovery screen**
+- **A database connection closed under a running query no longer kills the app: the query is dropped and the app keeps running**
+- **The playback report names the failure reason (e.g. a provider HTTP 404), so a dead channel reads differently from an app fault**
 - **A channel whose preview failed is retried on opening instead of failing at once**
 - **A platform crash while an activity pauses no longer kills the app**
 

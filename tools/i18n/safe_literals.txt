@@ -733,9 +733,11 @@
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	room_fts_content_sync_${it}_AFTER_INSERT
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
 1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	.lck
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	Error code: 21
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	SQLiteDatabase
 1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	Unable to lock file
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	already-closed object
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	connection is closed
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	database disk image is malformed
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	,
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	?
@@ -2620,10 +2622,11 @@
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	event=open_terminal outcome=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	firstFrame=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	lastBytesAgoMs=
-5	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	none
+6	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	none
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	playerState=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	postponedMs=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	ready=
+1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	reason=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	resolveMs=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	resolveOutcome=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	route=

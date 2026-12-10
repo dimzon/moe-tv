@@ -1,5 +1,6 @@
 package tv.own.owntv.core.database
 
+import android.database.SQLException
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,6 +8,13 @@ import java.io.FileNotFoundException
 
 /** Only the database signatures seen in the field are recognized; anything else still crashes. */
 class DatabaseFailuresTest {
+
+    // The mockable android.jar empties constructor bodies, so a SQLException built here would have
+    // a null message; the anonymous subclasses below supply the verbatim message instead.
+
+    private fun sqlError(text: String): SQLException = object : SQLException() {
+        override val message: String get() = text
+    }
 
     @Test
     fun `room closed connection crash is recognized verbatim`() {
@@ -29,6 +37,27 @@ class DatabaseFailuresTest {
     fun `closed connection wording without sqlite database is not survived`() {
         val error = IllegalStateException("attempt to re-open an already-closed object")
         assertFalse(isRecoverableRoomConnectionCrash(error))
+    }
+
+    @Test
+    fun `room closed connection sql exception is recognized verbatim`() {
+        // Crash ad222285 (1.20/183, TUVIO, Android 11): a statement ran on a connection the pool had
+        // closed underneath it; SQLite reports SQLITE_MISUSE (21).
+        val error = sqlError("Error code: 21, message: connection is closed")
+        assertTrue(error.isClosedDatabaseFailure())
+        assertTrue(isRecoverableRoomConnectionCrash(error))
+    }
+
+    @Test
+    fun `a closed connection message without the misuse code is not survived`() {
+        assertFalse(isRecoverableRoomConnectionCrash(sqlError("connection is closed")))
+    }
+
+    @Test
+    fun `a misuse code with another message is not survived`() {
+        assertFalse(
+            isRecoverableRoomConnectionCrash(sqlError("Error code: 21, message: no such table: channels")),
+        )
     }
 
     @Test

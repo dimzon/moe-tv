@@ -2165,6 +2165,9 @@ class LivePreviewEngine(
             decoderRebuilds = if (resolving) 0 else tune.decoderRebuilds,
             lastBytesAgoMs = lastBytesAgoMs,
             errorCode = if (resolving) null else tune.lastPlayerErrorCode,
+            // The provider's own answer (HTTP_404, HTTP_403, NETWORK, …) as the HUD names it, so the
+            // exported report can tell a dead channel from an app fault. Read only, never acted on.
+            reason = if (resolving) null else _errorInfo.value?.reason?.name,
         )
     }
 

@@ -56,12 +56,13 @@ object CrashRecorder {
     private val platformRecoveries = java.util.concurrent.atomic.AtomicInteger()
 
     /**
-     * Room 2.8.5 made "query after close" an `IllegalStateException`. Its invalidation flows can hit
-     * it on a connection that was closed under a still-running `syncTriggers`, with no app code
-     * holding a reference to that connection. The same flows can also fail to OPEN their lazily
-     * created connection when the database's lock file is not writable. Either way the failing
-     * coroutine is already dead; only the thread needs to survive. Bounded like the platform fuse,
-     * so a misjudged signature cannot loop.
+     * Room 2.8.5 made "query after close" an `IllegalStateException`; its connection pool can also
+     * surface the same torn-down connection as a platform `SQLException` ("connection is closed",
+     * SQLITE_MISUSE). Its invalidation flows can hit either on a connection that was closed under a
+     * still-running `syncTriggers`, with no app code holding a reference to that connection. The
+     * same flows can also fail to OPEN their lazily created connection when the database's lock
+     * file is not writable. Either way the failing coroutine is already dead; only the thread needs
+     * to survive. Bounded like the platform fuse, so a misjudged signature cannot loop.
      */
     private const val MAX_ROOM_RECOVERIES = 3
 

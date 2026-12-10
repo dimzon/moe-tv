@@ -1,19 +1,36 @@
 package tv.own.owntv.core.database
 
+import android.database.SQLException
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import java.io.FileNotFoundException
 
 /**
  * Room 2.8 marks a suspending query or an invalidation-tracker operation that reaches an already
- * closed connection with this exact `IllegalStateException` ("attempt to re-open an already-closed
- * object: SQLiteDatabase: …"). The app never closes [OwnTVDatabase] itself, so this is a library
- * race around a connection that was torn down under a still-running flow — not a programming error
- * in a DAO call site. Deliberately strict: a different `IllegalStateException` must still crash.
+ * closed connection in one of two shapes:
+ *
+ * - `IllegalStateException` ("attempt to re-open an already-closed object: SQLiteDatabase: …") from
+ *   the suspending-query path;
+ * - the platform `SQLException` ("Error code: 21, message: connection is closed") from
+ *   `useConnection` in the connection pool (crash ad222285, 1.20/183, TUVIO Android 11) — code 21
+ *   is SQLITE_MISUSE, i.e. a statement run on a connection that was closed underneath it.
+ *
+ * The app never closes [OwnTVDatabase] itself, so both are library races around a connection torn
+ * down under a still-running flow — not a programming error in a DAO call site. Deliberately
+ * strict: a different `IllegalStateException`, and a `SQLException` with any other message or
+ * error code, must still crash.
  */
 fun Throwable.isClosedDatabaseFailure(): Boolean =
+    isAlreadyClosedObjectFailure() || isClosedConnectionFailure()
+
+private fun Throwable.isAlreadyClosedObjectFailure(): Boolean =
     this is IllegalStateException &&
         message?.contains("already-closed object") == true &&
         message?.contains("SQLiteDatabase") == true
+
+private fun Throwable.isClosedConnectionFailure(): Boolean =
+    this is SQLException &&
+        message?.contains("Error code: 21") == true &&
+        message?.contains("connection is closed") == true
 
 /**
  * Room's connection manager could not even open its connection because the database's lock file is
