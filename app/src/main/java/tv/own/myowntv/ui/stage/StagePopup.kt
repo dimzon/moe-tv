@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,6 +109,32 @@ fun StagePopup(
 }
 
 /**
+ * Focus for a popup's first button. A popup is its own window, and on some Android TV builds that
+ * window becomes focusable later than one frame: a single delayed request can fail silently and
+ * leave no button focused, so OK does nothing (reported on ATV 14: the exit dialog appeared but did
+ * not react). Keep asking until one request lands, then stop, so the user's own focus move is never
+ * undone.
+ */
+@Composable
+private fun rememberPopupInitialFocus(): Modifier {
+    val requester = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val reached = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        repeat(POPUP_FOCUS_ATTEMPTS) {
+            kotlinx.coroutines.delay(POPUP_FOCUS_RETRY_MS)
+            if (reached.value) return@LaunchedEffect
+            runCatching { requester.requestFocus() }
+        }
+    }
+    return Modifier
+        .focusRequester(requester)
+        .onFocusChanged { reached.value = reached.value || it.isFocused }
+}
+
+private const val POPUP_FOCUS_RETRY_MS = 50L
+private const val POPUP_FOCUS_ATTEMPTS = 20
+
+/**
  * A Stage question with two answers: [title], [body], then Cancel and [confirm] (tinted) at the bottom
  * right. Focus starts on Cancel when [focusCancel] — for anything a mis-press must not trigger.
  */
@@ -126,13 +153,12 @@ fun StageConfirm(
     onBack: () -> Unit = onCancel,
     modifier: Modifier = Modifier,
 ) {
-    val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    val first = rememberPopupInitialFocus()
     StagePopup(
         onDismiss = onBack, title = title, body = body, eyebrow = eyebrow, width = width, modifier = modifier,
         buttons = {
-            StageButton(cancel, onClick = onCancel, height = 56.mpx, textSize = 19, modifier = if (focusCancel) Modifier.focusRequester(first) else Modifier)
-            StageButton(confirm, onClick = onConfirm, height = 56.mpx, textSize = 19, tinted = true, modifier = if (focusCancel) Modifier else Modifier.focusRequester(first))
+            StageButton(cancel, onClick = onCancel, height = 56.mpx, textSize = 19, modifier = if (focusCancel) first else Modifier)
+            StageButton(confirm, onClick = onConfirm, height = 56.mpx, textSize = 19, tinted = true, modifier = if (focusCancel) Modifier else first)
         },
     )
 }
@@ -146,11 +172,10 @@ fun StageNotice(
     ok: String = androidx.compose.ui.res.stringResource(tv.own.myowntv.R.string.common_ok),
     eyebrow: String? = LocalPopupEyebrow.current,
 ) {
-    val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    val first = rememberPopupInitialFocus()
     StagePopup(
         onDismiss = onDismiss, title = title, body = body, eyebrow = eyebrow, width = 760.mpx,
-        buttons = { StageButton(ok, onClick = onDismiss, height = 56.mpx, textSize = 19, tinted = true, modifier = Modifier.focusRequester(first)) },
+        buttons = { StageButton(ok, onClick = onDismiss, height = 56.mpx, textSize = 19, tinted = true, modifier = first) },
     )
 }
 

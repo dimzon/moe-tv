@@ -865,8 +865,8 @@ fun MyOwnTVShell(
                     // remote, or the system after the television comes back) into a pause.
                     Key.MediaPlay -> { if (!dockedEngine.isPlaying.value) dockedEngine.togglePlayPause(); true }
                     Key.MediaPause -> { if (dockedEngine.isPlaying.value) dockedEngine.togglePlayPause(); true }
-                    Key.ChannelUp -> dockedZap?.let { it(tv.own.myowntv.player.zapDirection(up = true, playerRemoteOptions)); true } ?: false
-                    Key.ChannelDown -> dockedZap?.let { it(tv.own.myowntv.player.zapDirection(up = false, playerRemoteOptions)); true } ?: false
+                    Key.ChannelUp -> dockedZap?.let { it(tv.own.myowntv.player.channelKeyDirection(up = true)); true } ?: false
+                    Key.ChannelDown -> dockedZap?.let { it(tv.own.myowntv.player.channelKeyDirection(up = false)); true } ?: false
                     else -> false
                 }
             },

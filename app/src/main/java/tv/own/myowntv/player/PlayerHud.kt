@@ -443,7 +443,7 @@ fun PlayerHud(
             // cannot temporarily claim it. KeyUp is swallowed too, keeping the complete press inside the HUD.
             if (canZap && (e.key == Key.ChannelUp || e.key == Key.ChannelDown)) {
                 if (e.type == KeyEventType.KeyDown) {
-                    zap(zapDirection(up = e.key == Key.ChannelUp, remoteOptions))
+                    zap(channelKeyDirection(up = e.key == Key.ChannelUp))
                 }
                 return@onPreviewKeyEvent true
             }
@@ -504,15 +504,15 @@ fun PlayerHud(
                 // Up/Down navigate the controls, the same on an error as on a healthy channel) —
                 // this is the only way to change channels on remotes without CH keys (e.g. Fire TV).
                 //
-                // Direction is channel-number order, not list-position order: "up" (CH+, D-pad Up) is
-                // the NEXT channel — further down an ascending list, delta +1 — matching the
-                // de facto TV convention (Live Channels, YouTube TV, Pluto TV). CH and D-pad keys move together:
-                // Swap channel up/down flips both (see zapDirection), never the media keys. Wrapping is
-                // intended: CH-/Down from the first channel lands on the last, and vice versa.
+                // D-pad direction follows the channel LIST: Up is the row above (previous channel),
+                // Down the row below (next). The dedicated CH keys keep channel-number order instead
+                // (CH+ = next) — they name the number, not the row. "Swap channel up/down" flips only
+                // the D-pad (see dpadZapDirection); the media keys are never affected. Wrapping is
+                // intended: Down from the last channel lands on the first, and vice versa.
                 canZap && e.key == Key.MediaNext -> { zap(1); true }
                 canZap && e.key == Key.MediaPrevious -> { zap(-1); true }
-                canZap && dpadZaps && e.key == Key.DirectionUp -> { zap(zapDirection(up = true, remoteOptions)); true }
-                canZap && dpadZaps && e.key == Key.DirectionDown -> { zap(zapDirection(up = false, remoteOptions)); true }
+                canZap && dpadZaps && e.key == Key.DirectionUp -> { zap(dpadZapDirection(up = true, remoteOptions)); true }
+                canZap && dpadZaps && e.key == Key.DirectionDown -> { zap(dpadZapDirection(up = false, remoteOptions)); true }
                 // The category list lives at logical Start; history lives at logical End.
                 onOpenChannelList != null && !controlsVisible &&
                     e.key.horizontalDirection(layoutDirection) == HorizontalDirection.START -> { onOpenChannelList(); true }

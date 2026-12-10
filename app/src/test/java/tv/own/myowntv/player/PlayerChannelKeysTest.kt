@@ -8,16 +8,19 @@ import tv.own.owntv.core.settings.PlayerRemoteOptions
 
 class PlayerChannelKeysTest {
     @Test
-    fun byDefaultUpIsTheNextChannel() {
-        assertEquals(1, zapDirection(up = true, PlayerRemoteOptions()))
-        assertEquals(-1, zapDirection(up = false, PlayerRemoteOptions()))
+    fun `d-pad up is the previous channel like the list`() {
+        assertEquals(-1, dpadZapDirection(up = true, PlayerRemoteOptions()))
+        assertEquals(1, dpadZapDirection(up = false, PlayerRemoteOptions()))
     }
 
     @Test
-    fun swappingFlipsBothKeys() {
+    fun `swapping flips the d-pad only`() {
         val swapped = PlayerRemoteOptions(swapChannelKeys = true)
-        assertEquals(-1, zapDirection(up = true, swapped))
-        assertEquals(1, zapDirection(up = false, swapped))
+        assertEquals(1, dpadZapDirection(up = true, swapped))
+        assertEquals(-1, dpadZapDirection(up = false, swapped))
+        // CH+ names the channel number, not the list row: it is always next, swapped or not.
+        assertEquals(1, channelKeyDirection(up = true))
+        assertEquals(-1, channelKeyDirection(up = false))
     }
 
     @Test

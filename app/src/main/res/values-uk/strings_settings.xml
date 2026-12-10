@@ -66,8 +66,8 @@
     <string name="settings_player_short_ok_description">Що робить коротке натискання OK у повноекранному програвачі</string>
     <string name="settings_help_player_short_ok">Коротке натискання OK у повноекранному програвачі показує елементи керування. Виберіть «Список каналів» або «Телепрограму», щоб на каналах прямого ефіру відкривалося це; будь-яка інша кнопка, яку програвач не використовує, як і раніше показує елементи керування.</string>
     <string name="settings_player_swap_channel_keys">Поміняти канал вгору/вниз</string>
-    <string name="settings_player_swap_channel_keys_description">CH+ і Вгору перемикають на попередній канал</string>
-    <string name="settings_help_player_swap_channel_keys">Зазвичай CH+ і Вгору перемикають на наступний канал, а CH− і Вниз — на попередній. Увімкніть, щоб поміняти їх місцями під час перегляду на весь екран і в мініплеєрі. Списки під час перегляду каталогу не змінюються.</string>
+    <string name="settings_player_swap_channel_keys_description">Вгору перемикає на попередній канал</string>
+    <string name="settings_help_player_swap_channel_keys">Зазвичай Вгору перемикає на попередній канал (рядок вище, як у списку), а Вниз — на наступний. Увімкніть, щоб поміняти їх місцями під час перегляду на весь екран і в мініплеєрі. Кнопки CH+/CH− і списки каталогу не змінюються.</string>
     <string name="settings_player_number_keys_tune">Цифри перемикають канали</string>
     <string name="settings_player_number_keys_tune_description">Введення номера каналу в програвачі прямого ефіру</string>
     <string name="settings_help_player_number_keys_tune">Введіть номер каналу на пульті в повноекранному програвачі прямого ефіру, щоб перейти на цей канал. Вимкніть, щоб залишити цифрові кнопки для команд пульта. Для введення номера також потрібно ввімкнути «Номери каналів» у налаштуваннях прямого ефіру.</string>

@@ -68,6 +68,8 @@
 - **A database connection closed under a running query no longer kills the app: the query is dropped and the app keeps running**
 - **The playback report names the failure reason (e.g. a provider HTTP 404), so a dead channel reads differently from an app fault**
 - **A channel whose preview failed is retried on opening instead of failing at once**
+- **D-pad channel switching in the player follows the channel list, and the swap setting no longer moves the CH+/CH− keys**
+- **Popup buttons retry their initial focus request instead of losing it on some Android TV 14 builds**
 - **A platform crash while an activity pauses no longer kills the app**
 
 ### 🔧 Internals
