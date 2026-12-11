@@ -2461,6 +2461,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source captions=${subs.size}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source inferred=${route.logName} declared=${currentManifestType?.key ?: "-"}
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	min=${lc.minBufferMs}ms max=${lc.maxBufferMs}ms latency=${liveBufferSecs ?: -1}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	minted URL failed before the first frame (refusal or connection) — re-resolving a fresh one and retrying once
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	mp4v-es
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	mpeg2
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	muxedCaptions=${mv.muxedCaptionFormats?.size ?: 0}
@@ -2544,7 +2545,6 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	server=${response.header("Server").orEmpty()} xcache=${response.header("X-Cache").orEmpty()}
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	setCookie=${response.headers("Set-Cookie").size}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	setMuted engine=$engineId muted=$m
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	signed URL refused before the first frame — re-resolving a fresh one and retrying once
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	software
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	software decoder for ${format.height}p while software decoding above 1080p is off — failing the load
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	software decoding above 1080p is off

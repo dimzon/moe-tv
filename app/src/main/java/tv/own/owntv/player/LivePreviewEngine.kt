@@ -1552,6 +1552,7 @@ class LivePreviewEngine(
                 altFormatRetryDone = tune.altFormatRetryDone,
                 allowAlternateFormat = tune.allowAlternateFormat,
                 freshResolveAvailable = reconnectUrlProvider != null && !tune.freshResolveRetryDone,
+                networkFailure = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                 directSourceUseful = shouldTryDirectSource(
                     directSource = tunedDirectSource,
                     currentUrl = currentUrl,
@@ -1593,8 +1594,8 @@ class LivePreviewEngine(
                 // A hardware decoder that died before the first frame is usually recoverable on a FRESH
                 // MediaCodec (see [rebuildDecoderAndRetry]).
                 LiveStartRungs.Rung.REBUILD_DECODER -> { rebuildDecoderAndRetry(error.errorCodeName); return }
-                // The resolver-minted signed URL was refused (404/410) before any frame: mint a fresh
-                // one and open that, once (see [retryWithFreshResolvedUrl]).
+                // The resolver-minted signed URL was refused (404/410), or its connection died,
+                // before any frame: mint a fresh one and open that, once (see [retryWithFreshResolvedUrl]).
                 LiveStartRungs.Rung.RESOLVE_FRESH -> { retryWithFreshResolvedUrl(error); return }
                 // The endpoint we were given is the wrong shape for this channel (see [retryAlternateFormat]).
                 LiveStartRungs.Rung.ALT_FORMAT -> { retryAlternateFormat(); return }
@@ -2779,16 +2780,18 @@ class LivePreviewEngine(
     }
 
     /**
-     * The resolver-minted signed URL was refused (404/410) before the first frame — ask the reconnect
-     * URL provider for a fresh one and open that, once.
+     * The resolver-minted signed URL was refused (404/410) or its connection died before the first
+     * frame — ask the reconnect URL provider for a fresh one and open that, once.
      *
      * The provider exists for exactly this URL lifetime problem (see [reconnectUrlProvider]) but was
      * only ever consulted by the mid-stream reconnect ladder and by a manual Retry: a refusal before
      * the first frame fell straight through to the terminal error — measured on a RuTube channel whose
-     * minted `index.m3u8` answered 404 about 3.6 s into the tune with the whole 30 s budget unspent.
-     * A stream that has simply rotated its signed URL opens on the fresh mint; one that is genuinely
-     * offline answers 404 again and the normal ERROR path ends the tune. Bounded by
-     * [TuneState.freshResolveRetryDone] so it can never loop.
+     * minted `index.m3u8` answered 404 about 3.6 s into the tune with the whole 30 s budget unspent,
+     * and on one whose edge node reset the connection four times in 3.9 s (fresh resolve re-picks the
+     * edge through the resolver's own HTTP path). A stream that has simply rotated its signed URL
+     * opens on the fresh mint; one that is genuinely offline answers 404 again — and a dead network
+     * makes the resolve itself come back empty — so the normal ERROR path ends the tune either way.
+     * Bounded by [TuneState.freshResolveRetryDone] so it can never loop.
      */
     private fun retryWithFreshResolvedUrl(error: PlaybackException) {
         val p = player ?: return
@@ -2802,7 +2805,7 @@ class LivePreviewEngine(
         // Resolving takes network time; the open watchdog polls this load's buffer meanwhile and its
         // pre-roll branch could reopen the stream mid-resolve. reprepare() re-arms it.
         mainHandler.removeCallbacks(openWatchdog)
-        LiveDiagnosticsLog.event("signed URL refused before the first frame — re-resolving a fresh one and retrying once")
+        LiveDiagnosticsLog.event("minted URL failed before the first frame (refusal or connection) — re-resolving a fresh one and retrying once")
         scope.launch {
             val fresh = withContext(Dispatchers.IO) {
                 runCatching { provider.freshUrl() }
@@ -4316,7 +4319,7 @@ internal data class TuneState(
     var altFormatRetryDone: Boolean = false,
     /** Resolver-minted URLs are not panel-published sibling endpoints and must not be rewritten. */
     var allowAlternateFormat: Boolean = true,
-    /** Whether this load has already spent its one fresh resolve after a 404/410 (see [LiveStartRungs.Rung.RESOLVE_FRESH]). */
+    /** Whether this load has already spent its one fresh resolve after a 404/410 or a dead connection (see [LiveStartRungs.Rung.RESOLVE_FRESH]). */
     var freshResolveRetryDone: Boolean = false,
     /** Automatic 429 waits already spent on this tune. */
     var providerBackOffs: Int = 0,

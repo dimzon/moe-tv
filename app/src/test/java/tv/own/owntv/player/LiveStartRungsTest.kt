@@ -85,6 +85,23 @@ class LiveStartRungsTest {
     }
 
     @Test
+    fun `a dead connection to the minted URL is also re-resolved once`() {
+        // Measured (Xiaomi, Android 16): bl.rutube.ru reset the connection four times in 3.9 s and
+        // the tune ended at once with 26 s of budget left — a fresh resolve re-mints the signed URL
+        // and re-picks the edge node through the resolver's own HTTP path.
+        val reset = none.copy(
+            httpStatus = null, allowAlternateFormat = false,
+            freshResolveAvailable = true, networkFailure = true,
+        )
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(reset))
+        // No provider (stable panel URL, Multiview tile) or the one fresh resolve already spent
+        // (the engine folds both into freshResolveAvailable): the failure stands as before.
+        assertEquals(Rung.FAIL, LiveStartRungs.after(reset.copy(freshResolveAvailable = false)))
+        // A network failure is not a format verdict: nothing is learned about sibling endpoints.
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(reset.copy(allowAlternateFormat = true)))
+    }
+
+    @Test
     fun `a decoder that dies mid-stream rebuilds instead of reconnecting on the wedged codec`() {
         assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 0))
         assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 2))
