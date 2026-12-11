@@ -22,6 +22,9 @@ internal object LiveStartRungs {
         DECODER_EXHAUSTED,
         /** The decoder died before the first frame: again on a fresh one, see [decoderRebuildDelayMs]. */
         REBUILD_DECODER,
+        /** The minted (signed, short-lived) URL itself was refused with 404/410 before the first frame:
+         *  ask the resolver for a fresh one and open that, once. */
+        RESOLVE_FRESH,
         /** The endpoint is the wrong shape: its `.ts` / `.m3u8` sibling. */
         ALT_FORMAT,
         /** The panel's own address for the channel — the last rung. */
@@ -55,6 +58,8 @@ internal object LiveStartRungs {
         val altFormatRetryDone: Boolean,
         /** Resolver-minted URLs must not be rewritten into a speculative sibling endpoint. */
         val allowAlternateFormat: Boolean = true,
+        /** A reconnect URL provider exists and its one fresh resolve has not been spent yet. */
+        val freshResolveAvailable: Boolean = false,
         /** [LivePreviewEngine.shouldTryDirectSource] for this failure. */
         val directSourceUseful: Boolean,
     )
@@ -77,6 +82,10 @@ internal object LiveStartRungs {
         // Checked before the rebuild, which is for a decoder that *died*, not for one that was never free.
         i.decoderExhausted -> Rung.DECODER_EXHAUSTED
         i.decoderFailure && decoderRebuildDelayMs(i.decoderRebuildsDone) != null -> Rung.REBUILD_DECODER
+        // The signed URL a resolver minted was refused outright (404/410): the stream may simply have
+        // rotated under it, and a fresh resolve is the reconnect provider's whole purpose — spent here,
+        // before the first frame, where the reconnect ladder never gets to run.
+        i.freshResolveAvailable && (i.httpStatus == 404 || i.httpStatus == 410) -> Rung.RESOLVE_FRESH
         !i.altFormatRetryDone && i.allowAlternateFormat && i.formatFailure -> Rung.ALT_FORMAT
         i.directSourceUseful -> Rung.DIRECT_SOURCE
         else -> Rung.FAIL
@@ -91,6 +100,17 @@ internal object LiveStartRungs {
      * engine. A shorter "Give up after" still ends the tune on time: its alarm stops the series.
      */
     fun decoderRebuildDelayMs(rebuildsDone: Int): Long? = DECODER_REBUILD_DELAYS_MS.getOrNull(rebuildsDone)
+
+    /**
+     * Whether a decoder failure *after* the channel had played should rebuild the decoder instead of
+     * reconnecting. A reconnect re-prepares on the same player, and `prepare()` reuses the wedged codec
+     * (see [decoderRebuildDelayMs]'s caller, which drops the whole player) — measured on an Amlogic box
+     * (`OMX.amlogic.avc.decoder.awesome` setPortMode failure mid-stream): the reconnects spent the
+     * ladder against a dead codec and the channel was reported given up. An exhausted decoder is
+     * excluded: a rebuild cannot conjure a free instance.
+     */
+    fun midStreamDecoderRebuild(decoderFailure: Boolean, decoderExhausted: Boolean, rebuildsDone: Int): Boolean =
+        decoderFailure && !decoderExhausted && decoderRebuildDelayMs(rebuildsDone) != null
 
     /**
      * Whether an open that buffered but never started is the decoder's fault: a decoder already failed

@@ -1510,6 +1510,18 @@ class LivePreviewEngine(
                 return
             }
             if (tune.hasPlayed && !tune.reconnectPending && !tune.gaveUp) {
+                // The decoder itself died (not the feed): a reconnect re-prepares on this player and
+                // reuses the wedged codec, so rebuild player surface and codec first — the same recovery
+                // a dead-before-first-frame decoder gets below.
+                if (LiveStartRungs.midStreamDecoderRebuild(
+                        decoderFailure = isDecoderFailure(error),
+                        decoderExhausted = isDecoderExhausted(error),
+                        rebuildsDone = tune.decoderRebuilds,
+                    )
+                ) {
+                    rebuildDecoderAndRetry(error.errorCodeName)
+                    return
+                }
                 val hlsHttpFailure = activeIsHls && error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
                 // The network is back, but the segments it was waiting for have left the playlist (a long
                 // HLS outage). Nothing to wait for: rejoin the live edge now.
@@ -1539,6 +1551,7 @@ class LivePreviewEngine(
                 decoderRebuildsDone = tune.decoderRebuilds,
                 altFormatRetryDone = tune.altFormatRetryDone,
                 allowAlternateFormat = tune.allowAlternateFormat,
+                freshResolveAvailable = reconnectUrlProvider != null && !tune.freshResolveRetryDone,
                 directSourceUseful = shouldTryDirectSource(
                     directSource = tunedDirectSource,
                     currentUrl = currentUrl,
@@ -1580,6 +1593,9 @@ class LivePreviewEngine(
                 // A hardware decoder that died before the first frame is usually recoverable on a FRESH
                 // MediaCodec (see [rebuildDecoderAndRetry]).
                 LiveStartRungs.Rung.REBUILD_DECODER -> { rebuildDecoderAndRetry(error.errorCodeName); return }
+                // The resolver-minted signed URL was refused (404/410) before any frame: mint a fresh
+                // one and open that, once (see [retryWithFreshResolvedUrl]).
+                LiveStartRungs.Rung.RESOLVE_FRESH -> { retryWithFreshResolvedUrl(error); return }
                 // The endpoint we were given is the wrong shape for this channel (see [retryAlternateFormat]).
                 LiveStartRungs.Rung.ALT_FORMAT -> { retryAlternateFormat(); return }
                 // THE last rung: the panel's own address for this channel (see [retryDirectSource]).
@@ -2763,6 +2779,60 @@ class LivePreviewEngine(
     }
 
     /**
+     * The resolver-minted signed URL was refused (404/410) before the first frame — ask the reconnect
+     * URL provider for a fresh one and open that, once.
+     *
+     * The provider exists for exactly this URL lifetime problem (see [reconnectUrlProvider]) but was
+     * only ever consulted by the mid-stream reconnect ladder and by a manual Retry: a refusal before
+     * the first frame fell straight through to the terminal error — measured on a RuTube channel whose
+     * minted `index.m3u8` answered 404 about 3.6 s into the tune with the whole 30 s budget unspent.
+     * A stream that has simply rotated its signed URL opens on the fresh mint; one that is genuinely
+     * offline answers 404 again and the normal ERROR path ends the tune. Bounded by
+     * [TuneState.freshResolveRetryDone] so it can never loop.
+     */
+    private fun retryWithFreshResolvedUrl(error: PlaybackException) {
+        val p = player ?: return
+        val url = currentUrl ?: return
+        val provider = reconnectUrlProvider ?: return
+        tune.freshResolveRetryDone = true
+        val raw = tune.lastCodecError ?: diagnostics.recentError()
+            ?: error.errorCodeName + ((error.cause?.message ?: error.message)?.let { ": $it" } ?: "")
+        _state.value = State.LOADING; _buffering.value = true
+        _error.value = null; _errorInfo.value = null
+        // Resolving takes network time; the open watchdog polls this load's buffer meanwhile and its
+        // pre-roll branch could reopen the stream mid-resolve. reprepare() re-arms it.
+        mainHandler.removeCallbacks(openWatchdog)
+        LiveDiagnosticsLog.event("signed URL refused before the first frame — re-resolving a fresh one and retrying once")
+        scope.launch {
+            val fresh = withContext(Dispatchers.IO) {
+                runCatching { provider.freshUrl() }
+                    .onFailure { LiveDiagnosticsLog.event("fresh resolve failed: ${it.message}") }
+                    .getOrNull()
+            }
+            if (player !== p || currentUrl != url) return@launch // zapped away or stopped while resolving
+            if (fresh.isNullOrBlank() || fresh == url) {
+                // The provider minted nothing new (offline channel, or the same signed URL): the
+                // original refusal is the verdict, published exactly as the terminal path would.
+                LiveDiagnosticsLog.event("fresh resolve returned no new URL — letting the failure through")
+                _state.value = State.ERROR; _isPlaying.value = false; _buffering.value = false
+                _error.value = PlayerErrors.visibleFailure(raw, url, PlaybackFailure.Channel)
+                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), raw)
+                return@launch
+            }
+            currentUrl = fresh
+            runCatching {
+                reprepare(p, fresh)
+            }.onFailure {
+                _state.value = State.ERROR
+                _buffering.value = false
+                val failRaw = it.message.orEmpty()
+                _error.value = PlayerErrors.visibleFailure(failRaw, fresh, PlaybackFailure.Channel)
+                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(failRaw), exoSpec(), it.message)
+            }
+        }
+    }
+
+    /**
      * The learned HLS route could not parse this channel: reopen it as plain TS for this tune only. The
      * lesson itself is not touched here — a dead channel or an HTML stub fails both ways and proves nothing
      * about the panel. It is dropped in [onRenderedFirstFrame] once the TS open actually shows a picture.
@@ -2883,8 +2953,9 @@ class LivePreviewEngine(
     }
 
     /**
-     * Recovery from a wedged decoder — one that died **before the first frame**, or one that froze
-     * **mid-stream** with the buffer still full (see [noteRebufferFlap]).
+     * Recovery from a wedged decoder — one that died **before the first frame**, one that **froze
+     * mid-stream** with the buffer still full (see [noteRebufferFlap]), or one that **errored
+     * mid-stream** (see the `hasPlayed` branch of [listener]).
      *
      * Observed on Realtek TVs with 4K HEVC raw-TS: the codec is created, `format_supported=YES`, and
      * ~1.5s later `MediaCodec.dequeueOutputBuffer` throws IllegalStateException — `Decoder failed:
@@ -4245,6 +4316,8 @@ internal data class TuneState(
     var altFormatRetryDone: Boolean = false,
     /** Resolver-minted URLs are not panel-published sibling endpoints and must not be rewritten. */
     var allowAlternateFormat: Boolean = true,
+    /** Whether this load has already spent its one fresh resolve after a 404/410 (see [LiveStartRungs.Rung.RESOLVE_FRESH]). */
+    var freshResolveRetryDone: Boolean = false,
     /** Automatic 429 waits already spent on this tune. */
     var providerBackOffs: Int = 0,
     // Audio/text tracks enumerated from the active stream (multi-language live channels).

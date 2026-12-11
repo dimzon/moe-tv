@@ -244,7 +244,7 @@ GET https://rutube.ru/api/play/options/{videoId}/
   - вызывает `RutubeApi.playUrl(videoId)`;
   - `Ready` → HLS URL; `Unavailable` → `IOException` с причиной
     (`LOGIN_REQUIRED`, `IFRAME`, `NO_STREAM`, `NETWORK`).
-- Резолв происходит на каждом tune/reconnect — URL из `play/options` короткоживущий.
+- Резолв происходит на каждом tune/reconnect, а также один раз при отказе подписанного URL (404/410) до первого кадра — URL из `play/options` короткоживущий.
 - `RutubePlaybackResolver` (60-секундный кеш) существует для сценариев предпросмотра,
   но основной путь приложения — `StreamUrlResolver` без кеша.
 

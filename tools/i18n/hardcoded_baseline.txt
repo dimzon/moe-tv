@@ -302,6 +302,7 @@
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	table
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	true
 1	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	МОЁ ТВ
+1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	\0
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	audio decoder: $decoderName (init ${initializationDurationMs}ms)
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	body="$failureText"
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	buffering=${_buffering.value} reconnect=${tune.retryCount}/$MAX_RECONNECTS

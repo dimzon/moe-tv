@@ -2350,7 +2350,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	4:3
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	5.1
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	7.1
-1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	: $it
+2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	: $it
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	://
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AV1
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	Age
@@ -2430,6 +2430,8 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	frame hook send FAILED (${it.message}) — picture-freeze detection falls back to the no-progress backstop
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	frames dropped faster than shown
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	frames=$frames dropped=$dropped isPlaying=${p.isPlaying}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	fresh resolve failed: ${it.message}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	fresh resolve returned no new URL — letting the failure through
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	gave up after ${tune.retryCount} reconnects
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	hardware
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	hardware decoding is ON but '$decoderName' is a software decoder —
@@ -2542,6 +2544,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	server=${response.header("Server").orEmpty()} xcache=${response.header("X-Cache").orEmpty()}
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	setCookie=${response.headers("Set-Cookie").size}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	setMuted engine=$engineId muted=$m
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	signed URL refused before the first frame — re-resolving a fresh one and retrying once
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	software
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	software decoder for ${format.height}p while software decoding above 1080p is off — failing the load
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	software decoding above 1080p is off

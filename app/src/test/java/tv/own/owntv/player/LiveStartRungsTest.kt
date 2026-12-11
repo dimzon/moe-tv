@@ -67,6 +67,34 @@ class LiveStartRungsTest {
     }
 
     @Test
+    fun `a refused minted URL is re-resolved once before the first frame`() {
+        // Measured: a RuTube signed index.m3u8 answering 404 ~3.6 s into the tune ended it at once,
+        // with the whole 30 s budget unspent — the fresh-resolve rung spends one resolve on it first.
+        val refused = none.copy(formatFailure = true, httpStatus = 404, allowAlternateFormat = false, freshResolveAvailable = true)
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused))
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused.copy(httpStatus = 410)))
+        // A fresh mint beats the speculative addresses (alt format, direct source): it is the same
+        // channel, re-minted, not a guessed sibling.
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused.copy(allowAlternateFormat = true, directSourceUseful = true)))
+        // Spent, unavailable, or a refusal that is not about the minted URL: no rung.
+        assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(freshResolveAvailable = false)))
+        assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(httpStatus = 403)))
+        assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(httpStatus = null)))
+        // …but a dead decoder on the same load is still rebuilt/tried first.
+        assertEquals(Rung.REBUILD_DECODER, LiveStartRungs.after(refused.copy(decoderFailure = true)))
+    }
+
+    @Test
+    fun `a decoder that dies mid-stream rebuilds instead of reconnecting on the wedged codec`() {
+        assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 0))
+        assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 2))
+        // Exhausted, spent, or not a decoder failure: the reconnect ladder keeps the channel.
+        assertFalse(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = true, rebuildsDone = 0))
+        assertFalse(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 3))
+        assertFalse(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = false, decoderExhausted = false, rebuildsDone = 0))
+    }
+
+    @Test
     fun `a decoder that dies before the first frame is rebuilt three times, waiting longer each time`() {
         val dead = none.copy(decoderFailure = true)
         assertEquals(listOf(500L, 1_500L, 3_000L), (0..2).map { LiveStartRungs.decoderRebuildDelayMs(it) })
