@@ -110,6 +110,11 @@ abstract class OwnTVDatabase : RoomDatabase() {
         /** v8 → v9: additive provider slug. Existing rows keep a null alias. */
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(connection: SQLiteConnection) {
+                // Heal index/FTS drift BEFORE Room validates the migrated schema: validation runs
+                // inside onMigrate, ahead of the onOpen callback that heals plain opens — a drifted
+                // database (interrupted bulk import) otherwise fails every upgrade attempt forever
+                // (crash a8fd04a7, 1.23/201: channels missing two of its three indexes).
+                healSchemaIfDrifted(connection)
                 if (!hasColumn(connection, "categories", "alias")) {
                     connection.execSQL("ALTER TABLE `categories` ADD COLUMN `alias` TEXT")
                 }
@@ -126,6 +131,10 @@ abstract class OwnTVDatabase : RoomDatabase() {
          */
         val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(connection: SQLiteConnection) {
+                // Pre-validation heal, as in MIGRATION_8_9: drifted indexes must be back before
+                // Room compares the migrated schema, or the comparison throws and the whole
+                // upgrade rolls back on every launch.
+                healSchemaIfDrifted(connection)
                 val required = listOf("id", "name", "remoteId", "alias", "sortOrder")
                 if (required.any { !hasColumn(connection, "categories", it) }) {
                     error("Unsupported categories schema at database v9")
@@ -229,6 +238,8 @@ abstract class OwnTVDatabase : RoomDatabase() {
         /** v10 → v11: additive source-time columns for reminders; legacy rows stay at 0. */
         val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(connection: SQLiteConnection) {
+                // Pre-validation heal, as in MIGRATION_8_9 (crash a8fd04a7 was exactly this step).
+                healSchemaIfDrifted(connection)
                 if (!hasColumn(connection, "programme_reminders", "sourceStartMs")) {
                     connection.execSQL("ALTER TABLE `programme_reminders` ADD COLUMN `sourceStartMs` INTEGER NOT NULL DEFAULT 0")
                 }
@@ -275,9 +286,11 @@ abstract class OwnTVDatabase : RoomDatabase() {
          * healthy DB). Recreates the non-unique indexes on the bulk-synced tables and any missing
          * FTS table (rebuilt from its content table when it had to be created).
          *
-         * STANDING RULE: every future final schema change must keep this running from `onOpen`.
-         * Room validates the whole schema once at open — so an index dropped by an interrupted
-         * bulk import otherwise fails validation the next time the schema is checked.
+         * STANDING RULE: every future final schema change must keep this running from `onOpen`
+         * AND at the head of every migration. Room validates the migrated schema inside
+         * `onMigrate`, before any `onOpen` callback: an index dropped by an interrupted bulk
+         * import would fail that validation — and roll the upgrade back on every launch — if the
+         * heal only waited for `onOpen` (crash a8fd04a7, 1.23/201).
          */
         fun healSchema(db: SQLiteConnection) {
             EXPECTED_FTS_TABLES.forEach { (name, createSql) ->
@@ -335,8 +348,9 @@ abstract class OwnTVDatabase : RoomDatabase() {
          * single index lookup instead of ~30 `CREATE INDEX IF NOT EXISTS` statements landing on
          * whichever thread issues the first query, at exactly the moment the first grid wants data.
          *
-         * Deliberately still inside `onOpen`: a query that ran before the heal finished would hit a
-         * missing index, which is the slow path the heal exists to prevent. Returns true if it healed.
+         * Deliberately on the open/migrate path only (never a background thread): a query that ran
+         * before the heal finished would hit a missing index, which is the slow path the heal exists
+         * to prevent. Returns true if it healed.
          */
         fun healSchemaIfDrifted(db: SQLiteConnection): Boolean {
             val expected = EXPECTED_SCHEMA_OBJECTS

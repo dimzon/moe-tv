@@ -156,6 +156,37 @@ class OwnTVDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun driftedIndexesAreHealedBeforeMigrationValidation() {
+        // Crash a8fd04a7 (1.23/201, RockChip H96_Max): an interrupted bulk import left `channels`
+        // without index_channels_name / index_channels_sortOrder_name, and the app upgrade's
+        // migration validation threw "Migration didn't properly handle: channels" before the
+        // onOpen heal could run — rolling the upgrade back and looping the crash on every launch.
+        // The migrations now heal at their head, ahead of Room's validation.
+        val connection = createVersion(10)
+        connection.execSQL("INSERT INTO channels (remoteId, name, sortOrder) VALUES ('abc123', 'Channel', 0)")
+        connection.execSQL("DROP INDEX IF EXISTS `index_channels_name`")
+        connection.execSQL("DROP INDEX IF EXISTS `index_channels_sortOrder_name`")
+        connection.close()
+
+        // Room opens the drifted v10 file, migrates 10 -> 11 and validates the whole schema.
+        assertRoomOpens()
+
+        driver.open(databasePath().absolutePath).use { raw ->
+            raw.prepare(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='channels' ORDER BY name",
+            ).use { cursor ->
+                val names = mutableListOf<String>()
+                while (cursor.step()) names += cursor.getText(0)
+                // sqlite_autoindex_channels_1 is the PRIMARY KEY's own index, not one of the three.
+                assertEquals(
+                    listOf("index_channels_name", "index_channels_number", "index_channels_sortOrder_name"),
+                    names.filterNot { it.startsWith("sqlite_autoindex_") },
+                )
+            }
+        }
+    }
+
     private fun createVersion(version: Int): SQLiteConnection {
         context.deleteDatabase(TEST_DB)
         databasePath().parentFile?.mkdirs()
