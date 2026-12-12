@@ -66,6 +66,7 @@
 - **A live channel that gives up with no fallback now records the stream URL it died on, redacted, in the playback report**
 - **Waking from sleep resumes the last channel instead of leaving it frozen with no error**
 - **A database lock-file failure no longer kills the app: the query is dropped and the next launch offers the recovery screen**
+- **A database locked by a running import no longer kills the app mid-playback: writes wait up to five seconds for the lock, and a timed-out query is dropped instead**
 - **A database left index-less by an interrupted import no longer crash-loops on app upgrade: the missing indexes are restored before the migration is validated**
 - **A database connection closed under a running query no longer kills the app: the query is dropped and the app keeps running**
 - **The playback report names the failure reason (e.g. a provider HTTP 404), so a dead channel reads differently from an app fault**

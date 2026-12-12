@@ -2,6 +2,7 @@ package tv.own.owntv.core.database
 
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
 import java.io.FileNotFoundException
 
 /**
@@ -57,6 +58,24 @@ fun Throwable.isDatabaseLockFailure(): Boolean {
     return lockMessage && fileFailure
 }
 
+/**
+ * `BEGIN` met a database another connection was writing to and the busy timeout ran out:
+ * `SQLiteDatabaseLockedException` ("database is locked (code 5 SQLITE_BUSY)"). Measured in the
+ * invalidation tracker's `syncTriggers` on a Hisilicon box (crash fb43541b, 1.23/201) while a
+ * channel played: a writer transaction (bulk sync / a cancelled import rolling back on slow
+ * storage) held the lock past the connection's busy timeout, and the tracker's trigger sync —
+ * which no app code can retry — died with it. The flow is dropped like the closed-connection
+ * race and the next collection re-syncs the triggers; `PRAGMA busy_timeout` in `onOpen` (see
+ * DatabaseModule) makes the wait itself far less likely in the first place. Deliberately
+ * strict: the locked-exception class itself, or code 5 with the locked wording — a `SQLITE_BUSY`
+ * from genuinely stuck storage still crashes the same way it does today.
+ */
+fun Throwable.isDatabaseLockedBusyFailure(): Boolean =
+    this is SQLiteDatabaseLockedException ||
+        (this is SQLException &&
+            message?.contains("code 5") == true &&
+            message?.contains("database is locked") == true)
+
 /** SQLite reports a damaged database file (the 1.15 crash during an EPG title search). */
 fun Throwable.isCorruptDatabaseFailure(): Boolean =
     this is SQLiteDatabaseCorruptException ||
@@ -64,12 +83,13 @@ fun Throwable.isCorruptDatabaseFailure(): Boolean =
 
 /**
  * Room connection failures the recorder may survive instead of dying to: a connection closed under
- * a running flow, or a connection that could not be opened because its lock file is not writable.
- * Both leave the coroutine dead and the thread unnecessary, while the app stays alive and the next
- * launch's database probe can offer the recovery screen. Narrow enough to live next to the
- * platform-crash filter in [tv.own.owntv.core.util.CrashRecorder].
+ * a running flow, a connection that could not be opened because its lock file is not writable, or
+ * a `BEGIN` that outwaited the busy timeout against another writer. All leave the coroutine dead
+ * and the thread unnecessary, while the app stays alive and the next launch's database probe can
+ * offer the recovery screen. Narrow enough to live next to the platform-crash filter in
+ * [tv.own.owntv.core.util.CrashRecorder].
  */
 fun isRecoverableRoomConnectionCrash(error: Throwable): Boolean =
-    error.isClosedDatabaseFailure() || error.isDatabaseLockFailure()
+    error.isClosedDatabaseFailure() || error.isDatabaseLockFailure() || error.isDatabaseLockedBusyFailure()
 
 private const val MAX_CAUSE_DEPTH = 10

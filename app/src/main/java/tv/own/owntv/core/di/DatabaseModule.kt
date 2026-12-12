@@ -54,6 +54,11 @@ val databaseModule = module {
                     runCatching {
                         connection.execSQL("PRAGMA synchronous=NORMAL")
                         connection.execSQL("PRAGMA cache_size=-8000")
+                        // A writer transaction held by a bulk import (or rolling back after a
+                        // cancellation on slow storage) must make BEGIN wait, not fail the query
+                        // with SQLITE_BUSY at once (crash fb43541b). Per-connection, like the
+                        // page cache above; the CrashRecorder filter is the net under it.
+                        connection.execSQL("PRAGMA busy_timeout=5000")
                     }
                     // Answered in code rather than by reading a log off a device.
                     // `setJournalMode(WRITE_AHEAD_LOGGING)` is a Support-path builder API and it is

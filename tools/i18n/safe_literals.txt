@@ -738,8 +738,10 @@
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	SQLiteDatabase
 1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	Unable to lock file
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	already-closed object
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	code 5
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	connection is closed
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	database disk image is malformed
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	database is locked
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	,
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	?
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `programme_reminders` ADD COLUMN `sourceStartMs` INTEGER NOT NULL DEFAULT 0
@@ -1014,6 +1016,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	, heal=
 1	log	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	, journal=
 2	technical	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	?
+1	sql	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA busy_timeout=5000
 1	sql	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA cache_size=-8000
 1	sql	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA journal_mode
 1	sql	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA journal_mode=WAL

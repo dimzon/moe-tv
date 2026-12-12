@@ -1,6 +1,7 @@
 package tv.own.owntv.core.database
 
 import android.database.SQLException
+import android.database.sqlite.SQLiteDatabaseLockedException
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,6 +59,25 @@ class DatabaseFailuresTest {
         assertFalse(
             isRecoverableRoomConnectionCrash(sqlError("Error code: 21, message: no such table: channels")),
         )
+    }
+
+    @Test
+    fun `database locked busy failure is recognized verbatim`() {
+        // Crash fb43541b (1.23/201, Hisilicon Hi3751V560): the invalidation tracker's syncTriggers
+        // began a transaction against a database a writer still held and SQLite answered BUSY.
+        val error = object : SQLiteDatabaseLockedException() {
+            override val message: String get() = "database is locked (code 5 SQLITE_BUSY)"
+        }
+        assertTrue(error.isDatabaseLockedBusyFailure())
+        assertTrue(isRecoverableRoomConnectionCrash(error))
+        // The platform SQLException shape of the same code 5.
+        assertTrue(sqlError("database is locked (code 5 SQLITE_BUSY)").isDatabaseLockedBusyFailure())
+    }
+
+    @Test
+    fun `a locked wording without code 5 is not survived`() {
+        assertFalse(isRecoverableRoomConnectionCrash(sqlError("database is locked")))
+        assertFalse(isRecoverableRoomConnectionCrash(sqlError("Error code: 5, message: database disk image is malformed")))
     }
 
     @Test
