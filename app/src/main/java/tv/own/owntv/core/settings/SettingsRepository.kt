@@ -447,6 +447,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val GUIDE_SHOW_EMPTY = booleanPreferencesKey("guide_show_empty")
         val GUIDE_PREVIEW = booleanPreferencesKey("guide_preview")
         val UPDATE_CHECK_ON_START = booleanPreferencesKey("update_check_on_start")
+        val EXIT_DOUBLE_BACK = booleanPreferencesKey("exit_double_back")
         val EPG_OFFSET_MIN = intPreferencesKey("epg_offset_minutes")
         val GUIDE_DAYS_TO_KEEP = intPreferencesKey("guide_days_to_keep")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
@@ -875,6 +876,17 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     suspend fun setUpdateCheckOnStart(enabled: Boolean) {
         if (!tv.own.owntv.core.CoreBuildInfo.UPDATES_ENABLED) return
         context.dataStore.edit { it[Keys.UPDATE_CHECK_ON_START] = enabled }
+    }
+
+    /**
+     * "Double Back to exit" (default OFF): Back from the main menu arms a short window with an
+     * in-app toast, and a second Back inside it closes the app — the SmartRuTube scheme. OFF keeps
+     * the confirmation dialog.
+     */
+    val exitDoubleBack: Flow<Boolean> = prefsFlow { it[Keys.EXIT_DOUBLE_BACK] ?: false }
+
+    suspend fun setExitDoubleBack(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.EXIT_DOUBLE_BACK] = enabled }
     }
 
     // --- Nav menu customization (v4.3.0) ---
@@ -2516,7 +2528,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
             Keys.GUIDE_SHOW_EMPTY, Keys.GUIDE_PREVIEW,
             Keys.LIVE_PREVIEW, Keys.LIVE_PREVIEW_AUDIO, Keys.GUIDE_PREVIEW_ON_OK, Keys.LIVE_PREVIEW_ON_OK, Keys.HERO_PREVIEW, Keys.PREFER_SDR, Keys.AUTO_FRAME_RATE_LIVE, Keys.AUTO_FRAME_RATE_PROMPTED, Keys.ANDROID_TV_HOME, Keys.HW_DECODING, Keys.SOFTWARE_DECODE_ABOVE_1080P,
             Keys.MEASURED_STREAM_STATS, Keys.DETAILED_DIAGNOSTICS, Keys.DIRECT_TUNE,
-            Keys.EXTERNAL_PLAYER_LIVE, Keys.UPDATE_CHECK_ON_START, Keys.SURROUND_SOUND, Keys.PROXY_ENABLED,
+            Keys.EXTERNAL_PLAYER_LIVE, Keys.UPDATE_CHECK_ON_START, Keys.EXIT_DOUBLE_BACK, Keys.SURROUND_SOUND, Keys.PROXY_ENABLED,
             Keys.WEATHER_ENABLED, Keys.WEATHER_FAHRENHEIT, Keys.RESUME_LAST_CHANNEL, Keys.CH_NAV_ENABLED, Keys.PLAYER_SWAP_CHANNEL_KEYS, Keys.PLAYER_NUMBER_KEYS_TUNE,
             Keys.HIDE_NEW_CATEGORIES,
             Keys.DNS_ENABLED,

@@ -449,6 +449,12 @@
     <string name="settings_update_startup">Check updates on startup</string>
     <!-- Translators: Description of the auto-update-check setting. -->
     <string name="settings_update_startup_description">Look for a new version when the app opens</string>
+    <!-- Translators: Toggle label for exiting the app with a double Back press instead of the confirmation dialog. -->
+    <string name="settings_exit_double_back">Double Back to exit</string>
+    <!-- Translators: Description of the double-Back-to-exit setting. -->
+    <string name="settings_exit_double_back_description">Press Back twice within a few seconds to close the app instead of the confirmation dialog</string>
+    <!-- Translators: Settings search keywords for the double-Back-to-exit toggle. -->
+    <string name="settings_search_keywords_exit">exit quit close back double</string>
     <!-- Translators: Toggle label: open the app by itself after the TV device has started up (booted). -->
     <string name="settings_auto_start_boot">Auto start on boot</string>
     <!-- Translators: Description of the auto-start-on-boot toggle. МОЁ ТВ is a brand name. -->

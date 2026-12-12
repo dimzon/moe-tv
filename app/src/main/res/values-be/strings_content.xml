@@ -2,6 +2,7 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="content_exit_owntv">Выйсці з МОЁ ТВ?</string>
     <string name="content_exit_confirmation">Закрыць прыкладанне?</string>
+    <string name="content_press_back_again_to_exit">Націсніце яшчэ раз для выхаду</string>
     <string name="content_restore_incomplete_title">Аднаўленне не завершана</string>
     <string name="content_restore_incomplete_message">Прыкладанне закрылася падчас аднаўлення <xliff:g id="description">%1$s</xliff:g>, таму частка даных магла не аднавіцца. Нічога не было выдалена — запусціце тое ж аднаўленне яшчэ раз у раздзеле «Налады → Рэзервовае капіраванне і аднаўленне», каб аднавіць астатняе.</string>
     <string name="content_category_browser_title">Катэгорыі</string>

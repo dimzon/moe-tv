@@ -150,6 +150,15 @@ fun MyOwnTVShell(
     val ambientGlowEnabled by settingsRepo.ambientGlowEnabled.collectAsStateWithLifecycle(initialValue = false)
     val ambientGlowPulse by settingsRepo.ambientGlowPulse.collectAsStateWithLifecycle(initialValue = true)
     val shellAnimationLevel by settingsRepo.animationLevel.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.theme.AnimationLevel.FULL)
+    // "Double Back to exit": OFF (default) = the confirmation dialog on Back from the main menu.
+    val exitDoubleBack by settingsRepo.exitDoubleBack.collectAsStateWithLifecycle(initialValue = false)
+    val doubleBackExit = remember { tv.own.myowntv.features.shell.components.DoubleBackExit() }
+    val pressBackAgainLabel = stringResource(R.string.content_press_back_again_to_exit)
+    // Leaving the main menu (or turning the option off) disarms a pending double Back: an armed
+    // press must not complete against a Back pressed later in another context.
+    LaunchedEffect(exitDoubleBack, focusedLayer) {
+        if (!exitDoubleBack || focusedLayer != ShellLayer.SIDEBAR) doubleBackExit.reset()
+    }
     val miniPos = tv.own.owntv.core.player.MiniPlayerPosition.fromName(miniPosName)
     // Reaching the mini player: the mini window floats above the content panel, so D-pad focus
     // search has no spatial path into it from most screens. These are the three deliberate ways in:
@@ -738,7 +747,16 @@ fun MyOwnTVShell(
             selectedSection == MainSection.SETTINGS -> { restoreFocus = true; onSelectSection(MainSection.MORE) }
             // Reached from a Search result: Back returns to Search once, its query, tab and row kept.
             searchReturn == selectedSection && focusedLayer != ShellLayer.SIDEBAR -> returnToSearch()
-            focusedLayer == ShellLayer.SIDEBAR -> showExit = true
+            focusedLayer == ShellLayer.SIDEBAR -> {
+                if (exitDoubleBack) {
+                    // Double Back to exit: the first press arms and toasts, a second inside the
+                    // window closes the app — no confirmation dialog (the setting's whole point).
+                    if (doubleBackExit.onBack(android.os.SystemClock.uptimeMillis())) onExitApp()
+                    else shellToast.show(pressBackAgainLabel)
+                } else {
+                    showExit = true
+                }
+            }
             else -> focusRail()
         }
     }

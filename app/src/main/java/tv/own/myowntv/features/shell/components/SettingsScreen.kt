@@ -242,6 +242,7 @@ fun SettingsScreen(
     val autoFrameRateLive by settingsVm.autoFrameRateLive.collectAsStateWithLifecycle()
     val surroundMode by settingsVm.surroundMode.collectAsStateWithLifecycle()
     val updateCheckOnStart by settingsVm.updateCheckOnStart.collectAsStateWithLifecycle()
+    val exitDoubleBack by settingsVm.exitDoubleBack.collectAsStateWithLifecycle()
     val channelNumbers by settingsVm.directTune.collectAsStateWithLifecycle()
     val quickPinned by settingsVm.quickPinnedKeys.collectAsStateWithLifecycle()
     val guideDays by settingsVm.guideDaysToKeep.collectAsStateWithLifecycle()
@@ -660,6 +661,13 @@ fun SettingsScreen(
             // Gated with the quick toggle above — the same CoreBuildInfo.UPDATES_ENABLED switch.
             enabled = tv.own.owntv.core.CoreBuildInfo.UPDATES_ENABLED,
         ),
+        RootRow(
+            "exit_double_back", TileTone.SECONDARY, MyOwnTVIcon.POWER,
+            title = stringResource(R.string.settings_exit_double_back), desc = stringResource(R.string.settings_exit_double_back_description),
+            chip = if (exitDoubleBack) stringResource(R.string.common_on) else stringResource(R.string.common_off),
+            chipTone = if (exitDoubleBack) TileTone.PRIMARY else TileTone.SECONDARY,
+            onClick = { settingsVm.setExitDoubleBack(!exitDoubleBack) },
+        ),
         // About and the error log live in More. A page of facts and a log are
         // not preferences; both are More rows now, opening the very same dialogs.
     )
@@ -916,6 +924,8 @@ fun SettingsScreen(
                 chip = "v${tv.own.myowntv.BuildConfig.VERSION_NAME}") { saveScroll(); dialogReturn = searchFieldFocus; showUpdate = true },
             SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_update_startup), stringResource(R.string.settings_search_keywords_update_auto), MyOwnTVIcon.REFRESH, TileTone.SECONDARY,
                 chip = if (updateCheckOnStart) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (updateCheckOnStart) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setUpdateCheckOnStart(!updateCheckOnStart) },
+            SettingsSearchEntry(stringResource(R.string.settings_group_app), stringResource(R.string.settings_exit_double_back), stringResource(R.string.settings_search_keywords_exit), MyOwnTVIcon.POWER, TileTone.SECONDARY,
+                chip = if (exitDoubleBack) stringResource(R.string.common_on) else stringResource(R.string.common_off), chipTone = if (exitDoubleBack) TileTone.PRIMARY else TileTone.SECONDARY, showChevron = false) { settingsVm.setExitDoubleBack(!exitDoubleBack) },
         )
         // Rows that already have a bespoke entry above. Those are richer than a generic one — they flip
         // in place, or carry a confirmation the search field has to own — so the catalogue skips them

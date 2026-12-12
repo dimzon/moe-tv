@@ -2,6 +2,7 @@
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="content_exit_owntv">Выйти из МОЁ ТВ?</string>
     <string name="content_exit_confirmation">Закрыть приложение?</string>
+    <string name="content_press_back_again_to_exit">Нажмите ещё раз для выхода</string>
     <string name="content_restore_incomplete_title">Восстановление не завершено</string>
     <string name="content_restore_incomplete_message">Приложение закрылось во время восстановления <xliff:g id="description">%1$s</xliff:g>, поэтому часть данных могла не восстановиться. Ничего не было удалено — снова запустите то же восстановление в разделе «Настройки → Резервное копирование и восстановление», чтобы восстановить остальное.</string>
     <string name="content_category_browser_title">Категории</string>

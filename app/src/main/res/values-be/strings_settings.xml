@@ -195,6 +195,9 @@
     <string name="settings_check_updates_description">Атрымаць апошнюю версію з GitHub Releases</string>
     <string name="settings_update_startup">Правяраць абнаўленні пры запуску</string>
     <string name="settings_update_startup_description">Шукаць новую версію пры адкрыцці прыкладання</string>
+    <string name="settings_exit_double_back">Выхад падвойным Back</string>
+    <string name="settings_exit_double_back_description">Націсніце Back двойчы запар, каб закрыць прыкладанне без дыялогу пацверджання</string>
+    <string name="settings_search_keywords_exit">выхад закрыць back падвойны</string>
     <string name="settings_auto_start_boot">Аўтазапуск пры ўключэнні</string>
     <string name="settings_auto_start_boot_description">Адкрываць МОЁ ТВ пры ўключэнні тэлевізара</string>
     <string name="settings_auto_start_wake">Аўтазапуск пры абуджэнні</string>

@@ -313,6 +313,11 @@ class SettingsViewModel(
         settings.updateCheckOnStart.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
     fun setUpdateCheckOnStart(enabled: Boolean) { viewModelScope.launch { settings.setUpdateCheckOnStart(enabled) } }
 
+    /** "Double Back to exit" instead of the exit confirmation dialog (default OFF). */
+    val exitDoubleBack: StateFlow<Boolean> =
+        settings.exitDoubleBack.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun setExitDoubleBack(enabled: Boolean) { viewModelScope.launch { settings.setExitDoubleBack(enabled) } }
+
     /** The Settings rows pinned to the Quick group, in display order. */
     val quickPinnedKeys: StateFlow<List<String>> =
         settings.quickPinnedKeys.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

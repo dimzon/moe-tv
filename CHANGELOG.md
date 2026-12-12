@@ -72,6 +72,7 @@
 - **D-pad channel switching in the player follows the channel list, and the swap setting no longer moves the CH+/CH− keys**
 - **Popup buttons retry their initial focus request instead of losing it on some Android TV 14 builds**
 - **A platform crash while an activity pauses no longer kills the app**
+- **Settings: an optional "Double Back to exit" — Back twice within a few seconds (with an in-app hint) closes the app instead of the confirmation dialog**
 - **Live TV: a RuTube channel whose signed URL is refused (HTTP 404) or whose connection is reset before the first frame is re-resolved once instead of failing at once**
 - **Live TV: a video decoder that dies mid-stream is rebuilt on a fresh player instead of reconnecting on the wedged one**
 - **Live TV: a stream whose video decoder is still starting is no longer written off as unplayable after 5 seconds**

@@ -5,6 +5,8 @@
     <string name="content_exit_owntv">Exit МОЁ ТВ?</string>
     <!-- Translators: Body text in the exit-confirmation dialog. -->
     <string name="content_exit_confirmation">Are you sure you want to close the app?</string>
+    <!-- Translators: In-app toast after the first Back press when "Double Back to exit" is on. -->
+    <string name="content_press_back_again_to_exit">Press Back again to exit</string>
     <!-- Translators: Dialog title shown when a previous restore was interrupted. -->
     <string name="content_restore_incomplete_title">A restore didn\'t finish</string>
     <!-- Translators: Body text explaining that a restore was interrupted. "description" is a localized summary of what was being restored. Directs the user to Settings. -->
