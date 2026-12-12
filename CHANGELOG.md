@@ -18,6 +18,7 @@
 > commit messages and in [NOTICE](NOTICE) §2.
 
 ### ✨ New features
+- **Player buttons: short or held OK can open the "Channel list · Favorites" straight from playback, instead of hunting through every channel**
 - **The player's Quality pick is remembered for every channel, with a Maximum choice that always plays the stream's best variant**
 - **Channel numbers on the Favourites and Recent cards, on Home and in More › Favourites**
 - **About: a 4PDA forum card next to the download page, with its own QR code**

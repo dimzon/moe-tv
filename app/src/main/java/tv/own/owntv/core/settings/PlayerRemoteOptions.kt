@@ -8,6 +8,7 @@ package tv.own.owntv.core.settings
 enum class PlayerHoldOkAction {
     OFF,
     CHANNEL_LIST,
+    FAVORITES,
     GUIDE,
     PROGRAMME_INFO;
 
@@ -23,6 +24,7 @@ enum class PlayerHoldOkAction {
 enum class PlayerShortOkAction {
     SHOW_CONTROLS,
     CHANNEL_LIST,
+    FAVORITES,
     GUIDE;
 
     companion object {

@@ -154,6 +154,7 @@ fun MyOwnTVShell(
     val exitDoubleBack by settingsRepo.exitDoubleBack.collectAsStateWithLifecycle(initialValue = false)
     val doubleBackExit = remember { tv.own.myowntv.features.shell.components.DoubleBackExit() }
     val pressBackAgainLabel = stringResource(R.string.content_press_back_again_to_exit)
+    val noFavoritesLabel = stringResource(R.string.more_fav_empty_title)
     // Leaving the main menu (or turning the option off) disarms a pending double Back: an armed
     // press must not complete against a Back pressed later in another context.
     LaunchedEffect(exitDoubleBack, focusedLayer) {
@@ -1348,6 +1349,15 @@ fun MyOwnTVShell(
                     onChannelUp = zap?.let { z -> { z(-1) } },
                     onChannelDown = zap?.let { z -> { z(1) } },
                     onOpenChannelList = if (isTunedLive && liveCanZap) { { showChannelList = true } } else null,
+                    // OK configured to Favorites: arm the rail first, open only once it has loaded.
+                    onOpenFavoritesList = if (isTunedLive && liveCanZap) {
+                        {
+                            liveVm.openFavoritesList(
+                                onLoaded = { showChannelList = true },
+                                onEmpty = { shellToast.show(noFavoritesLabel) },
+                            )
+                        }
+                    } else null,
                     // Live channels only, and only once Multiview is switched on: the channel on screen
                     // becomes tile 1 and the grid takes over. Everything it needs is already tuned.
                     onMultiview = if (multiviewEnabled && isTunedLive && previewChannel != null) {

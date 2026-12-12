@@ -33,6 +33,7 @@ private fun holdOkLabel(action: PlayerHoldOkAction): String = stringResource(
     when (action) {
         PlayerHoldOkAction.OFF -> R.string.common_off
         PlayerHoldOkAction.CHANNEL_LIST -> R.string.settings_player_ok_channel_list
+        PlayerHoldOkAction.FAVORITES -> R.string.settings_player_ok_favorites_list
         PlayerHoldOkAction.GUIDE -> R.string.settings_player_ok_guide
         PlayerHoldOkAction.PROGRAMME_INFO -> R.string.settings_player_ok_programme_info
     },
@@ -43,6 +44,7 @@ private fun shortOkLabel(action: PlayerShortOkAction): String = stringResource(
     when (action) {
         PlayerShortOkAction.SHOW_CONTROLS -> R.string.settings_player_ok_show_controls
         PlayerShortOkAction.CHANNEL_LIST -> R.string.settings_player_ok_channel_list
+        PlayerShortOkAction.FAVORITES -> R.string.settings_player_ok_favorites_list
         PlayerShortOkAction.GUIDE -> R.string.settings_player_ok_guide
     },
 )

@@ -11,7 +11,7 @@ import tv.own.owntv.core.settings.PlayerRemoteOptions
 import tv.own.owntv.core.settings.PlayerShortOkAction
 
 class PlayerOkPressTest {
-    private val live = PlayerOkTargets(channelList = true, guide = true, programmeInfo = true)
+    private val live = PlayerOkTargets(channelList = true, guide = true, programmeInfo = true, favoritesList = true)
     private val vod = PlayerOkTargets(channelList = false, guide = false, programmeInfo = false)
 
     @Test
@@ -33,12 +33,23 @@ class PlayerOkPressTest {
     fun everyHoldChoiceMapsToItsOutcome() {
         val expected = mapOf(
             PlayerHoldOkAction.CHANNEL_LIST to PlayerOkOutcome.CHANNEL_LIST,
+            PlayerHoldOkAction.FAVORITES to PlayerOkOutcome.FAVORITES_LIST,
             PlayerHoldOkAction.GUIDE to PlayerOkOutcome.GUIDE,
             PlayerHoldOkAction.PROGRAMME_INFO to PlayerOkOutcome.PROGRAMME_INFO,
         )
         expected.forEach { (action, outcome) ->
             assertEquals(PlayerOkPlan(outcome, PlayerOkOutcome.SHOW_CONTROLS), playerOkPlan(PlayerRemoteOptions(holdOk = action), live))
         }
+    }
+
+    @Test
+    fun favoritesChoicesMapAndFallBackWhenNoFavoritesRail() {
+        assertEquals(
+            PlayerOkPlan(null, PlayerOkOutcome.FAVORITES_LIST),
+            playerOkPlan(PlayerRemoteOptions(shortOk = PlayerShortOkAction.FAVORITES), live),
+        )
+        assertNull(playerOkPlan(PlayerRemoteOptions(shortOk = PlayerShortOkAction.FAVORITES), vod))
+        assertNull(playerOkPlan(PlayerRemoteOptions(holdOk = PlayerHoldOkAction.FAVORITES), live.copy(favoritesList = false)))
     }
 
     @Test

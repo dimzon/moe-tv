@@ -23,8 +23,8 @@ class PlayerRemoteOptionsPrefsTest {
     @Test
     fun `every field round-trips`() {
         val chosen = PlayerRemoteOptions(
-            holdOk = PlayerHoldOkAction.PROGRAMME_INFO,
-            shortOk = PlayerShortOkAction.GUIDE,
+            holdOk = PlayerHoldOkAction.FAVORITES,
+            shortOk = PlayerShortOkAction.FAVORITES,
             swapChannelKeys = true,
             numberKeysTune = false,
         )
@@ -47,5 +47,7 @@ class PlayerRemoteOptionsPrefsTest {
         assertEquals("GUIDE", SettingsImportRules.string("player_hold_ok", "GUIDE"))
         assertNull(SettingsImportRules.string("player_short_ok", "MENU"))
         assertEquals("CHANNEL_LIST", SettingsImportRules.string("player_short_ok", "CHANNEL_LIST"))
+        assertEquals("FAVORITES", SettingsImportRules.string("player_hold_ok", "FAVORITES"))
+        assertEquals("FAVORITES", SettingsImportRules.string("player_short_ok", "FAVORITES"))
     }
 }

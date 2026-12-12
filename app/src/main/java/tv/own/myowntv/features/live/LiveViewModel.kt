@@ -957,6 +957,22 @@ class LiveViewModel(
         ensurePlaying(channel)
     }
 
+    /** OK configured to Favorites in the full-screen player: arm the zap list on the Favorites
+     *  rail (the same loader the category browser uses) and let the shell open the overlay once
+     *  it has loaded, so the previous list never flashes first. An empty Favorites rail reports
+     *  [onEmpty] instead — there is nothing to open. */
+    fun openFavoritesList(onLoaded: () -> Unit, onEmpty: () -> Unit) {
+        viewModelScope.launch {
+            val favorites = channelsInRail(LiveKey.Favorites)
+            if (favorites.isEmpty()) {
+                onEmpty()
+                return@launch
+            }
+            zapList.armFromBrowse(favorites, title = null, key = LiveKey.Favorites, categoryId = null)
+            onLoaded()
+        }
+    }
+
     /** Load channels for a category picked in the browser into the zap list. */
     fun loadChannelsForCategory(key: LiveKey) {
         val close = { _showCategoryBrowser.value = false }

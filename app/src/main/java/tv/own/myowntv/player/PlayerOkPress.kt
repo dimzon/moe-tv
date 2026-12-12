@@ -9,10 +9,16 @@ import tv.own.owntv.core.settings.PlayerShortOkAction
 const val PLAYER_OK_HOLD_MS = 600L
 
 /** What an OK press in the player ends up doing. */
-enum class PlayerOkOutcome { SHOW_CONTROLS, CHANNEL_LIST, GUIDE, PROGRAMME_INFO }
+enum class PlayerOkOutcome { SHOW_CONTROLS, CHANNEL_LIST, FAVORITES_LIST, GUIDE, PROGRAMME_INFO }
 
 /** What the player can open right now: the channel list where it is offered, the guide and banner on live only. */
-data class PlayerOkTargets(val channelList: Boolean, val guide: Boolean, val programmeInfo: Boolean)
+data class PlayerOkTargets(
+    val channelList: Boolean,
+    val guide: Boolean,
+    val programmeInfo: Boolean,
+    /** The favorites rail can be armed and opened (live player with a zap list). */
+    val favoritesList: Boolean = false,
+)
 
 /** The resolved meaning of a press: [hold] is null when holding OK does nothing different. */
 data class PlayerOkPlan(val hold: PlayerOkOutcome?, val short: PlayerOkOutcome) {
@@ -28,12 +34,14 @@ fun playerOkPlan(options: PlayerRemoteOptions, targets: PlayerOkTargets): Player
     val hold = when (options.holdOk) {
         PlayerHoldOkAction.OFF -> null
         PlayerHoldOkAction.CHANNEL_LIST -> PlayerOkOutcome.CHANNEL_LIST.takeIf { targets.channelList }
+        PlayerHoldOkAction.FAVORITES -> PlayerOkOutcome.FAVORITES_LIST.takeIf { targets.favoritesList }
         PlayerHoldOkAction.GUIDE -> PlayerOkOutcome.GUIDE.takeIf { targets.guide }
         PlayerHoldOkAction.PROGRAMME_INFO -> PlayerOkOutcome.PROGRAMME_INFO.takeIf { targets.programmeInfo }
     }
     val short = when (options.shortOk) {
         PlayerShortOkAction.SHOW_CONTROLS -> null
         PlayerShortOkAction.CHANNEL_LIST -> PlayerOkOutcome.CHANNEL_LIST.takeIf { targets.channelList }
+        PlayerShortOkAction.FAVORITES -> PlayerOkOutcome.FAVORITES_LIST.takeIf { targets.favoritesList }
         PlayerShortOkAction.GUIDE -> PlayerOkOutcome.GUIDE.takeIf { targets.guide }
     } ?: PlayerOkOutcome.SHOW_CONTROLS
     if (hold == null && short == PlayerOkOutcome.SHOW_CONTROLS) return null

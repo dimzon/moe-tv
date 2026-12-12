@@ -136,6 +136,9 @@ fun PlayerHud(
     onChannelDown: (() -> Unit)? = null,
     // Live: open the channel-list overlay (Left while the controls are hidden). Null = not a live channel.
     onOpenChannelList: (() -> Unit)? = null,
+    // Live: open the channel-list overlay armed on the Favorites rail (OK configured to Favorites).
+    // Null = not a live channel.
+    onOpenFavoritesList: (() -> Unit)? = null,
     // Live: open the watch-history list (Right while the controls are hidden) — jump straight back to a
     // recent channel without leaving full-screen. Null = not a live channel.
     onOpenHistoryList: (() -> Unit)? = null,
@@ -485,11 +488,20 @@ fun PlayerHud(
             // Player buttons: OK with the controls hidden. No plan (the default) leaves OK to the code below.
             if (isPlayerOkKey(e.key) && e.type != KeyEventType.Unknown) {
                 val okPlan = if (controlsVisible || inert || dialog != HudDialog.NONE || digitsActive) null
-                    else playerOkPlan(remoteOptions, PlayerOkTargets(channelList = onOpenChannelList != null, guide = true, programmeInfo = true))
+                    else playerOkPlan(
+                        remoteOptions,
+                        PlayerOkTargets(
+                            channelList = onOpenChannelList != null,
+                            guide = true,
+                            programmeInfo = true,
+                            favoritesList = onOpenFavoritesList != null,
+                        ),
+                    )
                 val ok = okPress.onKey(e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount, e.nativeKeyEvent.eventTime, okPlan)
                 if (ok is PlayerOkResult.Fire) when (ok.outcome) {
                     PlayerOkOutcome.SHOW_CONTROLS -> controlsVisible = true
                     PlayerOkOutcome.CHANNEL_LIST -> onOpenChannelList?.invoke()
+                    PlayerOkOutcome.FAVORITES_LIST -> onOpenFavoritesList?.invoke()
                     PlayerOkOutcome.GUIDE -> dispatchPlayerShortcut(RemoteShortcutAction.OPEN_GUIDE)
                     PlayerOkOutcome.PROGRAMME_INFO -> channelFlash++
                 }
