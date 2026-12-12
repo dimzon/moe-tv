@@ -66,8 +66,9 @@ android {
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
 
-        // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
-        // release-signed (so they can update an installed production build without changing its data).
+        // Opt-in local diagnostic APKs keep the rolling playback trace enabled; debug builds are
+        // release-signed when a keystore is configured (see the debug build type), so they update an
+        // installed production build without changing its data.
         buildConfigField(
             "boolean",
             "DIAGNOSTIC_BUILD",
@@ -175,6 +176,12 @@ android {
             // block at the bottom of this file (see docs/internationalization.md 0b, "Pseudolocales must
             // survive the filter").
             isPseudoLocalesEnabled = true
+            // Test (debug) builds are signed with the release key whenever one is configured, so a
+            // debug/diagnostic APK updates an installed production build in place instead of failing
+            // the signature check. Without a keystore the stock debug key applies, as before.
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         release {
             // Stable AGP release optimization API. Keep both code and resource shrinking enabled;
