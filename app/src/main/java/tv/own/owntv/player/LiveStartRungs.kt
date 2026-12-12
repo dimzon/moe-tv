@@ -129,6 +129,18 @@ internal object LiveStartRungs {
         decoderFailedThisLoad && videoReady == false
 
     /**
+     * The mirror stall: the video renderer is ready but the audio renderer never becomes ready
+     * while the buffer fills (measured on a Xiaomi MiTV, channel «СПАС»: 12083 ms buffered,
+     * video=true audio=false, no frame, tune written off at 4.2 s of a 30 s budget). A rebuilt
+     * player starts fresh renderers and a fresh timestamp aligner, so — like the video stall
+     * above — it earns the same bounded decoder-rebuild rescue instead of an instant give-up.
+     * Both halves are required: video not ready is the other stall's territory, and an audio
+     * renderer that never reported (null) may simply not exist on a video-only stream.
+     */
+    fun stalledOpenAudioIsDecoder(videoReady: Boolean?, audioReady: Boolean?): Boolean =
+        videoReady == true && audioReady == false
+
+    /**
      * Whether a full buffer with no picture may still be a decoder that is *starting* rather than one
      * that is stuck: none has been created yet and the video renderer is not ready. Measured on an
      * Amlogic box (SEI Robotics Movix Pro, Android 11): the tunneled setup took ~6.5 s before the video

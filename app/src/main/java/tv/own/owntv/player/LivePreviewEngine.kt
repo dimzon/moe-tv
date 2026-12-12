@@ -439,6 +439,11 @@ class LivePreviewEngine(
         val video = rendererReady.values.filter { it.first == C.TRACK_TYPE_VIDEO }
         return if (video.isEmpty()) null else video.any { it.second }
     }
+    /** Whether an audio renderer is ready, from [rendererReady]; null when none has reported. */
+    private fun audioRendererReady(): Boolean? {
+        val audio = rendererReady.values.filter { it.first == C.TRACK_TYPE_AUDIO }
+        return if (audio.isEmpty()) null else audio.any { it.second }
+    }
     private val analytics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
         override fun onVideoCodecError(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, videoCodecError: Exception) {
             tune.lastCodecError = codecDetail("video", videoCodecError)
@@ -1065,8 +1070,13 @@ class LivePreviewEngine(
                         "open stalled — $detail" + (hlsShape()?.let { ", $it" } ?: ""),
                     )
                     val decoderStall = LiveStartRungs.stalledOpenIsDecoder(tune.decoderRebuilds > 0, videoRendererReady())
+                    // The mirror stall: video ready, audio never becomes ready (measured on a Xiaomi
+                    // MiTV: 12 s buffered, video=true audio=false, tune over at 4.2 s of a 30 s budget).
+                    // A fresh player gets fresh renderers and a fresh timestamp aligner — the same
+                    // bounded rescue the rebuffer-flap path already uses for a stalled renderer.
+                    val audioStall = LiveStartRungs.stalledOpenAudioIsDecoder(videoRendererReady(), audioRendererReady())
                     // Audio Mode disables the video track on purpose, so a video renderer not ready there is no verdict.
-                    if (decoderStall && !_audioOnly.value && LiveStartRungs.decoderRebuildDelayMs(tune.decoderRebuilds) != null) {
+                    if ((decoderStall || audioStall) && !_audioOnly.value && LiveStartRungs.decoderRebuildDelayMs(tune.decoderRebuilds) != null) {
                         rebuildDecoderAndRetry("rebuilt decoder never started, video=false")
                         return
                     }

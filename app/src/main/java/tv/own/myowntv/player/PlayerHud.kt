@@ -516,11 +516,11 @@ fun PlayerHud(
                 // Up/Down navigate the controls, the same on an error as on a healthy channel) —
                 // this is the only way to change channels on remotes without CH keys (e.g. Fire TV).
                 //
-                // D-pad direction follows the channel LIST: Up is the row above (previous channel),
-                // Down the row below (next). The dedicated CH keys keep channel-number order instead
-                // (CH+ = next) — they name the number, not the row. "Swap channel up/down" flips only
-                // the D-pad (see dpadZapDirection); the media keys are never affected. Wrapping is
-                // intended: Down from the last channel lands on the first, and vice versa.
+                // D-pad direction by default is channel-number order: Up is channel+1, Down channel−1,
+                // like CH+/CH− always are. "Swap channel up/down" flips only the D-pad (see
+                // dpadZapDirection) for those who read it like a list; the media keys are never
+                // affected. Wrapping is intended: channel+1 from the last channel lands on the
+                // first, and vice versa.
                 canZap && e.key == Key.MediaNext -> { zap(1); true }
                 canZap && e.key == Key.MediaPrevious -> { zap(-1); true }
                 canZap && dpadZaps && e.key == Key.DirectionUp -> { zap(dpadZapDirection(up = true, remoteOptions)); true }

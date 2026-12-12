@@ -137,6 +137,18 @@ class LiveStartRungsTest {
     }
 
     @Test
+    fun `a stalled open with video ready and audio never ready is a renderer stall`() {
+        // Measured (Xiaomi MiTV, «СПАС»): 12083ms buffered, video=true audio=false, no frame.
+        assertTrue(LiveStartRungs.stalledOpenAudioIsDecoder(videoReady = true, audioReady = false))
+        // Both ready or both not: not this stall.
+        assertFalse(LiveStartRungs.stalledOpenAudioIsDecoder(videoReady = true, audioReady = true))
+        assertFalse(LiveStartRungs.stalledOpenAudioIsDecoder(videoReady = false, audioReady = false))
+        // Unreported sides prove nothing (a video-only stream has no audio renderer to report).
+        assertFalse(LiveStartRungs.stalledOpenAudioIsDecoder(videoReady = null, audioReady = false))
+        assertFalse(LiveStartRungs.stalledOpenAudioIsDecoder(videoReady = true, audioReady = null))
+    }
+
+    @Test
     fun `an open with no decoder yet is still starting, not stuck`() {
         assertTrue(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = false, videoReady = false))
         assertFalse(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = true, videoReady = false))

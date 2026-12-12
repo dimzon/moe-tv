@@ -66,8 +66,8 @@
     <string name="settings_player_short_ok_description">Што робіць кароткі націск OK у поўнаэкранным плееры</string>
     <string name="settings_help_player_short_ok">Кароткі націск OK у поўнаэкранным плееры паказвае элементы кіравання. Выберыце «Спіс каналаў» або «Тэлепрограму», каб на каналах прамога эфіру адкрывалася гэта; любая іншая кнопка, якую плеер не выкарыстоўвае, усё яшчэ паказвае элементы кіравання.</string>
     <string name="settings_player_swap_channel_keys">Пераключыць канал уверх/уніз</string>
-    <string name="settings_player_swap_channel_keys_description">Уверх пераключае на папярэдні канал</string>
-    <string name="settings_help_player_swap_channel_keys">Звычайна Уверх пераключае на папярэдні канал (радок вышэй, як у спісе), а Уніз — на наступны. Уключыце, каб памяняць іх месцамі пры праглядзе на ўвесь экран і ў мініплееры. Кнопкі CH+/CH− і спісы каталога не змяняюцца.</string>
+    <string name="settings_player_swap_channel_keys_description">Уверх пераключае на наступны канал</string>
+    <string name="settings_help_player_swap_channel_keys">Звычайна Уверх пераключае на наступны канал, а Уніз — на папярэдні, як CH+/CH−. Уключыце, каб памяняць іх месцамі (уверх — радок вышэй, як у спісе) пры праглядзе на ўвесь экран і ў мініплееры. Кнопкі CH+/CH− і спісы каталога не змяняюцца.</string>
     <string name="settings_player_number_keys_tune">Лічбы пераключаюць каналы</string>
     <string name="settings_player_number_keys_tune_description">Увод нумара канала ў плееры прамога эфіру</string>
     <string name="settings_help_player_number_keys_tune">Увядзіце нумар канала на пульце у поўнаэкранным плееры прамога эфіру, каб перайсці на гэты канал. Адключыце, каб пакінуць лічбавыя кнопкі для каманд пульта. Для ўводу нумара таксама трэба ўключыць «Нумары каналаў» ў наладах прамога эфіру.</string>
