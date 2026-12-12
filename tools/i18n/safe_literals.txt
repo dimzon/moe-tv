@@ -160,11 +160,6 @@
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/HomeSettingsScreen.kt	▲ ▼
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/HomeSettingsScreen.kt	▶
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/LanguageSettingsScreen.kt	https://
-5	empty	app/src/main/java/tv/own/myowntv/features/settings/LocalSyncScreen.kt	\0
-1	url	app/src/main/java/tv/own/myowntv/features/settings/LocalSyncScreen.kt	http://
-1	technical	app/src/main/java/tv/own/myowntv/features/settings/LocalSyncScreen.kt	localSyncBusy
-1	technical	app/src/main/java/tv/own/myowntv/features/settings/LocalSyncScreen.kt	localSyncBusyAngle
-1	technical	app/src/main/java/tv/own/myowntv/features/settings/LocalSyncScreen.kt	…
 5	empty	app/src/main/java/tv/own/myowntv/features/settings/NetworkSettingsScreen.kt	\0
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/PlayerButtonsSettingsScreen.kt	pb_hold_ok
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/PlayerButtonsSettingsScreen.kt	pb_number_keys
@@ -265,6 +260,17 @@
 1	log	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	setAndroidTvHomeEnabled launcher sync failed
 1	protocol	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	timed out
 1	protocol	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	unknown host
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	(!)
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	...
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	no-sync2-device
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	paired
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	pass:
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	pass:SUCCESS
+2	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	·
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	http://
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	no-sync2-device
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	paired
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	pass:$outcome
 9	empty	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	\0
 4	preference-key	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	vp_afr_live
 4	preference-key	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	vp_audio_lang
@@ -1742,9 +1748,6 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync/SyncSupport.kt	totalSkipped=$skippedDuplicates totalUnique=${total[0]} filterMs=$filterMs elapsedMs=${SystemClock.elapsedRealtime() - chunkRunStart}
 1	technical	app/src/main/java/tv/own/owntv/core/sync/UtcDates.kt	%04d-%02d-%02d
 1	locale	app/src/main/java/tv/own/owntv/core/sync/UtcDates.kt	UTC
-1	file-path	app/src/main/java/tv/own/owntv/core/sync/local/AutoSyncTransfer.kt	${UUID.randomUUID()}.own
-1	file-path	app/src/main/java/tv/own/owntv/core/sync/local/AutoSyncTransfer.kt	auto-sync
-1	file-path	app/src/main/java/tv/own/owntv/core/sync/local/AutoSyncTransfer.kt	auto-sync/${UUID.randomUUID()}
 1	technical	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncAuth.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncAuth.kt	%02x
 1	technical	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncAuth.kt	HmacSHA256
@@ -1759,96 +1762,6 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncAuth.kt	x-owntv-signature
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncAuth.kt	x-owntv-time
 1	technical	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncAuth.kt	|
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	/sync/auto/export
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	/sync/auto/hello
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	/sync/auto/notice
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	Content-Type
-2	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	GET
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	HTTP $code $reason
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	LocalAutoSync
-3	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	POST
-1	mime	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	application/octet-stream
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	auto-sync $path refused: HTTP $code $reason
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	device
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	http://
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	http://$host:$port$path
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	items
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	name
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	reason
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncClient.kt	{"type":"turned-off"}
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncRunner.kt	LocalAutoSync
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncRunner.kt	auto-sync ($reason): ${due.size} due
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncRunner.kt	auto-sync with a paired device: $outcome
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncRunner.kt	not found
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Bad Request
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Conflict
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Forbidden
-2	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	GET
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	HTTP/1.1 $code ${STATUS[code] ?: "OK"} Content-Type: $type Content-Length: ${bytes.size} Connection: close
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Internal Server Error
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	LocalAutoSync
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Not Found
-2	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	OK
-2	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	POST
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Payload Too Large
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	Unauthorized
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	application/json; charset=utf-8
-1	mime	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	application/octet-stream
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	auto-sync listener could not bind port $AUTO_SYNC_PORT
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	auto-sync listener down
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	auto-sync listener up on $AUTO_SYNC_PORT
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	auto-sync request dropped: ${e.javaClass.simpleName}
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	auto-sync request failed
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	device
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	failed
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	items
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	name
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	not-found
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	ok
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	port
-5	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	reason
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncServer.kt	too-large
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	$AGREEMENT_PREFIX$id
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	$NOTICE_PREFIX$id
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	$TURNED_OFF_PREFIX$id
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	agreement:
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	auto_sync_listener_always
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	device
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	failures
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	lastAttemptAt
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	lastSuccessAt
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	notice:
-1	technical	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	owntv_local_auto_sync
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	timing
-1	preference-key	app/src/main/java/tv/own/owntv/core/sync/local/LocalAutoSyncStore.kt	turned_off:
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	/backup
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	/backup.own
-1	technical	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	/sync/auto-sync
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	/sync/hello
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	/sync/pair
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	Content-Type
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	Empty payload
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	GET
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	HTTP $code
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	Local sync request to ${connection.url.path} failed with HTTP $code
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	LocalSyncClient
-1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	No secret in pairing response
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	POST
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	X-Companion-Pin
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	app
-1	mime	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	application/json
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	application/x-www-form-urlencoded
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	data:application/octet-stream;base64,$encoded
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	device
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	http://
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	http://$host:$port$path
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	https://
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	name
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	name=${enc(myName)}&id=${enc(myId)}
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	payload
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	secret
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	session
-1	mime	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncClient.kt	text/plain
 1	empty	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncDiscovery.kt	\0
 1	log	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncDiscovery.kt	Could not announce this device for local sync (error $errorCode)
 1	compiler	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncDiscovery.kt	DEPRECATION
@@ -1859,34 +1772,6 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncDiscovery.kt	_owntv-auto._tcp.
 1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncDiscovery.kt	_owntv._tcp.
 1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncDiscovery.kt	id
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	${Build.MANUFACTURER} ${Build.MODEL}
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	LocalSyncManager
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	OwnTV
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	Pairing failed on the host side
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	accepted
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	app
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	autoPort
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	device
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	incoming-${System.currentTimeMillis()}.own
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	local-sync
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	name
-2	file-path	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	outgoing
-1	protocol	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	payload
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	session
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/LocalSyncManager.kt	timing
-1	empty	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	\0
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	%02x
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	address
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	autoPort
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	devices
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	id
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	lastSyncAt
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	name
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	owntv_paired_devices
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	pairedAt
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	port
-2	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	secret
-1	json	app/src/main/java/tv/own/owntv/core/sync/local/PairedDeviceStore.kt	selfId
 1	log	app/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncScheduler.kt	catalog-sync
 1	technical	app/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncScheduler.kt	catalog-sync-source-$sourceId
 1	technical	app/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncScheduler.kt	fresh_sync
@@ -1947,14 +1832,125 @@
 1	preference-key	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	reason
 1	preference-key	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	sourceId
 1	technical	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	unknown
-1	technical	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncScheduler.kt	local-auto-sync
-1	technical	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncScheduler.kt	owntv-local-auto-sync-hourly
-1	log	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt	LocalAutoSync
-1	log	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt	background
-1	log	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt	could not watch the network
-1	log	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt	foreground
-1	log	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncStarter.kt	network
-1	log	app/src/main/java/tv/own/owntv/core/sync/work/LocalAutoSyncWorker.kt	hourly
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	Content-Type
+3	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	GET
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	HTTP $code $reason
+4	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	POST
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	Sync2Client
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	UTF-8
+1	mime	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	application/x-www-form-urlencoded
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	device
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	http://
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	http://$host:$port$path
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	items
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	name
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	name=${java.net.URLEncoder.encode(myName, "UTF-8")}&id=${java.net.URLEncoder.encode(myId, "UTF-8")}
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	no-secret
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	protocol
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	reason
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	secret
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	section-not-granted: $kind
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	sync2 $path refused: HTTP $code $reason
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	${UUID.randomUUID()}.own
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	.
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	/proc/net/arp
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	0.0.0.0
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	00:00:00:00:00:00
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	Sync2Engine
+1	regex	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	\\s+
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2 pull failed kind=$kind
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2 push failed kind=$kind
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2/${UUID.randomUUID()}
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	unpair notice to ${peer.name} failed
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	%02x
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	%06d
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	HmacSHA256
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	owntv-sync2/auth
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	owntv-sync2/enc
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	:
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	AES/GCM/NoPadding
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	AndroidKeyStore
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	Keystore unavailable — pairing secret stored without wrapping
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	Sync2Store
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	address
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	broken
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	enc:
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	failures
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	gapMs
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	give
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	id
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	lastAttemptAt
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	lastSuccessAt
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	name
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	owntv-sync2-wrap
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	owntv_sync2_peers
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	pairedAt
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	peers
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	plain:
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	port
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	read
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	refusedPull
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	refusedPush
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	secret
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	selfId
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	sync2 wrapping key unavailable
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/hello
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/pair
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/sections/
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/sections/$kind/export
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/sections/$kind/import
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/unpair
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	/sync2/whoami
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	_owntv-sync._tcp
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	bad-pin
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	bad-request
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	busy
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	no-hosting
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	not-lan
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	section-not-granted
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	unpaired
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	unsupported-protocol
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	x-sync2-pin
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	${UUID.randomUUID()}.own
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Bad Request
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Conflict
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Forbidden
+3	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	GET
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	HTTP/1.1 $code ${STATUS[code] ?: "OK"} Content-Type: $type Content-Length: ${bytes.size} Connection: close
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Internal Server Error
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Not Found
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	OK
+3	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	POST
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Payload Too Large
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Sync2Server
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Unauthorized
+1	mime	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	application/json; charset=utf-8
+1	mime	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	application/octet-stream
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	device
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	failed
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	id
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	items
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	kind
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	name
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	not-found
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	ok
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	port
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	protocol
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	reason
+1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	secret
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 listener could not bind port ${Sync2Protocol.PORT} — retrying
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 listener down
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 listener up on ${Sync2Protocol.PORT}
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 request dropped: ${e.javaClass.simpleName}
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 request failed
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	too-large
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Starter.kt	Sync2Starter
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Starter.kt	could not watch the network
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Starter.kt	foreground
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Starter.kt	network
 1	empty	app/src/main/java/tv/own/owntv/core/theme/Background.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/core/theme/Palette.kt	#
 1	compiler	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	RestrictedApi

@@ -37,6 +37,7 @@
 1	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	dns.google
 1	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	refused
 1	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	timeout
+12	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	\0
 1	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	#4FC3F7
 1	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	#8BC34A
 1	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	#BDBDBD
@@ -200,20 +201,13 @@
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	hide_new_categories
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	home_config
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	live_latency_reset_416
+1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	local-auto-sync
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	startup_channel
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	startup_mode
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sub_bg_opacity
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sub_color
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sub_position
 1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sub_style_enabled
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_give_favorites
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_give_history
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_give_order
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_give_reminders
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_read_favorites
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_read_history
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_read_order
-1	app/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sync_read_reminders
 1	app/src/main/java/tv/own/owntv/core/settings/SubtitleStyle.kt	\0
 1	app/src/main/java/tv/own/owntv/core/settings/SubtitleStyle.kt	#
 1	app/src/main/java/tv/own/owntv/core/settings/SubtitleStyle.kt	bottom_center
@@ -273,6 +267,7 @@
 2	app/src/main/java/tv/own/owntv/core/sync/local/DeviceIdentity.kt	id
 2	app/src/main/java/tv/own/owntv/core/sync/local/DeviceIdentity.kt	name
 1	app/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	EPG sync failed sourceId=${source.id} reason=$reason message=$rawMessage
+1	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	\0
 1	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	$appName ${CoreBuildInfo.versionName} (${CoreBuildInfo.versionCode})
 1	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	--- live diagnostics leading up to the crash ---
 1	app/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	МОЁ ТВ

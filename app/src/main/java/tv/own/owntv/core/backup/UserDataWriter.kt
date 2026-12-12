@@ -1,12 +1,10 @@
 package tv.own.owntv.core.backup
 
-import kotlinx.coroutines.flow.first
 import tv.own.owntv.core.database.OwnTVDatabase
 import tv.own.owntv.core.database.dao.CustomCategoryDao
 import tv.own.owntv.core.database.dao.FavoriteDao
 import tv.own.owntv.core.database.dao.HistoryDao
 import tv.own.owntv.core.database.transaction
-import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.settings.SyncMatrix
 
 /**
@@ -19,11 +17,10 @@ import tv.own.owntv.core.settings.SyncMatrix
  * straight back on the next sync. Every function below writes the marker and does the delete in one
  * transaction, so the two can never come apart.
  *
- * **The tombstone is gated by the sync matrix** (phase ③): a marker is only written when its
- * category's "give" side is on — the device is not going to send that category, so a local deletion
- * of it stays local. With the defaults that means favorites record markers and history does not
- * (its rows merge per-row on `watchedAt` instead; the deletion kind stopped travelling). Custom
- * categories are not a matrix category at all, so removing a member never records a marker either.
+ * **Markers are always written.** Whether a deletion travels is decided per peer at transfer time
+ * (the peer's give tick for this category), never at deletion time — recording the marker is
+ * local bookkeeping only, so it is unconditional now that the give/read ticks are per-peer.
+ * Custom categories are not a sync category at all, so removing a member never records a marker.
  *
  * **Only user actions belong here.** The orphan purges after a re-sync go on
  * calling the DAOs directly and deliberately: those rows are being tidied up, not thrown away, and
@@ -35,22 +32,17 @@ class UserDataWriter(
     private val historyDao: HistoryDao,
     private val customCategoryDao: CustomCategoryDao,
     private val userData: UserDataResolver,
-    private val settings: SettingsRepository,
 ) {
 
     /** Unfavorite one item. */
     suspend fun removeFavorite(itemId: String) = db.transaction {
-        if (gives(SyncMatrix.KIND_FAVORITES)) userData.recordDeletion(SyncMatrix.KIND_FAVORITES, itemId)
+        userData.recordDeletion(SyncMatrix.KIND_FAVORITES, itemId)
         favoriteDao.remove(itemId)
     }
 
-    /**
-     * "Remove from history" for one item. No marker by default: history rows merge per-row on
-     * `watchedAt` and its tombstone kind does not travel, so unless the user turns the category's
-     * "give" on the deletion stays local.
-     */
+    /** "Remove from history" for one item. */
     suspend fun removeHistory(itemId: String) = db.transaction {
-        if (gives(SyncMatrix.KIND_HISTORY)) userData.recordDeletion(SyncMatrix.KIND_HISTORY, itemId)
+        userData.recordDeletion(SyncMatrix.KIND_HISTORY, itemId)
         historyDao.remove(itemId)
     }
 
@@ -64,17 +56,11 @@ class UserDataWriter(
      *
      * Every row is described before it goes, which is thousands of small reads on a large history.
      * That is the price of the deletion actually sticking on the user's other device, and it is a
-     * once-in-a-while action taken from a settings screen, not something on a hot path. Only paid
-     * when the category's "give" is on — see the class doc.
+     * once-in-a-while action taken from a settings screen, not something on a hot path.
      */
     suspend fun clearHistory() = db.transaction {
-        if (gives(SyncMatrix.KIND_HISTORY)) {
-            historyDao.getAllOnce().forEach { userData.recordDeletion(SyncMatrix.KIND_HISTORY, it.itemId) }
-            userData.pruneTombstones()
-        }
+        historyDao.getAllOnce().forEach { userData.recordDeletion(SyncMatrix.KIND_HISTORY, it.itemId) }
+        userData.pruneTombstones()
         historyDao.clear()
     }
-
-    /** The "give" side of a category, as the matrix has it right now. */
-    private suspend fun gives(kind: String): Boolean = settings.syncMatrix.first().gives(kind)
 }

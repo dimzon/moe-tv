@@ -45,7 +45,7 @@ import org.koin.androidx.compose.koinViewModel
 import tv.own.myowntv.BuildConfig
 import tv.own.myowntv.R
 import tv.own.myowntv.features.categorylock.PinPrompt
-import tv.own.myowntv.features.settings.LocalSyncScreen
+import tv.own.myowntv.features.settings.Sync2Screen
 import tv.own.myowntv.features.settings.SettingsViewModel
 import tv.own.myowntv.features.settings.lock.SettingsPinViewModel
 import tv.own.owntv.core.settings.guardsPage
@@ -201,7 +201,7 @@ fun MoreScreen(
                     onClearHistory = { settingsVm.clearWatchHistory() },
                     onPlayChannel = onPlayChannel,
                 )
-                MoreItem.LOCAL_SYNC -> LocalSyncScreen(entry = pageTarget, modifier = Modifier.fillMaxSize())
+                MoreItem.LOCAL_SYNC -> Sync2Screen(entry = pageTarget, modifier = Modifier.fillMaxSize())
                 MoreItem.ERROR_LOG -> ErrorLogPage(setEntry = setEntry, onCountChanged = { logVersion++ })
                 MoreItem.ABOUT -> AboutPage(vm = vm, entry = pageTarget, onOpenLanguage = { onOpenSettings(7, false) })
             }

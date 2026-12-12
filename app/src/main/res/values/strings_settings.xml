@@ -1326,6 +1326,28 @@
     <!-- Local sync: two МОЁ ТВ devices on the same Wi-Fi exchanging their data directly. -->
     <!-- Translators: Title of the Local sync settings screen, and its row on the Data settings page. -->
     <string name="local_sync_title">Local sync</string>
+    <string name="sync2_pin_title">Pairing PIN</string>
+    <string name="sync2_pin_hint">Type these six digits on the other TV when pairing. Shown only while this page is open.</string>
+    <string name="sync2_scan">Scan network</string>
+    <string name="sync2_scanning">Scanning…</string>
+    <string name="sync2_add_address">Add by address</string>
+    <string name="sync2_no_devices">No TVs with sync found on this network</string>
+    <string name="sync2_known">Paired TV</string>
+    <string name="sync2_stranger">New TV</string>
+    <string name="sync2_unsupported">Sync protocol not supported — update this TV</string>
+    <string name="sync2_give">Give to this TV</string>
+    <string name="sync2_read">Take from this TV</string>
+    <string name="sync2_kind_fav">Favorites</string>
+    <string name="sync2_kind_order">Channel order</string>
+    <string name="sync2_kind_his">Watch history</string>
+    <string name="sync2_kind_prog">Reminders</string>
+    <string name="sync2_sync_now">Sync now</string>
+    <string name="sync2_not_granted">does not give</string>
+    <string name="sync2_refuses">does not take</string>
+    <string name="sync2_paired_ok">Paired</string>
+    <string name="sync2_pass_ok">Sync finished</string>
+    <string name="sync2_pass_failed">Sync failed</string>
+    <string name="sync2_address_updated">Address updated</string>
     <!-- Translators: Explanation under the PIN and QR code while this device is waiting to be connected to. -->
     <string name="local_sync_host_hint">On your other device, turn Sync mode on too, then tap Connect and pick this one.</string>
     <!-- Translators: Accessibility description of the QR code image. -->

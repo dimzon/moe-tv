@@ -1,4 +1,4 @@
-package tv.own.owntv.core.sync.work
+package tv.own.owntv.core.sync2
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -14,77 +14,63 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import tv.own.owntv.core.sync.local.LocalAutoSyncRunner
-import tv.own.owntv.core.sync.local.LocalAutoSyncServer
 
 /**
- * The moments an automatic sync is tried, and the listener's conditions. Each app calls [start] once,
- * after Koin, from the main process only (never `:autostart` or `:restart`).
+ * The moments a sync2 pass is tried: OwnTV to the front (incl. cold start), to the back (a few
+ * seconds later, cancelled by a quick return), and when the local network comes back. The listener
+ * itself is condition-driven inside [Sync2Server.watch] (up while any peer is paired).
  *
- * - OwnTV comes to the front (which includes starting): a pass for every due agreement.
- * - OwnTV goes to the background: a pass a few seconds later, so what was just watched reaches the
- *   other device; coming back in that time cancels it (the return runs one anyway).
- * - Wi-Fi or Ethernet comes back: a pass.
- * - [periodic] (the phone): an hourly check while on Wi-Fi with the battery not low, which does
- *   nothing unless an agreement is due.
- *
- * The network watched is the local one (Wi-Fi or Ethernet), not a validated internet: a sync across
- * the room needs no internet at all.
+ * Main thread, once per process, from application start — never from the `:autostart`/`:restart`
+ * side processes, which is the same rule the legacy starter followed.
  */
-class LocalAutoSyncStarter(
+class Sync2Starter(
     context: Context,
-    private val runner: LocalAutoSyncRunner,
-    private val server: LocalAutoSyncServer,
-    private val scheduler: LocalAutoSyncScheduler,
+    private val engine: Sync2Engine,
+    private val server: Sync2Server,
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var started = false
     private var backgroundPass: Job? = null
+    private var wasLan = false
 
-    /** Main thread, once per process. */
-    fun start(periodic: Boolean) {
+    fun start() {
         if (started) return
         started = true
         server.watch()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
-                server.appVisible.value = true
                 backgroundPass?.cancel()
                 run("foreground")
             }
 
             override fun onStop(owner: LifecycleOwner) {
-                server.appVisible.value = false
                 backgroundPass?.cancel()
                 backgroundPass = scope.launch {
                     delay(BACKGROUND_DELAY_MS)
-                    runner.runDue("background")
+                    engine.runDue()
                 }
             }
         })
         watchNetwork()
-        // WorkManager keeps its own Room DB; the first getInstance() on a TV that removed the
-        // default initializer opens it right here. Cancel off main — this observer registration above
-        // still happens synchronously, as this entry point requires.
-        if (periodic) scheduler.schedulePeriodic() else scope.launch { scheduler.cancel() }
     }
 
     private fun watchNetwork() {
         val manager = appContext.getSystemService(ConnectivityManager::class.java) ?: return
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                val lan = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-                val before = server.onLan.value
-                server.onLan.value = lan
+                val lan = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                val before = wasLan
+                wasLan = lan
                 if (lan && !before) run("network")
             }
 
             override fun onLost(network: Network) {
-                server.onLan.value = false
+                wasLan = false
             }
         }
-        // registerDefaultNetworkCallback is API 24; the periodic runner works without it on API 23.
+        // registerDefaultNetworkCallback is API 24; foreground/background triggers still cover API 23.
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
             runCatching { manager.registerDefaultNetworkCallback(callback) }
                 .onFailure { Log.w(TAG, "could not watch the network", it) }
@@ -92,11 +78,11 @@ class LocalAutoSyncStarter(
     }
 
     private fun run(reason: String) {
-        scope.launch { runner.runDue(reason) }
+        scope.launch { engine.runDue() }
     }
 
     private companion object {
-        const val TAG = "LocalAutoSync"
+        const val TAG = "Sync2Starter"
         const val BACKGROUND_DELAY_MS = 3_000L
     }
 }

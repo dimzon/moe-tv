@@ -73,7 +73,6 @@ class UserDataTombstoneTest {
             historyDao = db.historyDao(),
             customCategoryDao = db.customCategoryDao(),
             userData = resolver,
-            settings = settings,
         )
         context.pendingStore.edit { it.remove(PENDING_KEY) }
     }

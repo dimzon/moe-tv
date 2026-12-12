@@ -131,54 +131,37 @@ val dataModule = module {
     single { WeatherRepository(get(), get()) }
     // Remote (companion) LAN server — one shared instance for the Settings screens that host it.
     single { tv.own.owntv.core.companion.CompanionController(androidContext(), get()) }
-    // Local sync between two OwnTV devices on the same Wi-Fi. The payload is a
-    // backup container, the listener is the companion server, and the merge is the restore path —
-    // what is new here is the client, the pairing and the discovery.
-    single { tv.own.owntv.core.sync.local.PairedDeviceStore(androidContext()) }
-    single { tv.own.owntv.core.sync.local.LocalSyncClient() }
-    single { tv.own.owntv.core.sync.local.LocalSyncDiscovery(androidContext()) }
+    // LAN sync (sync2): one listener on its own port, signed requests, per-peer give/read ticks.
+    // The legacy manual (companion 8089) and automatic (8090) stacks are deleted; their ports are
+    // no longer listened to. The companion server itself stays for backup/image hosting modes.
+    single { tv.own.owntv.core.sync2.Sync2Locks() }
+    single { tv.own.owntv.core.sync2.Sync2PinSession() }
+    single { tv.own.owntv.core.sync2.Sync2PeerStore(androidContext()) }
+    single { tv.own.owntv.core.sync2.Sync2Client() }
     single {
-        tv.own.owntv.core.sync.local.LocalSyncManager(
-            context = androidContext(),
-            companion = get(),
+        tv.own.owntv.core.sync2.Sync2Server(
+            store = get(),
             backups = get(),
-            paired = get(),
-            client = get(),
-            discovery = get(),
-            autoSync = get(),
-            autoServer = get(),
-            settings = get(),
-        )
-    }
-    // Automatic sync with paired devices: its agreements, the paired-only listener on its own port,
-    // the passes, and the moments they are tried. The listener and the runner each announce or look
-    // for the automatic-sync service, never the manual one.
-    single { tv.own.owntv.core.sync.local.LocalAutoSyncStore(androidContext(), get()) }
-    single { tv.own.owntv.core.sync.local.AutoSyncLocks() }
-    single { tv.own.owntv.core.sync.local.LocalAutoSyncClient() }
-    single { tv.own.owntv.core.sync.local.AutoSyncTransfer(get(), get()) { androidContext().cacheDir } }
-    single {
-        tv.own.owntv.core.sync.local.LocalAutoSyncServer(
-            store = get(),
-            paired = get(),
-            transfer = get(),
             locks = get(),
-            discovery = tv.own.owntv.core.sync.local.LocalSyncDiscovery(androidContext(), tv.own.owntv.core.sync.local.LocalSyncDiscovery.AUTO_SERVICE_TYPE),
-            deviceName = { tv.own.owntv.core.sync.local.localDeviceName(androidContext()) },
+            discovery = tv.own.owntv.core.sync.local.LocalSyncDiscovery(androidContext(), tv.own.owntv.core.sync2.Sync2Protocol.SERVICE_TYPE),
+            deviceName = { tv.own.owntv.core.sync2.localDeviceName(androidContext()) },
+            pinSession = get(),
+            cacheDir = { androidContext().cacheDir },
         )
     }
     single {
-        tv.own.owntv.core.sync.local.LocalAutoSyncRunner(
+        tv.own.owntv.core.sync2.Sync2Engine(
             store = get(),
-            paired = get(),
+            backups = get(),
             client = get(),
-            transfer = get(),
             locks = get(),
-            discovery = tv.own.owntv.core.sync.local.LocalSyncDiscovery(androidContext(), tv.own.owntv.core.sync.local.LocalSyncDiscovery.AUTO_SERVICE_TYPE),
+            discovery = tv.own.owntv.core.sync.local.LocalSyncDiscovery(androidContext(), tv.own.owntv.core.sync2.Sync2Protocol.SERVICE_TYPE),
+            pinSession = get(),
+            deviceName = { tv.own.owntv.core.sync2.localDeviceName(androidContext()) },
+            cacheDir = { androidContext().cacheDir },
         )
     }
-    single { tv.own.owntv.core.sync.work.LocalAutoSyncScheduler(androidContext()) }
-    single { tv.own.owntv.core.sync.work.LocalAutoSyncStarter(androidContext(), get(), get(), get()) }
+    single { tv.own.owntv.core.sync2.Sync2Starter(androidContext(), get(), get()) }
     single { BulkInsertHelper(get()) }
     // Live `hex → categories` map from channel_category, for the M:N visibility filters (redesign §2).
     single { tv.own.owntv.core.database.ChannelMembershipStore(get()) }
@@ -195,7 +178,7 @@ val dataModule = module {
     // The one place a user deletion is written: it records the tombstone local sync needs (gated by
     // the sync matrix's "give" flags) and does the delete in the same transaction.
     // db, favoriteDao, historyDao, customCategoryDao, userData, settings
-    single { tv.own.owntv.core.backup.UserDataWriter(get(), get(), get(), get(), get(), get()) }
+    single { tv.own.owntv.core.backup.UserDataWriter(get(), get(), get(), get(), get()) }
     // settings, syncManager, userDataResolver, channelDao, categoryDao (the DTO adapter, no DAO)
     single { SourceRepository(get(), get(), get(), get(), get()) }
     // settings, sourceRepository, channelDao

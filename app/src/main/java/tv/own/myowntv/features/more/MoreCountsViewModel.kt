@@ -30,8 +30,9 @@ import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.repository.ActiveProfileSources
 import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
-import tv.own.owntv.core.sync.local.LocalSyncManager
-import tv.own.owntv.core.sync.local.PairedDevice
+import tv.own.owntv.core.sync2.Sync2Peer
+import tv.own.owntv.core.sync2.Sync2PeerStore
+import tv.own.owntv.core.sync2.Sync2Server
 import tv.own.owntv.core.categorylock.lockAwareCount
 import tv.own.owntv.core.categorylock.sealedCategoryIds
 
@@ -41,7 +42,7 @@ data class TypeCounts(val live: Int = 0) {
 }
 
 /** Whether this device is reachable for Local sync, and who it is paired with. */
-data class SyncSnapshot(val listening: Boolean = false, val devices: List<PairedDevice> = emptyList())
+data class SyncSnapshot(val listening: Boolean = false, val devices: List<Sync2Peer> = emptyList())
 
 /** More › Favourites: the starred channels in the user's own order, with what is on each one now. */
 data class FavouriteLists(
@@ -80,16 +81,17 @@ class MoreCountsViewModel(
     private val guide: GuideReader,
     private val customize: CustomizationStore,
     private val settings: SettingsRepository,
-    localSync: LocalSyncManager,
+    syncServer: Sync2Server,
+    syncPeers: Sync2PeerStore,
 ) : ViewModel() {
 
     /** "Channel numbers": More › Favourites also shows the provider number beside each channel. */
     val showChannelNumbers: StateFlow<Boolean> = settings.directTune
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    /** Local sync, read-only: the page's own view model owns hosting (see LocalSyncScreen). */
-    val sync: StateFlow<SyncSnapshot> = combine(localSync.hostState, localSync.pairedDevices) { host, devices ->
-        SyncSnapshot(listening = host is CompanionServerState.Listening, devices = devices)
+    /** Local sync, read-only: the sync2 listener and its paired TVs. */
+    val sync: StateFlow<SyncSnapshot> = combine(syncServer.listening, syncPeers.peers) { listening, devices ->
+        SyncSnapshot(listening = listening, devices = devices)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncSnapshot())
 
     /** The last successful backup, or `null` if none has been taken on this device. */

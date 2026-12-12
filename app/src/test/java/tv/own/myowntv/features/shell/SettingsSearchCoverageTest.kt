@@ -184,7 +184,7 @@ class SettingsSearchCoverageTest {
         val present = Regex("""R\.string\.([a-z_0-9]+)""").findAll(index).map { normalize(it.groupValues[1]) }.toSet()
         // Local sync is a More page, not Settings (see notSearchable); its Auto-sync popup belongs
         // to that page. (The file-backup screens are gone with the live-only redesign.)
-        val skipped = setOf("LocalSyncScreen.kt", "LocalAutoSyncScreen.kt", "VideoPlayerSettingsScreen.kt")
+        val skipped = setOf("LocalSyncScreen.kt", "LocalAutoSyncScreen.kt", "Sync2Screen.kt", "VideoPlayerSettingsScreen.kt")
         val screens = File("src/main/java/tv/own/myowntv/features/settings").listFiles { f ->
             f.name.endsWith("Screen.kt") && f.name !in skipped
         }.orEmpty()

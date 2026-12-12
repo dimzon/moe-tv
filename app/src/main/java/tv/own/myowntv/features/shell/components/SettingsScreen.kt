@@ -71,7 +71,7 @@ import tv.own.myowntv.R
 import tv.own.myowntv.features.customize.CustomizeScreen
 import tv.own.owntv.core.i18n.SupportedLocales
 import tv.own.owntv.core.player.SurroundMode
-import tv.own.myowntv.features.settings.LocalSyncScreen
+import tv.own.myowntv.features.settings.Sync2Screen
 import tv.own.myowntv.features.settings.HomeSettingsScreen
 import tv.own.myowntv.features.settings.NO_ARGS
 import tv.own.myowntv.features.settings.LanguageSettingsScreen
@@ -333,7 +333,7 @@ fun SettingsScreen(
     CompositionLocalProvider(tv.own.myowntv.features.settings.LocalSettingsSearch provides openSearch) {
     when (tab) {
         SettingsTab.LANGUAGE -> { LanguageSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
-        SettingsTab.LOCAL_SYNC -> { LocalSyncScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
+        SettingsTab.LOCAL_SYNC -> { Sync2Screen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
         SettingsTab.CUSTOMIZE -> { CustomizeScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
         SettingsTab.HOME -> { HomeSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
         SettingsTab.NETWORK -> { tv.own.myowntv.features.settings.NetworkSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
