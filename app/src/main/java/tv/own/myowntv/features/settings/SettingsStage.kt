@@ -642,6 +642,10 @@ fun StageSettingRow(
     val panel = LocalSettingsPanel.current
     var longAt by remember { mutableLongStateOf(0L) }
     val self = remember { FocusRequester() }
+    // A focused row must scroll itself into view: the settings page is a plain scrolling Column,
+    // and rows near the bottom were reported staying off-screen while focused (forum). Explicit
+    // request on focus gain — the same pattern the text-field rows below already use.
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     StageSurface(
         onClick = {
             if (android.os.SystemClock.uptimeMillis() - longAt > 800) {
@@ -659,6 +663,7 @@ fun StageSettingRow(
         onLongClick = onLongClick?.let { l -> { longAt = android.os.SystemClock.uptimeMillis(); l() } },
         modifier = modifier
             .focusRequester(self)
+            .bringIntoViewRequester(bring)
             .fillMaxWidth()
             .height(84.mpx)
             .then(
@@ -675,6 +680,7 @@ fun StageSettingRow(
                 } else Modifier,
             ),
     ) { focused ->
+        if (focused) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { bring.bringIntoView() } }
         // While focused the panel follows this row, value changes included.
         if ((focused || keepPanel) && panel != null) androidx.compose.runtime.SideEffect { panel.help = help }
         Row(

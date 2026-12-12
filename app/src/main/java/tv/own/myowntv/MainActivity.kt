@@ -216,10 +216,17 @@ open class MainActivity : ComponentActivity() {
         else { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
     }
 
-    /** "Exit": leave through the launcher, then finish from [onStop] — the crash-free order there. */
+    /** "Exit": leave through the launcher, then finish from [onStop] — the crash-free order there.
+     *  Goes through a HOME intent, not `moveTaskToBack`: on vendor TV launchers the latter drops the
+     *  user into the recents list or back onto whatever app ran before (measured on forum reports —
+     *  "exit opens the background apps / YouTube instead of the launcher"), and on some eng builds it
+     *  does nothing at all, which reads as the double-Back exit simply not working. */
     private fun exitToLauncher() {
         finishAfterStop = true
-        moveTaskToBack(true)
+        val home = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_HOME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { startActivity(home) }.isFailure) moveTaskToBack(true)
     }
 
     override fun onStop() {
@@ -229,10 +236,11 @@ open class MainActivity : ComponentActivity() {
         handOff.onActivityStopped()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // "Exit" finishes only now, once the pause has completed — see [finishAfterStop] for why
-        // finishing while resumed kills Allwinner H616 Android 10 boxes.
+        // finishing while resumed kills Allwinner H616 Android 10 boxes. finishAndRemoveTask is
+        // RuTorushka's exit (its MainActivity double-Back) — the task leaves recents with it.
         if (finishAfterStop) {
             finishAfterStop = false
-            finish()
+            finishAndRemoveTask()
         }
     }
 
