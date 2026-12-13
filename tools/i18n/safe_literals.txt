@@ -260,13 +260,16 @@
 1	log	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	setAndroidTvHomeEnabled launcher sync failed
 1	protocol	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	timed out
 1	protocol	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	unknown host
-1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	(!)
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	...
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	0
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	21600000
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	604800000
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	86400000
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	no-sync2-device
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	paired
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	pass:
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	pass:SUCCESS
-2	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	·
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	·
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	http://
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	no-sync2-device
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2ViewModel.kt	paired
@@ -1890,6 +1893,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	peers
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	plain:
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	port
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	pullGapMs
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	read
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	refusedPull
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	refusedPush

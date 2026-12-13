@@ -750,6 +750,8 @@
     <string name="sync2_pass_ok">Сінхранізацыя завершана</string>
     <string name="sync2_pass_failed">Сінхранізацыя не ўдалася</string>
     <string name="sync2_address_updated">Адрас абноўлены</string>
+    <string name="sync2_freq_6h">Кожныя 6 гадзін</string>
+    <string name="sync2_broken">Гэты ТБ больш не ведае гэтай прылады — спарце нанава, каб аднавіць сувязь</string>
     <string name="local_sync_host_hint">На іншай прыладзе таксама ўключыце рэжым сінхранізацыі, націсніце «Падключыцца» і выберыце гэтую прыладу.</string>
     <string name="local_sync_qr_description">QR-код з адрасам гэтай прылады</string>
     <string name="local_sync_paired_devices">Супражоныя прылады</string>

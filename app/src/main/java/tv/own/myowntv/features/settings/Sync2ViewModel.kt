@@ -39,6 +39,10 @@ class Sync2ViewModel(
     val pin: StateFlow<String?> = pinSession.pin
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** The store-wide default pull gap, for peers without their own frequency set. */
+    val defaultGapMs: StateFlow<Long> = store.gapMs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.sync2.Sync2PeerStore.DEFAULT_GAP_MS)
+
     private val _found = MutableStateFlow<List<Sync2Found>>(emptyList())
     val found: StateFlow<List<Sync2Found>> = _found.asStateFlow()
 
@@ -114,6 +118,10 @@ class Sync2ViewModel(
 
     fun toggleRead(peer: Sync2Peer, kind: String) {
         setTicks(peer, peer.give, peer.read.toggle(kind))
+    }
+
+    fun setPullGap(peer: Sync2Peer, gapMs: Long) {
+        viewModelScope.launch { engine.setPullGap(peer.id, gapMs) }
     }
 
     fun syncNow(peer: Sync2Peer) {

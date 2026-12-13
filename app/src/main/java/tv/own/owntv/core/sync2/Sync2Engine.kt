@@ -38,6 +38,10 @@ data class Sync2Found(
     val kind: Sync2FoundKind,
 )
 
+/** The gap that governs [peer]'s due-ness: its own pull frequency when set, else [defaultGapMs]. */
+fun sync2EffectiveGapMs(peer: Sync2Peer, defaultGapMs: Long): Long =
+    if (peer.pullGapMs >= 0) peer.pullGapMs else defaultGapMs
+
 /**
  * Whether a peer is due a pass: never synced ⇒ due; failures back off exponentially (15 min
  * doubled, capped at [MAX_BACKOFF_MS] and by the success gap when there is one); after a success
@@ -152,10 +156,16 @@ class Sync2Engine(
             } else {
                 val encKey = Sync2Keys.encKey(secret)
                 val selfId = store.selfId()
-                val address = reach(peer, secret)
-                if (address == null) {
+                val reached = reach(peer, secret)
+                if (reached is Reach.Gone) {
+                    // The identified peer rejected our signature: it dissolved the pairing on its
+                    // side. The row stays (badged broken) instead of vanishing silently.
+                    broken = true
+                    failure = Sync2PassOutcome.UNPAIRED
+                } else if (reached is Reach.Unreachable) {
                     failure = Sync2PassOutcome.UNREACHABLE
                 } else {
+                    val address = (reached as Reach.Found).address
                     // Pull first (what we read), then push (what we give) — receive-then-send as before.
                     for (kind in Sync2Protocol.KINDS) {
                         if (kind !in peer.read) continue
@@ -230,26 +240,42 @@ class Sync2Engine(
 
     /** Passes with every due peer. Tried from the lifecycle/network triggers. */
     suspend fun runDue() {
-        val gapMs = store.gapMs.first()
+        val defaultGapMs = store.gapMs.first()
         val now = clock()
         for (peer in store.current()) {
-            if (!sync2IsDue(peer, now, gapMs)) continue
+            if (!sync2IsDue(peer, now, sync2EffectiveGapMs(peer, defaultGapMs))) continue
             pass(peer.id)
         }
     }
 
+    /** The peer's own pull frequency when set, else the store-wide default. */
+    suspend fun setPullGap(peerId: String, gapMs: Long) {
+        store.setPullGap(peerId, gapMs)
+    }
+
+    /** Where a reach attempt landed: proven at an address, dissolved there, or not found anywhere. */
+    private sealed interface Reach {
+        data class Found(val address: String) : Reach
+
+        /** The peer was identified by deviceId but rejected our signature: it no longer knows us. */
+        data object Gone : Reach
+
+        /** Nobody answered anywhere — the peer is off, or the network is. */
+        data object Unreachable : Reach
+    }
+
     /**
-     * Proves the peer at its stored address (signed whoami); on a plain connection failure,
-     * re-finds it by deviceId (mDNS quick pass, then its old address is not trusted blindly)
-     * and refreshes the stored address. A 401 from whoever owns the old address is **not**
-     * treated as "peer says unpaired" until the find-by-id also fails to prove it — the legacy
-     * runner deleted pairings for exactly that stale-address answer.
+     * Proves the peer at its stored address (signed whoami); on any failure re-finds it by
+     * deviceId (mDNS, then subnet sweep) and refreshes the stored address. A 401 from whoever
+     * owns the old address is **not** treated as "peer says unpaired" on its own — only the
+     * identified peer rejecting our signature counts as Gone (the legacy runner deleted
+     * pairings for exactly that stale-address answer).
      */
-    private suspend fun reach(peer: Sync2Peer, secret: String): String? {
+    private suspend fun reach(peer: Sync2Peer, secret: String): Reach {
         val selfId = store.selfId()
         try {
             client.whoami(peer.address, peer.port, selfId, secret)
-            return peer.address
+            return Reach.Found(peer.address)
         } catch (e: Sync2HttpException) {
             if (e.code == 409) throw e // busy is an outcome, not a wrong address
             // 401/403 from the stored address: fall through to re-discovery by identity.
@@ -259,16 +285,16 @@ class Sync2Engine(
         val found = withTimeoutOrNull(REDISCOVER_TIMEOUT_MS) {
             discovery.discover().first { it.deviceId == peer.id }
         }?.let { it.address to it.port }
-            ?: findBySweep(peer.id) ?: return null
-        store.updateAddress(peer.id, found.first, found.second)
+            ?: findBySweep(peer.id) ?: return Reach.Unreachable
         return try {
             client.whoami(found.first, found.second, selfId, secret)
-            found.first
+            store.updateAddress(peer.id, found.first, found.second)
+            Reach.Found(found.first)
         } catch (e: Sync2HttpException) {
             if (e.code == 409) throw e
-            null
+            Reach.Gone
         } catch (_: Exception) {
-            null
+            Reach.Unreachable
         }
     }
 

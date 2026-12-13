@@ -53,6 +53,8 @@ data class Sync2Peer(
     val lastSuccessAt: Long = 0,
     val lastAttemptAt: Long = 0,
     val failures: Int = 0,
+    /** How often this device pulls from the peer (ms); -1 = the store-wide default gap. */
+    val pullGapMs: Long = -1,
 )
 
 /**
@@ -110,6 +112,10 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
 
     suspend fun updateAddress(id: String, address: String, port: Int = Sync2Protocol.PORT) {
         mutate(id) { it.copy(address = address, port = port) }
+    }
+
+    suspend fun setPullGap(id: String, gapMs: Long) {
+        mutate(id) { it.copy(pullGapMs = gapMs) }
     }
 
     suspend fun setTicks(id: String, give: Set<String>, read: Set<String>) {
@@ -171,6 +177,7 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
                         lastSuccessAt = o.optLong("lastSuccessAt"),
                         lastAttemptAt = o.optLong("lastAttemptAt"),
                         failures = o.optInt("failures"),
+                        pullGapMs = o.optLong("pullGapMs", -1),
                     ),
                 )
             }
@@ -205,7 +212,8 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
                     .put("pairedAt", p.pairedAt)
                     .put("lastSuccessAt", p.lastSuccessAt)
                     .put("lastAttemptAt", p.lastAttemptAt)
-                    .put("failures", p.failures),
+                    .put("failures", p.failures)
+                    .put("pullGapMs", p.pullGapMs),
             )
         }
         return array.toString()
@@ -261,7 +269,7 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
         null
     }
 
-    private companion object {
+    companion object {
         const val TAG = "Sync2Store"
         const val KEY_ALIAS = "owntv-sync2-wrap"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
