@@ -140,6 +140,10 @@ class Sync2CrossDeviceTest {
         )
         val hit = found.firstOrNull { it.deviceId == expectId }
         assertTrue("expected $expectId KNOWN in scan, got $found", hit != null && hit.kind == Sync2FoundKind.KNOWN)
+        assertTrue(
+            "scan must never offer ourselves, got $found",
+            found.none { it.deviceId == store().selfId() },
+        )
     }
 
     @Test

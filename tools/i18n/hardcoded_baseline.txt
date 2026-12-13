@@ -37,7 +37,7 @@
 1	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	dns.google
 1	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	refused
 1	app/src/main/java/tv/own/myowntv/features/settings/SettingsViewModel.kt	timeout
-9	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	\0
+7	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	\0
 1	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	#4FC3F7
 1	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	#8BC34A
 1	app/src/main/java/tv/own/myowntv/features/settings/VideoPlayerSettingsScreen.kt	#BDBDBD

@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
@@ -365,71 +366,64 @@ private fun kindLabel(kind: String): String = stringResource(
     },
 )
 
+/**
+ * PIN entry on the app's normal popup machinery ([StagePopup] + [StageFieldRow], the same pair the
+ * lock PIN dialogs use): OK on the field row raises the on-screen keyboard — the way remotes
+ * without digit keys type — Back/Done ends editing and hands focus back to the row, then D-pad
+ * reaches Cancel/Pair. The previous hand-rolled Dialog + always-focused BasicTextField stranded
+ * exactly those remotes (no Tab key exists to leave the field).
+ */
 @Composable
 private fun PairPinDialog(deviceName: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var pinText by remember { mutableStateOf("") }
     val fieldFocus = remember { FocusRequester() }
+    val cancelFocus = remember { FocusRequester() }
+    val pairFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(200)
         runCatching { fieldFocus.requestFocus() }
     }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .background(StageColors.Ink, androidx.compose.foundation.shape.RoundedCornerShape(20.mpx))
-                .padding(24.mpx),
-        ) {
-            Text(deviceName, style = stageText(24, 700), color = StageColors.Text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(
-                stringResource(R.string.local_sync_enter_pin_description),
-                style = stageText(16, 500),
-                color = StageColors.Muted,
-                modifier = Modifier.padding(top = 10.mpx),
-            )
-            androidx.compose.foundation.text.BasicTextField(
-                value = pinText,
-                onValueChange = { pinText = it.filter(Char::isDigit).take(6) },
-                singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                textStyle = stageText(28, 700),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 14.mpx)
-                    .focusRequester(fieldFocus)
-                    .onPreviewKeyEvent { e ->
-                        if (e.key == androidx.compose.ui.input.key.Key.DirectionDown && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
-                            focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
-                            true
-                        } else {
-                            false
-                        }
-                    },
-            )
-            Row(Modifier.padding(top = 16.mpx)) {
-                Text(
-                    stringResource(R.string.local_sync_pair),
-                    style = stageText(18, 700),
-                    color = StageColors.Text,
-                    modifier = Modifier.padding(end = 16.mpx),
-                )
-                // Handled by the stage rows below through the same dialog surface: kept simple with
-                // clickable texts so adb/keyboard confirmation stays one tap.
-            }
-            StageSettingRow(
-                icon = MyOwnTVIcon.PHONE,
-                title = stringResource(R.string.local_sync_pair),
-                desc = null,
-                value = SettingValue.Opens(""),
-                onClick = { if (pinText.length == 6) onConfirm(pinText) },
-            )
-            StageSettingRow(
-                icon = MyOwnTVIcon.PHONE,
-                title = stringResource(R.string.common_cancel),
-                desc = null,
-                value = SettingValue.Opens(""),
+    tv.own.myowntv.ui.stage.StagePopup(
+        onDismiss = onDismiss,
+        title = deviceName,
+        body = stringResource(R.string.local_sync_enter_pin_description),
+        eyebrow = null,
+        width = 700.mpx,
+        buttons = {
+            tv.own.myowntv.ui.stage.StagePopupButton(
+                stringResource(R.string.common_cancel),
                 onClick = onDismiss,
+                modifier = Modifier
+                    .focusRequester(cancelFocus)
+                    .focusProperties {
+                        end = pairFocus
+                        down = pairFocus
+                    },
+                primary = false,
             )
-        }
+            tv.own.myowntv.ui.stage.StagePopupButton(
+                stringResource(R.string.local_sync_pair),
+                onClick = { if (pinText.length == 6) onConfirm(pinText) },
+                modifier = Modifier
+                    .focusRequester(pairFocus)
+                    .focusProperties {
+                        start = cancelFocus
+                        up = cancelFocus
+                    },
+                enabled = pinText.length == 6,
+            )
+        },
+    ) {
+        StageFieldRow(
+            icon = MyOwnTVIcon.PENCIL,
+            label = stringResource(R.string.sync2_pin_title),
+            value = pinText,
+            onValueChange = { pinText = it.filter(Char::isDigit).take(6) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(fieldFocus),
+            placeholder = stringResource(R.string.profiles_pin_placeholder),
+            password = true,
+            keyboardType = KeyboardType.NumberPassword,
+        )
     }
 }

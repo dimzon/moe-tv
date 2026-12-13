@@ -80,7 +80,16 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
 
     /** This installation's sync identity, minted once. Independent of the legacy pairing store. */
     suspend fun selfId(): String {
-        store.data.first()[SELF_ID_KEY]?.takeIf { it.isNotBlank() }?.let { return it }
+        val prefs = store.data.first()
+        prefs[SELF_ID_KEY]?.takeIf { it.isNotBlank() }?.let { existing ->
+            // A self-peer row can only come from pairing with ourselves before the self-pairing
+            // refusal existed (scan used to offer ourselves as a stranger). Drop it on sight.
+            if (parse(prefs[PEERS_KEY]).any { it.id == existing }) {
+                Log.w(TAG, "dropping self-pairing record")
+                remove(existing)
+            }
+            return existing
+        }
         var minted = UUID.randomUUID().toString()
         store.edit { prefs ->
             val existing = prefs[SELF_ID_KEY]?.takeIf { it.isNotBlank() }

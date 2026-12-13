@@ -1879,6 +1879,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	Sync2Store
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	address
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	broken
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	dropping self-pairing record
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	enc:
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	failures
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	gapMs
@@ -1914,6 +1915,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	no-hosting
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	not-lan
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	section-not-granted
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	self-pairing
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	unpaired
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	unsupported-protocol
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	x-sync2-pin

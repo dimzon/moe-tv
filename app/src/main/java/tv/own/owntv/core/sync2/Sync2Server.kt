@@ -276,6 +276,8 @@ class Sync2Server(
         slowdown.succeeded(address)
         val fields = CompanionHttpProtocol.parseQuery(body.toString(Charsets.UTF_8))
         val callerId = fields["id"]?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+        // An old client that still offers itself must not file a peer row for its own host TV.
+        if (callerId == store.selfId()) return refuse(client, 403, Sync2Protocol.REASON_SELF_PAIRING)
         val secret = Sync2Keys.newSecret()
         store.put(
             Sync2Peer(

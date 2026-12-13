@@ -9,7 +9,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.GlobalContext
@@ -110,6 +112,76 @@ class Sync2LoopbackTest {
             File(context.cacheDir, "sync2-test-b").deleteRecursively()
             File(context.cacheDir, "sync2-a").deleteRecursively()
             File(context.cacheDir, "sync2-b").deleteRecursively()
+            File(context.cacheDir, "sync2").deleteRecursively()
+        }
+    }
+
+    /**
+     * A television must never offer or accept itself: on the shared loopback address A and B are
+     * told apart by identity from hello, not by IP. A's own probe hides A, B still sees A as a
+     * stranger, A's engine refuses to pair with A before the PIN trade, and A's server refuses a
+     * direct pair request carrying A's own id — no peer rows filed either way.
+     */
+    @Test
+    fun selfPairingRefusedAndProbeHidesSelf() = runBlocking {
+        val backups = GlobalContext.get().get<BackupManager>()
+        val storeA = tempStore("self-a")
+        val storeB = tempStore("self-b")
+        val pinSession = Sync2PinSession()
+        val locks = Sync2Locks()
+        val discoveryA = LocalSyncDiscovery(context, Sync2Protocol.SERVICE_TYPE)
+        val discoveryB = LocalSyncDiscovery(context, Sync2Protocol.SERVICE_TYPE)
+        val cacheA = File(context.cacheDir, "sync2-self-a").apply { mkdirs() }
+        val cacheB = File(context.cacheDir, "sync2-self-b").apply { mkdirs() }
+        val serverA = Sync2Server(
+            store = storeA,
+            backups = backups,
+            locks = locks,
+            discovery = discoveryA,
+            deviceName = { "TV-A" },
+            pinSession = pinSession,
+            cacheDir = { cacheA },
+        )
+        val engineA = Sync2Engine(storeA, backups, Sync2Client(), locks, discoveryA, pinSession, { "TV-A" }, { cacheA })
+        val engineB = Sync2Engine(storeB, backups, Sync2Client(), locks, discoveryB, Sync2PinSession(), { "TV-B" }, { cacheB })
+
+        serverA.watch()
+        try {
+            val pin = engineA.newPairingPin()
+            withTimeout(10_000) {
+                while (!serverA.listening.value) kotlinx.coroutines.delay(100)
+            }
+            // Same loopback address: A hides itself, B classifies A as a stranger by identity.
+            assertNull(engineA.probe("127.0.0.1"))
+            val seenByB = engineB.probe("127.0.0.1")
+            assertNotNull(seenByB)
+            assertEquals(storeA.selfId(), seenByB!!.deviceId)
+            assertEquals(Sync2FoundKind.STRANGER, seenByB.kind)
+
+            // Engine-side refusal before the PIN is traded.
+            runCatching { engineA.pair("127.0.0.1", Sync2Protocol.PORT, pin) }
+                .exceptionOrNull().let { e ->
+                    assertTrue(e is Sync2HttpException)
+                    assertEquals(Sync2Protocol.REASON_SELF_PAIRING, (e as Sync2HttpException).reason)
+                }
+            // Server-side refusal for a direct self-pair request (legacy/foreign client).
+            try {
+                Sync2Client().pair("127.0.0.1", Sync2Protocol.PORT, pin, "TV-A", storeA.selfId())
+                fail("server accepted a self-pairing")
+            } catch (e: Sync2HttpException) {
+                assertEquals(403, e.code)
+                assertEquals(Sync2Protocol.REASON_SELF_PAIRING, e.reason)
+            }
+            assertTrue(storeA.current().isEmpty())
+            assertTrue(storeB.current().isEmpty())
+        } finally {
+            engineA.closePairingPin()
+            discoveryA.stopAdvertising()
+            discoveryB.stopAdvertising()
+            File(context.cacheDir, "sync2-test-self-a").deleteRecursively()
+            File(context.cacheDir, "sync2-test-self-b").deleteRecursively()
+            File(context.cacheDir, "sync2-self-a").deleteRecursively()
+            File(context.cacheDir, "sync2-self-b").deleteRecursively()
             File(context.cacheDir, "sync2").deleteRecursively()
         }
     }

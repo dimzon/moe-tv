@@ -37,6 +37,7 @@ object Sync2Protocol {
     const val REASON_BAD_PIN = "bad-pin"
     const val REASON_NO_HOSTING = "no-hosting"
     const val REASON_BAD_REQUEST = "bad-request"
+    const val REASON_SELF_PAIRING = "self-pairing"
 
     /** The four syncable kinds, in contract order (the payload kind strings). */
     val KINDS: List<String> = listOf(

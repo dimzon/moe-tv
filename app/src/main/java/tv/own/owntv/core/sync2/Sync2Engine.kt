@@ -98,6 +98,12 @@ class Sync2Engine(
     /** Pairs with the device at [address] presenting [pin] (read off its screen). Defaults: give all, read none. */
     suspend fun pair(address: String, port: Int, pin: String): Sync2Peer {
         val selfId = store.selfId()
+        // Never pair with ourselves: scan already filters self out, but a stale found row or a
+        // manually typed own address must not reach the PIN trade either.
+        val preHello = runCatching { client.hello(address, port) }.getOrNull()
+        if (preHello != null && preHello.deviceId == selfId) {
+            throw Sync2HttpException(403, Sync2Protocol.REASON_SELF_PAIRING)
+        }
         val secret = client.pair(address, port, pin, deviceName(), selfId)
         val peer = Sync2Peer(
             id = selfIdOf(address, port, secret),
@@ -115,6 +121,9 @@ class Sync2Engine(
             id = hello?.deviceId?.takeIf { it.isNotBlank() } ?: peer.id,
             name = hello?.name?.takeIf { it.isNotBlank() } ?: peer.name,
         )
+        if (named.id == selfId) {
+            throw Sync2HttpException(403, Sync2Protocol.REASON_SELF_PAIRING)
+        }
         store.put(named)
         return named
     }
@@ -362,6 +371,9 @@ class Sync2Engine(
     private suspend fun classify(address: String, port: Int): Sync2Found? {
         val hello = runCatching { client.hello(address, port) }.getOrNull() ?: return null
         if (hello.deviceId.isBlank()) return null
+        // Ourselves: our own listener answers on our own subnet/mDNS too. Identity, not address,
+        // decides — the same TV may sit on several interfaces and the address may drift.
+        if (hello.deviceId == store.selfId()) return null
         if (!Sync2Protocol.supported(hello.protocol)) {
             return Sync2Found(address, hello.deviceId, hello.name, hello.protocol, Sync2FoundKind.UNSUPPORTED)
         }
