@@ -48,6 +48,19 @@ class LiveCategoryMemoryTest {
     }
 
     @Test
+    fun `every key round-trips through its stored form`() {
+        // The form the resume-last-channel startup reads back (LAST_LIVE_CATEGORY) must be the
+        // form the watch-history recorder writes, for every rail kind.
+        val keys = listOf(
+            LiveKey.Favorites, LiveKey.History, LiveKey.All,
+            LiveKey.Folder(7), LiveKey.Custom("custom:abc"),
+        )
+        for (key in keys) {
+            assertEquals(key, parseLiveKey(key.serialize()))
+        }
+    }
+
+    @Test
     fun `nothing or garbage stored restores nothing`() {
         assertNull(restore("", rail))
         assertNull(restore("FOLDER:x", rail))

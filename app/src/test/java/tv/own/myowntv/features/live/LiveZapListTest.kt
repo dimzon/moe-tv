@@ -86,6 +86,27 @@ class LiveZapListTest {
     }
 
     @Test
+    fun `contextKey is the browse rail, or the provider folder when armed by category`() {
+        val browse = Harness()
+        browse.zap.armFromBrowse(list, title = null, key = LiveKey.Favorites, categoryId = null)
+        assertEquals(LiveKey.Favorites, browse.zap.contextKey())
+        browse.stop()
+
+        val byCategory = Harness(category = list)
+        seedMembership(mapOf("ch2" to setOf(10L)))
+        byCategory.zap.armFor(channel(2))
+        byCategory.await("provider-category list") { byCategory.zap.channels.value.isNotEmpty() }
+        assertEquals(LiveKey.Folder(10), byCategory.zap.contextKey())
+        byCategory.stop()
+
+        val picked = Harness(category = list)
+        picked.zap.armForCategory(10) {}
+        picked.await("picked category list") { picked.zap.channels.value.isNotEmpty() }
+        assertEquals(LiveKey.Folder(10), picked.zap.contextKey())
+        picked.stop()
+    }
+
+    @Test
     fun `a single-channel list cannot be zapped`() {
         val h = Harness()
         h.zap.armFromBrowse(list.take(1), title = null, key = null, categoryId = null)

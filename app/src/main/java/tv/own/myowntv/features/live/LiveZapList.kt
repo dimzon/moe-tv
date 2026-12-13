@@ -62,6 +62,10 @@ class LiveZapList(
     private val _key = MutableStateFlow<LiveKey?>(null)
     val key: StateFlow<LiveKey?> = _key.asStateFlow()
 
+    /** The browse context this list plays from: the rail key when one was armed, else the provider
+     *  folder (armed lists carry it as [categoryId] with a null key). What a later startup resumes. */
+    fun contextKey(): LiveKey? = _key.value ?: categoryId?.let { LiveKey.Folder(it) }
+
     /** Provider category the list came from, or null for a synthetic/caller-owned rail. */
     private var categoryId: Long? = null
     private var armed = false

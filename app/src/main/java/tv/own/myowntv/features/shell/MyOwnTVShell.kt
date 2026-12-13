@@ -344,9 +344,14 @@ fun MyOwnTVShell(
                 val ch = liveVm.lastWatchedLiveChannel()
                 if (ch != null && playerMode == PlayerMode.NONE) {
                     zapSource = MainSection.LIVE_TV
-                    // There is no caller-owned browse rail here. Let LiveViewModel build the channel's
-                    // provider context instead of permanently arming a one-item list that disables CH+/CH-.
-                    if (liveVm.watchFullscreen(ch, emptyList())) playerMode = PlayerMode.FULLSCREEN
+                    // Reopen inside the section the channel was last watched from (its remembered
+                    // browse context), so CH+/CH- keep flipping there — Favorites stay Favorites
+                    // instead of widening to the channel's provider category. No usable context
+                    // (never recorded, section gone/sealed, channel left it since) falls back to
+                    // that provider category inside watchFullscreenInContext.
+                    val key = liveVm.lastLiveContextKey()
+                    if (key != null) liveVm.show(key)
+                    if (liveVm.watchFullscreenInContext(ch, key)) playerMode = PlayerMode.FULLSCREEN
                 }
             }
             // The TV Guide or Live TV on the last channel's category, the channel focused and in the preview,

@@ -81,6 +81,7 @@ import tv.own.myowntv.features.search.positionOf
 import tv.own.owntv.core.live.isChannelVisible
 import tv.own.owntv.core.live.liveCountFlow
 import tv.own.owntv.core.live.livePagingSource
+import tv.own.owntv.core.live.liveRestoreKey
 import tv.own.owntv.core.live.serialize
 import tv.own.owntv.core.live.EpgNowNext
 import tv.own.owntv.core.live.LiveEpgReader
@@ -1106,6 +1107,53 @@ class LiveViewModel(
     }
 
     /**
+     * The browse section the most recently watched channel was watched from (see
+     * [recordLiveHistory]), validated against the loaded rail: a deleted, hidden or sealed
+     * section yields null and the caller falls back to the channel's own provider category.
+     * Read regardless of the "remember last category — Live TV" toggle: choosing the
+     * resume-last-channel startup mode is the opt-in for this, the toggle only governs where
+     * the Live list itself lands. Bounded like [railKeyOf] so a slow rail build cannot hold
+     * the startup splash.
+     */
+    suspend fun lastLiveContextKey(): LiveKey? {
+        val stored = settings.lastLiveCategory.first()
+        if (stored.isBlank()) return null
+        val rail = kotlinx.coroutines.withTimeoutOrNull(2_000) { completeRail(ctx.value) } ?: return null
+        return liveRestoreKey(stored, rail, { it.key }, { it.sealed })
+    }
+
+    /**
+     * Startup resume: open [channel] fullscreen inside its remembered browse [key] instead of
+     * its provider category, so CH+/CH− keep flipping through the section it was watched from
+     * (Favorites, a custom category, the provider folder). Falls back to the provider-category
+     * list when there is no usable key or the channel is no longer in that section.
+     */
+    suspend fun watchFullscreenInContext(channel: ChannelEntity, key: LiveKey?): Boolean {
+        deferredTune.cancel()
+        if (rejectSubscription(channel)) return false
+        if (key != null) {
+            val list = when (key) {
+                is LiveKey.Folder -> channelsInCategory(key.id)
+                is LiveKey.Custom -> channelsInCustom(key)
+                else -> channelsInRail(key)
+            }
+            if (list.any { it.id == channel.id }) {
+                zapList.armFromBrowse(
+                    channels = list,
+                    title = railItems.value.firstOrNull { it.key == key }?.title,
+                    key = key,
+                    categoryId = (key as? LiveKey.Folder)?.id,
+                )
+                ensurePlaying(channel)
+                return true
+            }
+        }
+        zapList.armFor(channel)
+        ensurePlaying(channel)
+        return true
+    }
+
+    /**
      * Resolves a launcher deep link to a channel: provider id + remote id first, then the channel
      * name, then the row id. The channel must still belong to one of the live playlists —
      * a launcher tile pointing at a deleted playlist resolves to nothing. Callers apply the
@@ -1520,11 +1568,18 @@ class LiveViewModel(
      */
     private fun recordLiveHistory(channel: ChannelEntity, immediate: Boolean = false) {
         historyJob?.cancel()
+        // The browse context this play belongs to, captured now (the tune this record is for):
+        // the armed zap list's rail/folder, or the rail being browsed when nothing is armed.
+        // Written together with the history row below, so "resume last channel" can reopen the
+        // channel inside the very section it was watched from — and a debounced tune that gets
+        // cancelled by the next one never leaves a context behind for a channel never watched.
+        val contextKey = zapList.contextKey() ?: _selected.value
         historyJob = viewModelScope.launch {
             if (!immediate) delay(HISTORY_DEBOUNCE_MS)
             Log.d(TAG, "ensurePlaying history channelId=${channel.id}")
             runCatching {
                 historyDao.record(WatchHistoryEntity(itemId = channel.id))
+                settings.setLastLiveCategory(contextKey.serialize())
             }.onFailure { t ->
                 Log.w(TAG, "ensurePlaying history record failed channelId=${channel.id}", t)
             }
