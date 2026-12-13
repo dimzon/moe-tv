@@ -233,6 +233,8 @@ fun Sync2Screen(
     freqFor?.let { peer ->
         val options = listOf(
             "0" to stringResource(R.string.local_auto_sync_timing_immediately),
+            "900000" to stringResource(R.string.sync2_freq_15m),
+            "3600000" to stringResource(R.string.sync2_freq_1h),
             "21600000" to stringResource(R.string.sync2_freq_6h),
             "86400000" to stringResource(R.string.local_auto_sync_timing_daily),
             "604800000" to stringResource(R.string.local_auto_sync_timing_weekly),
@@ -297,7 +299,7 @@ private fun PeerBlock(
         StageSettingRow(
             icon = MyOwnTVIcon.FAVORITE,
             title = kindLabel(kind),
-            desc = if (kind in peer.refusedPush) stringResource(R.string.sync2_refuses) else null,
+            desc = null,
             value = SettingValue.Switch(kind in peer.give),
             onClick = { onToggleGive(kind) },
         )
@@ -346,6 +348,8 @@ private fun PeerBlock(
 private fun gapLabel(gapMs: Long): String = stringResource(
     when (gapMs) {
         0L -> R.string.local_auto_sync_timing_immediately
+        900_000L -> R.string.sync2_freq_15m
+        3_600_000L -> R.string.sync2_freq_1h
         21_600_000L -> R.string.sync2_freq_6h
         604_800_000L -> R.string.local_auto_sync_timing_weekly
         else -> R.string.local_auto_sync_timing_daily

@@ -32,9 +32,11 @@ private val GAP_MS_KEY = intPreferencesKey("gapMs")
  *
  * [give] is what this device hands to the peer, [read] what it pulls from the peer — ticks are
  * per-peer and per-kind, deliberately independent (filed under the legacy global matrix's
- * replacement). [refusedPull] / [refusedPush] are learned from the peer's explicit
- * `section-not-granted` answers, so the UI can say "TV2 does not give favorites" instead of the
- * user wondering. [broken] marks a peer whose stored secret no longer verifies — kept in the
+ * replacement). [refusedPull] is learned from the peer's explicit `section-not-granted` answers,
+ * so the UI can say "TV2 does not give favorites" instead of the user wondering. [appliedHashes]
+ * remembers the payload checksum last successfully applied from this peer per kind, so an unchanged
+ * section is recognised and never merged into the database a second time. [broken] marks a peer
+ * whose stored secret no longer verifies — kept in the
  * list with a badge rather than silently dropped, re-pairing replaces the row.
  */
 data class Sync2Peer(
@@ -47,7 +49,8 @@ data class Sync2Peer(
     val give: Set<String>,
     val read: Set<String>,
     val refusedPull: Set<String> = emptySet(),
-    val refusedPush: Set<String> = emptySet(),
+    /** kind → SHA-256 of the last payload from this peer that was fully applied here. */
+    val appliedHashes: Map<String, String> = emptyMap(),
     val broken: Boolean = false,
     val pairedAt: Long = 0,
     val lastSuccessAt: Long = 0,
@@ -128,7 +131,7 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
     }
 
     suspend fun setTicks(id: String, give: Set<String>, read: Set<String>) {
-        mutate(id) { it.copy(give = give, read = read, refusedPull = it.refusedPull intersect give, refusedPush = it.refusedPush intersect read) }
+        mutate(id) { it.copy(give = give, read = read, refusedPull = it.refusedPull intersect give) }
     }
 
     suspend fun recordOutcome(
@@ -136,7 +139,6 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
         nowMs: Long,
         success: Boolean,
         refusedPull: Set<String> = emptySet(),
-        refusedPush: Set<String> = emptySet(),
         broken: Boolean = false,
     ) {
         mutate(id) { p ->
@@ -145,9 +147,28 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
                 lastSuccessAt = if (success) nowMs else p.lastSuccessAt,
                 failures = if (success) 0 else p.failures + 1,
                 refusedPull = p.refusedPull + refusedPull,
-                refusedPush = p.refusedPush + refusedPush,
                 broken = broken || p.broken,
             )
+        }
+    }
+
+    /** Remembers [hash] as the last payload of [kind] fully applied from [id] — the unchanged check for the next pass. */
+    suspend fun recordAppliedHash(id: String, kind: String, hash: String) {
+        if (hash.isBlank()) return
+        mutate(id) { it.copy(appliedHashes = it.appliedHashes + (kind to hash)) }
+    }
+
+    /**
+     * Drops every remembered applied hash. Called after a whole-database RESTORE: the rows the
+     * hashes vouch for were just replaced by an older snapshot, so "already applied" is a lie
+     * until each peer's section is pulled and applied once more.
+     */
+    suspend fun clearAppliedHashes() {
+        store.edit { prefs ->
+            val list = parse(prefs[PEERS_KEY])
+            if (list.any { it.appliedHashes.isNotEmpty() }) {
+                prefs[PEERS_KEY] = serialize(list.map { it.copy(appliedHashes = emptyMap()) })
+            }
         }
     }
 
@@ -180,7 +201,7 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
                         give = o.optJSONArray("give").kinds(),
                         read = o.optJSONArray("read").kinds(),
                         refusedPull = o.optJSONArray("refusedPull").kinds(),
-                        refusedPush = o.optJSONArray("refusedPush").kinds(),
+                        appliedHashes = o.optJSONObject("appliedHashes")?.hashes().orEmpty(),
                         broken = o.optBoolean("broken"),
                         pairedAt = o.optLong("pairedAt"),
                         lastSuccessAt = o.optLong("lastSuccessAt"),
@@ -191,6 +212,13 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
                 )
             }
         }.filter { it.id.isNotBlank() && it.secretStored.isNotBlank() }
+    }
+
+    private fun JSONObject.hashes(): Map<String, String> = buildMap {
+        for (kind in Sync2Protocol.KINDS) {
+            val value = optString(kind)
+            if (value.isNotBlank()) put(kind, value)
+        }
     }
 
     private fun JSONArray?.kinds(): Set<String> {
@@ -216,7 +244,7 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
                     .put("give", JSONArray(p.give.toList()))
                     .put("read", JSONArray(p.read.toList()))
                     .put("refusedPull", JSONArray(p.refusedPull.toList()))
-                    .put("refusedPush", JSONArray(p.refusedPush.toList()))
+                    .put("appliedHashes", JSONObject(p.appliedHashes))
                     .put("broken", p.broken)
                     .put("pairedAt", p.pairedAt)
                     .put("lastSuccessAt", p.lastSuccessAt)
@@ -285,6 +313,8 @@ class Sync2PeerStore private constructor(private val store: DataStore<Preference
         const val TAG_BITS = 128
         const val ENC_PREFIX = "enc:"
         const val PLAIN_PREFIX = "plain:"
-        const val DEFAULT_GAP_MS = 6 * 3600_000L
+        // Due on every lifecycle trigger (foreground/background/network): with the unchanged-hash
+        // skip an idle pass costs a signed whoami plus one hash compare, not a database merge.
+        const val DEFAULT_GAP_MS = 0L
     }
 }

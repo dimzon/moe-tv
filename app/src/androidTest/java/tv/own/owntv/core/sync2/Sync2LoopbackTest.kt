@@ -23,9 +23,9 @@ import tv.own.owntv.core.sync.local.LocalSyncDiscovery
  * port, side B runs the real engine against it — separate stores, separate identities and secrets,
  * one shared BackupManager (the catalogue on this device; merging into it is harmless).
  *
- * Covers the agreed ceremony and policy: PIN pairing with give-all/read-none defaults, a pass
- * whose pushes are refused section-by-section (403), then accepted once the ticks allow, a pull
- * refusal recorded on the pulling side, and unpair dissolving both records.
+ * Covers the agreed ceremony and policy: PIN pairing with give-all/read-none defaults, a pull-only
+ * pass whose sections are refused section-by-section (403) when the owner's give ticks forbid them,
+ * the unchanged-checksum skip on a repeat pass, and unpair dissolving both records.
  */
 @RunWith(AndroidJUnit4::class)
 class Sync2LoopbackTest {
@@ -79,19 +79,26 @@ class Sync2LoopbackTest {
             assertEquals(Sync2Protocol.KINDS.toSet(), peerOnA.give)
             assertTrue(peerOnA.read.isEmpty())
 
-            // B passes: nothing to pull (read=none); pushes refused by A section-by-section
-            // (A reads nothing from B) — recorded, not a failure.
+            // Pull-only pass with read=none: nothing fetched, no hashes recorded, still SUCCESS.
             val outcomeDefault = engineB.pass(peerOnB.id)
             assertEquals(Sync2PassOutcome.SUCCESS, outcomeDefault)
-            val afterDefault = storeB.peer(peerOnB.id)!!
-            assertEquals(Sync2Protocol.KINDS.toSet(), afterDefault.refusedPush)
+            assertTrue(storeB.peer(peerOnB.id)!!.appliedHashes.isEmpty())
 
-            // A ticks read=all, B ticks read=all: pushes land; B pulls A's favorites back (empty is fine).
-            storeA.setTicks(peerOnA.id, Sync2Protocol.KINDS.toSet(), Sync2Protocol.KINDS.toSet())
+            // B reads everything (A gives everything by default): B pulls all sections from A
+            // and records the applied payload checksum per kind.
             engineB.setTicks(peerOnB.id, Sync2Protocol.KINDS.toSet(), Sync2Protocol.KINDS.toSet())
             assertEquals(Sync2PassOutcome.SUCCESS, engineB.pass(peerOnB.id))
+            val afterPull = storeB.peer(peerOnB.id)!!
+            assertEquals(Sync2Protocol.KINDS.toSet(), afterPull.appliedHashes.keys)
+            assertTrue(afterPull.appliedHashes.values.all { it.isNotBlank() })
 
-            // A stops giving history: B's pull of history is refused by section, favorites still flow.
+            // Second pass with no changes anywhere: conditional pull answers unchanged for
+            // every section — outcome stays SUCCESS and the recorded hashes do not move.
+            assertEquals(Sync2PassOutcome.SUCCESS, engineB.pass(peerOnB.id))
+            assertEquals(afterPull.appliedHashes, storeB.peer(peerOnB.id)!!.appliedHashes)
+
+            // A stops giving history: B's pull of history is refused by section (403 recorded
+            // as a refusal, not a failure); the other sections stay unchanged.
             storeA.setTicks(peerOnA.id, setOf("fav", "order", "prog"), Sync2Protocol.KINDS.toSet())
             assertEquals(Sync2PassOutcome.SUCCESS, engineB.pass(peerOnB.id))
             val afterRefusal = storeB.peer(peerOnB.id)!!

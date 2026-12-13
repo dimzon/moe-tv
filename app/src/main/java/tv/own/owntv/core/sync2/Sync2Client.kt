@@ -15,6 +15,9 @@ class Sync2HttpException(val code: Int, val reason: String?) : Exception("HTTP $
 /** The far device said this section is not granted (403 `section-not-granted`) — by design, not a failure. */
 class Sync2SectionRefused(val kind: String) : Exception("section-not-granted: $kind")
 
+/** The section is unchanged since the checksum we presented (304) — nothing arrived, nothing to apply. */
+class Sync2Unchanged : Exception("unchanged")
+
 /**
  * The caller's side of the rewritten sync: unsigned identification hello, PIN pairing, then
  * signed requests with the pairing secret's derived auth key. The secret itself never travels.
@@ -47,25 +50,25 @@ class Sync2Client(private val clock: () -> Long = System::currentTimeMillis) {
             json.optString("device")
         }
 
-    /** Pulls one section's sealed container into [into]. Throws [Sync2SectionRefused] on a 403 grant refusal. */
-    suspend fun exportKind(address: String, port: Int, selfId: String, secret: String, kind: String, into: File): File =
+    /**
+     * Pulls one section's sealed container into [into]. [ifHash] is the checksum of the payload
+     * last applied from this peer: the far side answers 304 ([Sync2Unchanged]) when nothing
+     * changed. Throws [Sync2SectionRefused] on a 403 grant refusal.
+     */
+    suspend fun exportKind(address: String, port: Int, selfId: String, secret: String, kind: String, into: File, ifHash: String? = null): File =
         withContext(Dispatchers.IO) {
-            val bytes = signedCatchingRefusal(kind) {
-                signed("GET", address, port, Sync2Protocol.exportPath(kind), selfId, secret, ByteArray(0), TRANSFER_TIMEOUT_MS)
+            val bytes = try {
+                signedCatchingRefusal(kind) {
+                    signed("GET", address, port, Sync2Protocol.exportPath(kind), selfId, secret, ByteArray(0), TRANSFER_TIMEOUT_MS, ifHash)
+                }
+            } catch (e: Sync2HttpException) {
+                if (e.code == 304) throw Sync2Unchanged()
+                throw e
             }
             if (bytes.isEmpty()) throw Sync2HttpException(204, null)
             into.parentFile?.mkdirs()
             into.writeBytes(bytes)
             into
-        }
-
-    /** Pushes one section's sealed container; returns rows merged on the far side. */
-    suspend fun importKind(address: String, port: Int, selfId: String, secret: String, kind: String, file: File): Int =
-        withContext(Dispatchers.IO) {
-            val answer = signedCatchingRefusal(kind) {
-                signed("POST", address, port, Sync2Protocol.importPath(kind), selfId, secret, file.readBytes(), TRANSFER_TIMEOUT_MS)
-            }
-            JSONObject(answer.toString(Charsets.UTF_8)).optInt("items")
         }
 
     /** Tells the peer this pairing is dissolved here, so it dissolves its side too. */
@@ -90,11 +93,13 @@ class Sync2Client(private val clock: () -> Long = System::currentTimeMillis) {
         secret: String,
         body: ByteArray,
         readTimeoutMs: Int,
+        hash: String? = null,
     ): ByteArray {
         val authKey = Sync2Keys.authKey(secret)
         val time = clock()
         val nonce = LocalAutoSyncAuth.newNonce()
         return unsigned(method, address, port, path, body, readTimeoutMs, null) { conn ->
+            if (!hash.isNullOrBlank()) conn.setRequestProperty(Sync2Protocol.HEADER_HASH, hash)
             conn.setRequestProperty(LocalAutoSyncAuth.HEADER_DEVICE, selfId)
             conn.setRequestProperty(LocalAutoSyncAuth.HEADER_TIME, time.toString())
             conn.setRequestProperty(LocalAutoSyncAuth.HEADER_NONCE, nonce)

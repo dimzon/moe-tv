@@ -750,6 +750,8 @@
     <string name="sync2_pass_ok">Синхронізацію завершено</string>
     <string name="sync2_pass_failed">Синхронізацію не вдалося</string>
     <string name="sync2_address_updated">Адресу оновлено</string>
+    <string name="sync2_freq_15m">Кожні 15 хвилин</string>
+    <string name="sync2_freq_1h">Щогодини</string>
     <string name="sync2_freq_6h">Кожні 6 годин</string>
     <string name="sync2_broken">Цей ТБ більше не знає цей пристрій — поєднайте знову, щоб відновити зв\'язок</string>
     <string name="local_sync_host_hint">На іншому пристрої теж увімкніть режим синхронізації, натисніть «Підключитися» і виберіть цей пристрій.</string>

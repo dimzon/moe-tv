@@ -177,7 +177,9 @@ class Sync2CrossDeviceTest {
         engine.setTicks(peer.id, Sync2Protocol.KINDS.toSet(), Sync2Protocol.KINDS.toSet())
         assertEquals(Sync2PassOutcome.SUCCESS, engine.pass(peer.id))
         val after = store.peer(peer.id)!!
-        assertEquals(Sync2Protocol.KINDS.toSet(), after.refusedPush)
+        // Pull-only: every kind was fetched from the host (its give defaults to all) and the
+        // applied checksum per kind was recorded for the unchanged skip on the next pass.
+        assertEquals(Sync2Protocol.KINDS.toSet(), after.appliedHashes.keys)
         assertTrue(after.refusedPull.isEmpty())
         assertTrue(after.lastSuccessAt > 0)
 

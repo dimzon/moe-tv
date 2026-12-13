@@ -68,8 +68,8 @@ private const val MAX_BACKOFF_MS = 24 * 3600_000L
 /**
  * The rewritten sync engine: pairing, per-peer passes gated by each peer's own give/read ticks
  * (a refusal is an outcome, not a failure), scan-and-recognise discovery, and the due-bookkeeping.
- * One pass = pull what this device reads, then push what this device gives — both directions ride
- * the same pairing, there is no second ceremony for the way back.
+ * One pass = pull what this device reads — nothing is pushed at a peer; the far device pulls
+ * ours on its own pass. Both directions ride the same pairing, there is no second ceremony.
  */
 class Sync2Engine(
     private val store: Sync2PeerStore,
@@ -148,13 +148,16 @@ class Sync2Engine(
         store.remove(peerId)
     }
 
-    /** One bidirectional pass with [peerId]: pulls what we read, pushes what we give. */
+    /**
+     * One pull pass with [peerId]: fetches what we read from it, nothing is ever pushed at a peer.
+     * Convergence happens because every device pulls on its own lifecycle triggers; the peer's
+     * server stays a passive listener answering conditional exports.
+     */
     suspend fun pass(peerId: String): Sync2PassOutcome {
         val peer = store.peer(peerId) ?: return Sync2PassOutcome.UNPAIRED
         if (peer.broken) return Sync2PassOutcome.UNPAIRED
         if (!locks.tryLock(peerId)) return Sync2PassOutcome.BUSY
         val refusedPull = mutableSetOf<String>()
-        val refusedPush = mutableSetOf<String>()
         var failure: Sync2PassOutcome? = null
         var broken = false
         try {
@@ -175,16 +178,23 @@ class Sync2Engine(
                     failure = Sync2PassOutcome.UNREACHABLE
                 } else {
                     val address = (reached as Reach.Found).address
-                    // Pull first (what we read), then push (what we give) — receive-then-send as before.
                     for (kind in Sync2Protocol.KINDS) {
                         if (kind !in peer.read) continue
                         val section = Sync2Protocol.sectionFor(kind) ?: continue
                         val file = File(cacheDir(), "sync2").apply { mkdirs() }
                             .let { File(it, "${UUID.randomUUID()}.own") }
                         try {
-                            client.exportKind(address, peer.port, selfId, secret, kind, file)
-                            backups.import(file, setOf(section), encKey, BackupManager.ImportMode.MERGE)
-                                .getOrThrow()
+                            client.exportKind(address, peer.port, selfId, secret, kind, file, peer.appliedHashes[kind])
+                            // A server too old for the conditional pull still sends the body;
+                            // recognise the unchanged payload here instead of merging it again.
+                            val hash = backups.sectionHashOfFile(file, encKey, section)
+                            if (hash != peer.appliedHashes[kind]) {
+                                backups.import(file, setOf(section), encKey, BackupManager.ImportMode.MERGE)
+                                    .getOrThrow()
+                                store.recordAppliedHash(peerId, kind, hash)
+                            }
+                        } catch (e: Sync2Unchanged) {
+                            // 304: identical to the payload last applied from this peer.
                         } catch (e: Sync2SectionRefused) {
                             refusedPull += kind
                         } catch (e: Sync2HttpException) {
@@ -202,32 +212,6 @@ class Sync2Engine(
                             file.delete()
                         }
                     }
-                    if (failure == null) {
-                        for (kind in Sync2Protocol.KINDS) {
-                            if (kind !in peer.give) continue
-                            val section = Sync2Protocol.sectionFor(kind) ?: continue
-                            try {
-                                val file = exportSectionFile(backups, cacheDir, section, encKey)
-                                client.importKind(address, peer.port, selfId, secret, kind, file)
-                            } catch (e: Sync2SectionRefused) {
-                                refusedPush += kind
-                            } catch (e: Sync2HttpException) {
-                                failure = when (e.code) {
-                                    401 -> Sync2PassOutcome.UNPAIRED.also { broken = true }
-                                    409 -> Sync2PassOutcome.BUSY
-                                    else -> Sync2PassOutcome.FAILED
-                                }
-                                break
-                            } catch (e: Exception) {
-                                Log.w(TAG, "sync2 push failed kind=$kind", e)
-                                failure = Sync2PassOutcome.FAILED
-                                break
-                            }
-                            // The export folder is deliberately not deleted here: it lives in the
-                            // app cache the system purges, and recursive deletes raced the next
-                            // export's mkdirs in the loopback test (ENOENT on writeAtomically).
-                        }
-                    }
                 }
             }
         } finally {
@@ -240,7 +224,6 @@ class Sync2Engine(
                 peerId, clock(),
                 success = outcome == Sync2PassOutcome.SUCCESS,
                 refusedPull = refusedPull,
-                refusedPush = refusedPush,
                 broken = broken,
             )
         }

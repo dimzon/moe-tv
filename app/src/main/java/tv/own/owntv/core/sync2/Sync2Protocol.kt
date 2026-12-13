@@ -29,6 +29,12 @@ object Sync2Protocol {
     /** The one-time pairing PIN travels in this header on the pair request only — never a credential. */
     const val HEADER_PIN = "x-sync2-pin"
 
+    /**
+     * Conditional pull: the caller sends the checksum of the section payload it last applied from
+     * this device; an unchanged section answers 304 instead of re-sending (and re-merging) it all.
+     */
+    const val HEADER_HASH = "x-sync2-hash"
+
     const val REASON_SECTION_NOT_GRANTED = "section-not-granted"
     const val REASON_UNSUPPORTED_PROTOCOL = "unsupported-protocol"
     const val REASON_UNPAIRED = "unpaired"

@@ -750,6 +750,8 @@
     <string name="sync2_pass_ok">Синхронизация завершена</string>
     <string name="sync2_pass_failed">Синхронизация не удалась</string>
     <string name="sync2_address_updated">Адрес обновлён</string>
+    <string name="sync2_freq_15m">Каждые 15 минут</string>
+    <string name="sync2_freq_1h">Каждый час</string>
     <string name="sync2_freq_6h">Каждые 6 часов</string>
     <string name="sync2_broken">Этот ТВ больше не знает это устройство — сопрягите заново, чтобы восстановить связь</string>
     <string name="local_sync_host_hint">На другом устройстве тоже включите режим синхронизации, нажмите «Подключиться» и выберите это устройство.</string>

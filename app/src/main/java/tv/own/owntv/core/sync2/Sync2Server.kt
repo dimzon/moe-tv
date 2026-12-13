@@ -133,7 +133,7 @@ class Sync2Server(
         }
     }
 
-    private enum class Route { HELLO, PAIR, WHOAMI, UNPAIR, EXPORT, IMPORT }
+    private enum class Route { HELLO, PAIR, WHOAMI, UNPAIR, EXPORT }
 
     private suspend fun handle(client: Socket) {
         client.soTimeout = READ_TIMEOUT_MS
@@ -222,30 +222,17 @@ class Sync2Server(
                     return refuse(client, 403, Sync2Protocol.REASON_SECTION_NOT_GRANTED, kind)
                 }
                 withLock(client, callerPeer.id) {
-                    val encKey = Sync2Keys.encKey(secret!!)
-                    // The export folder is left for the system cache purge (see Sync2Engine):
-                    // recursive deletes here raced the peer's next export in shared-cache tests.
-                    val file = exportSectionFile(backups, cacheDir, section, encKey)
-                    sendBytes(client, 200, "application/octet-stream", file.readBytes())
-                }
-            }
-            Route.IMPORT -> {
-                val section = Sync2Protocol.sectionFor(kind!!)!!
-                if (kind !in callerPeer.read) {
-                    return refuse(client, 403, Sync2Protocol.REASON_SECTION_NOT_GRANTED, kind)
-                }
-                withLock(client, callerPeer.id) {
-                    val dir = File(cacheDir(), "sync2").apply { mkdirs() }
-                    val file = File(dir, "${UUID.randomUUID()}.own")
-                    try {
-                        file.writeBytes(body)
-                        val items = backups.import(
-                            file, setOf(section), Sync2Keys.encKey(secret!!), BackupManager.ImportMode.MERGE,
-                        ).getOrThrow().items
-                        store.recordOutcome(callerPeer.id, clock(), success = true)
-                        send(client, 200, JSONObject().put("items", items))
-                    } finally {
-                        file.delete()
+                    // Conditional pull: the caller presents the checksum it last applied from us;
+                    // unchanged means no seal, no transfer, and no merge on its side.
+                    val presented = headers[Sync2Protocol.HEADER_HASH].orEmpty()
+                    if (presented.isNotBlank() && backups.sectionHash(section) == presented) {
+                        sendBytes(client, 304, "application/octet-stream", ByteArray(0))
+                    } else {
+                        val encKey = Sync2Keys.encKey(secret!!)
+                        // The export folder is left for the system cache purge (see Sync2Engine):
+                        // recursive deletes here raced the peer's next export in shared-cache tests.
+                        val file = exportSectionFile(backups, cacheDir, section, encKey)
+                        sendBytes(client, 200, "application/octet-stream", file.readBytes())
                     }
                 }
             }
@@ -342,7 +329,6 @@ class Sync2Server(
         method == "GET" && path == Sync2Protocol.PATH_WHOAMI -> Route.WHOAMI
         method == "POST" && path == Sync2Protocol.PATH_UNPAIR -> Route.UNPAIR
         method == "GET" && kind != null && path == Sync2Protocol.exportPath(kind) -> Route.EXPORT
-        method == "POST" && kind != null && path == Sync2Protocol.importPath(kind) -> Route.IMPORT
         else -> null
     }
 
@@ -358,7 +344,7 @@ class Sync2Server(
         const val PAIR_FAIL_DELAY_MS = 500L
 
         val STATUS = mapOf(
-            200 to "OK", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden",
+            200 to "OK", 304 to "Not Modified", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden",
             404 to "Not Found", 409 to "Conflict", 413 to "Payload Too Large", 500 to "Internal Server Error",
         )
 

@@ -1348,6 +1348,8 @@
     <string name="sync2_pass_ok">Sync finished</string>
     <string name="sync2_pass_failed">Sync failed</string>
     <string name="sync2_address_updated">Address updated</string>
+    <string name="sync2_freq_15m">Every 15 minutes</string>
+    <string name="sync2_freq_1h">Every hour</string>
     <string name="sync2_freq_6h">Every 6 hours</string>
     <string name="sync2_broken">This TV no longer recognizes this device — pair again to reconnect</string>
     <!-- Translators: Explanation under the PIN and QR code while this device is waiting to be connected to. -->

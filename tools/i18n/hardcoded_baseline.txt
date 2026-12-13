@@ -84,7 +84,6 @@
 2	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	at
 2	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	ctx
 1	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	dev
-1	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	kind
 1	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	lead
 1	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	movedFrom
 1	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	name

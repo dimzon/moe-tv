@@ -36,6 +36,12 @@ import tv.own.owntv.core.settings.SyncMatrix
 class BackupManager(
     private val settings: SettingsRepository,
     private val userData: UserDataResolver,
+    /**
+     * Runs after a successful whole-section RESTORE import: local rows were just replaced by a
+     * snapshot, so every "already applied from a peer" checksum elsewhere is now a lie and must
+     * be dropped (see Sync2PeerStore.clearAppliedHashes). No-op in tests that do not care.
+     */
+    private val onRestored: suspend () -> Unit = {},
 ) {
     /** What a backup can contain; the user multi-selects these for export and restore. */
     enum class Section {
@@ -109,6 +115,64 @@ class BackupManager(
             )
             path
         }
+    }
+
+    /**
+     * SHA-256 of one section's canonical payload (its records plus its tombstones), the way local
+     * sync decides "nothing changed, do not touch the database again". Computed from the same
+     * builders [export] writes, so a hash taken before sealing equals a hash taken from the
+     * received file after opening it — the sealed bytes themselves differ per export (random IV).
+     */
+    suspend fun sectionHash(section: Section): String = withContext(Dispatchers.IO) {
+        val kind = kindsFor(setOf(section)).single()
+        val records = userData.exportAll(setOf(kind))
+        val tombstones = if (kind in UserDataResolver.TOMBSTONE_KINDS) {
+            userData.exportTombstones(setOf(kind))
+        } else {
+            JSONArray()
+        }
+        canonicalSectionHash(kind, records, tombstones)
+    }
+
+    /** [sectionHash] of a container file's contents — what the receiver compares against its last applied hash. */
+    suspend fun sectionHashOfFile(file: File, backupPassword: String?, section: Section): String =
+        withContext(Dispatchers.IO) {
+            val kind = kindsFor(setOf(section)).single()
+            val (root, _) = readBackup(file, backupPassword)
+            canonicalSectionHash(
+                kind,
+                root.optJSONArray("userData") ?: JSONArray(),
+                root.optJSONArray("tombstones") ?: JSONArray(),
+            )
+        }
+
+    private fun canonicalSectionHash(kind: String, records: JSONArray, tombstones: JSONArray): String {
+        fun canon(value: Any?): String = when (value) {
+            null -> "null"
+            is JSONObject -> value.keys().asSequence().sorted()
+                .joinToString(prefix = "{", postfix = "}") { k -> JSONObject.quote(k) + ":" + canon(value.opt(k)) }
+            is JSONArray -> (0 until value.length()).joinToString(prefix = "[", postfix = "]") { canon(value.opt(it)) }
+            is String -> JSONObject.quote(value)
+            else -> value.toString()
+        }
+        fun lines(rows: JSONArray): List<String> {
+            val out = mutableListOf<String>()
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                if (row.optString("kind") != kind) continue
+                out += canon(row)
+            }
+            return out.sorted()
+        }
+        val payload = buildString {
+            append("v1\n").append(kind).append("\nR\n")
+            append(lines(records).joinToString("\n"))
+            append("\nT\n")
+            append(lines(tombstones).joinToString("\n"))
+        }
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(payload.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
     }
 
     /**
@@ -369,6 +433,7 @@ class BackupManager(
             }
 
             settings.clearRestoreMarker()
+            if (mode == ImportMode.RESTORE) onRestored()
             Log.i(TAG, "Restore done items=$count")
             ImportSummary(items = count)
         }

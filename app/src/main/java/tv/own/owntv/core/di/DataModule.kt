@@ -229,6 +229,7 @@ val dataModule = module {
     single {
         BackupManager(
             get(), get(),
+            onRestored = { get<tv.own.owntv.core.sync2.Sync2PeerStore>().clearAppliedHashes() },
         )
     }
     // context, okHttpClient, settings — in-app updates from GitHub Releases

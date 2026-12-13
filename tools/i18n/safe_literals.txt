@@ -263,8 +263,10 @@
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	...
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	0
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	21600000
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	3600000
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	604800000
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	86400000
+1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	900000
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	no-sync2-device
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	paired
 1	technical	app/src/main/java/tv/own/myowntv/features/settings/Sync2Screen.kt	pass:
@@ -511,32 +513,44 @@
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupCrypto.kt	kdf
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupCrypto.kt	salt
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupCrypto.kt	scheme
+3	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	$mapped:${k.substringAfter(':')}
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	$mapped:${key.substringAfter(':')}
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	${file.name} · ${sections.joinToString(", ") { it.name }}
 1	file-path	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	${file.name}$BAK_SUFFIX
 1	file-path	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	${target.name}$BAK_SUFFIX
 1	file-path	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	${target.name}$TMP_SUFFIX
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	%02x
 2	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	,
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	.bak
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	.tmp
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	:
 1	log	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	Backup unreadable: ${primary.exceptionOrNull()?.javaClass?.simpleName}
 1	log	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	BackupManager
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	R
 1	log	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	Restore start file=${file.name} sections=${sections.joinToString(",") { it.name }}
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	SHA-256
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	T
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	[
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	]
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	backup_finalize_failed
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	backup_invalid
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	crypto
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	ctx
 2	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	device
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	json
-5	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	kind
+7	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	kind
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	null
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	own
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	owntv-backup.json
 1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	owntv-backup.own
 1	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	sections
-3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	tombstones
-3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	userData
+4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	tombstones
+4	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	userData
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	v1
 3	json	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	version
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	{
+1	technical	app/src/main/java/tv/own/owntv/core/backup/BackupManager.kt	}
 8	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	at
 10	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ctx
 1	json	app/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	entries
@@ -1838,14 +1852,13 @@
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	Content-Type
 3	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	GET
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	HTTP $code $reason
-4	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	POST
+3	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	POST
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	Sync2Client
 2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	UTF-8
 1	mime	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	application/x-www-form-urlencoded
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	device
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	http://
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	http://$host:$port$path
-1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	items
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	name
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	name=${java.net.URLEncoder.encode(myName, "UTF-8")}&id=${java.net.URLEncoder.encode(myId, "UTF-8")}
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	no-secret
@@ -1854,6 +1867,7 @@
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	secret
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	section-not-granted: $kind
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	sync2 $path refused: HTTP $code $reason
+1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Client.kt	unchanged
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	${UUID.randomUUID()}.own
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	.
@@ -1864,7 +1878,6 @@
 1	regex	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	\\s+
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2 pull failed kind=$kind
-1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2 push failed kind=$kind
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	sync2/${UUID.randomUUID()}
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Engine.kt	unpair notice to ${peer.name} failed
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Keys.kt	%02x
@@ -1878,6 +1891,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	Keystore unavailable — pairing secret stored without wrapping
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	Sync2Store
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	address
+2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	appliedHashes
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	broken
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	dropping self-pairing record
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	enc:
@@ -1897,7 +1911,6 @@
 2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	pullGapMs
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	read
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	refusedPull
-2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	refusedPush
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	secret
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	selfId
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2PeerStore.kt	sync2 wrapping key unavailable
@@ -1918,8 +1931,8 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	self-pairing
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	unpaired
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	unsupported-protocol
+1	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	x-sync2-hash
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Protocol.kt	x-sync2-pin
-1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	${UUID.randomUUID()}.own
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Bad Request
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Conflict
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Forbidden
@@ -1927,17 +1940,17 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	HTTP/1.1 $code ${STATUS[code] ?: "OK"} Content-Type: $type Content-Length: ${bytes.size} Connection: close
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Internal Server Error
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Not Found
+1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Not Modified
 2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	OK
-3	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	POST
+2	protocol	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	POST
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Payload Too Large
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Sync2Server
 1	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	Unauthorized
 1	mime	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	application/json; charset=utf-8
-1	mime	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	application/octet-stream
+2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	application/octet-stream
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	device
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	failed
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	id
-1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	items
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	kind
 2	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	name
 2	technical	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	not-found
@@ -1946,7 +1959,6 @@
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	protocol
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	reason
 1	json	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	secret
-1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 listener could not bind port ${Sync2Protocol.PORT} — retrying
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 listener down
 1	log	app/src/main/java/tv/own/owntv/core/sync2/Sync2Server.kt	sync2 listener up on ${Sync2Protocol.PORT}
