@@ -21,6 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.em
@@ -59,6 +62,7 @@ fun Sync2Screen(
     val message by vm.message.collectAsStateWithLifecycle()
 
     val defaultGapMs by vm.defaultGapMs.collectAsStateWithLifecycle()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var pairFor by remember { mutableStateOf<Sync2Found?>(null) }
     var freqFor by remember { mutableStateOf<Sync2Peer?>(null) }
     var addressText by remember { mutableStateOf("") }
@@ -145,7 +149,17 @@ fun Sync2Screen(
                 .fillMaxWidth()
                 .padding(top = 6.mpx)
                 .background(StageColors.Ink, androidx.compose.foundation.shape.RoundedCornerShape(12.mpx))
-                .padding(horizontal = 16.mpx, vertical = 12.mpx),
+                .padding(horizontal = 16.mpx, vertical = 12.mpx)
+                // A text field swallows DPAD_DOWN for its own cursor; without this the remote can
+                // never leave the field for the rows below (measured on a physical box).
+                .onPreviewKeyEvent { e ->
+                    if (e.key == androidx.compose.ui.input.key.Key.DirectionDown && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                        focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                        true
+                    } else {
+                        false
+                    }
+                },
         )
         StageSettingRow(
             icon = MyOwnTVIcon.PHONE,
@@ -353,6 +367,7 @@ private fun kindLabel(kind: String): String = stringResource(
 
 @Composable
 private fun PairPinDialog(deviceName: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var pinText by remember { mutableStateOf("") }
     val fieldFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -381,7 +396,15 @@ private fun PairPinDialog(deviceName: String, onConfirm: (String) -> Unit, onDis
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 14.mpx)
-                    .focusRequester(fieldFocus),
+                    .focusRequester(fieldFocus)
+                    .onPreviewKeyEvent { e ->
+                        if (e.key == androidx.compose.ui.input.key.Key.DirectionDown && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                            focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                            true
+                        } else {
+                            false
+                        }
+                    },
             )
             Row(Modifier.padding(top = 16.mpx)) {
                 Text(
