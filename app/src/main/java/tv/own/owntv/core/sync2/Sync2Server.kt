@@ -91,9 +91,12 @@ class Sync2Server(
             }
             socket = bound
             up.value = true
-            discovery.advertise(deviceName(), Sync2Protocol.PORT, store.selfId())
             Log.i(TAG, "sync2 listener up on ${Sync2Protocol.PORT}")
+            // Accept first, announce second: registerService is a binder call that can block on
+            // some ROMs, and it must never hold the accept loop hostage (measured: bound socket,
+            // no answers, on a recreated redroid).
             scope.launch { acceptLoop(bound) }
+            discovery.advertise(deviceName(), Sync2Protocol.PORT, store.selfId())
             return
         }
     }

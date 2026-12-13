@@ -258,17 +258,41 @@ class Sync2Engine(
         }
         val found = withTimeoutOrNull(REDISCOVER_TIMEOUT_MS) {
             discovery.discover().first { it.deviceId == peer.id }
-        } ?: return null
-        store.updateAddress(peer.id, found.address, found.port)
+        }?.let { it.address to it.port }
+            ?: findBySweep(peer.id) ?: return null
+        store.updateAddress(peer.id, found.first, found.second)
         return try {
-            client.whoami(found.address, found.port, selfId, secret)
-            found.address
+            client.whoami(found.first, found.second, selfId, secret)
+            found.first
         } catch (e: Sync2HttpException) {
             if (e.code == 409) throw e
             null
         } catch (_: Exception) {
             null
         }
+    }
+
+    /**
+     * Subnet sweep looking for one identity: ARP neighbours first, then our own /24 slice(s),
+     * hello-only until the id matches. The unsigned-tolerant fallback for when mDNS is dead
+     * (guest Wi-Fi AP isolation, docker bridges) — a moved television must be findable again.
+     */
+    private suspend fun findBySweep(deviceId: String): Pair<String, Int>? {
+        val targets = LinkedHashSet<String>()
+        arpNeighbours().forEach { targets += it }
+        subnetHosts().forEach { targets += it }
+        val gate = Semaphore(SCAN_PARALLELISM)
+        val hit = targets.map { address ->
+            scope.async {
+                gate.withPermit {
+                    val hello = withTimeoutOrNull(SCAN_PROBE_TIMEOUT_MS) {
+                        runCatching { client.hello(address, Sync2Protocol.PORT) }.getOrNull()
+                    }
+                    if (hello != null && hello.deviceId == deviceId) address else null
+                }
+            }
+        }.awaitAll().firstOrNull { it != null }
+        return hit?.let { it to Sync2Protocol.PORT }
     }
 
     /** One address, classified (the Add-by-IP path). Null when nothing sync2 answers there. */
