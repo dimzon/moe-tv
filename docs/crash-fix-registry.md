@@ -14,7 +14,7 @@
 | `ad222285`, `3099ca05` | 1.20 и старше | Room `countAll`: `Error code 21, connection is closed` | `89b7bd8` | исправлено |
 | `fb43541b` (×4 дубля) | ≤1.23 | `SQLiteDatabaseLockedException` (code 5) в трекере | `6f0dded` (busy_timeout + recoverable) | исправлено |
 | `a8fd04a7` | ≤1.23 | краш-цикл миграции из-за дрейфа схемы, лечился в `onOpen` после валидации | `6164e1a` | исправлено |
-| lock-файл БД | ≤1.22 | сбой lock-файла базы ронял процесс | `a0a831a` | исправлено |
+| lock-файл БД, `5ba37aa5` (1.20, Google TX5 userdebug) | ≤1.21 | `Unable to lock file: owntv.db.lck` (EACCES) при открытии базы | `a0a831a` | исправлено |
 | `14aabde3`, `03f96c45` | 1.18, 1.22 | NPE в `system_server` `completePauseLocked` при подтверждении паузы | `9d7e0dd`, `0e8fa94` (`SystemCrashFilter`) | исправлено |
 | `205a28f2`, `b5338585` (1.16), `10003130` (1.18) | ≤1.19 | `DeadSystemException` в binder-вызовах при смерти system_server | `9d7e0dd` (семейство фильтра) | уже было / среда |
 | RuTube signed URL → 404/410 до первого кадра | 1.23 | мгновенный терминал при живом бюджете открытия | `cee454a` (рунг `RESOLVE_FRESH`) | исправлено |
