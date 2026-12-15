@@ -11,7 +11,7 @@
 
 | Сигнатура / источник | Версии | Симптом | Коммит | Статус |
 |---|---|---|---|---|
-| `ad222285`, `3099ca05` | 1.20 и старше | Room `countAll`: `Error code 21, connection is closed` | `89b7bd8` | исправлено |
+| `ad222285`, `3099ca05` | 1.20, 1.23 | Room: `Error code 21, connection is closed` в `prepare` (`countAll` у ad222285; `observeContextKeys` у 3099ca05, retrace по 1.23_201) | `89b7bd8` | исправлено |
 | `fb43541b` (×4 дубля) | ≤1.23 | `SQLiteDatabaseLockedException` (code 5) в трекере | `6f0dded` (busy_timeout + recoverable) | исправлено |
 | `a8fd04a7` | ≤1.23 | краш-цикл миграции из-за дрейфа схемы, лечился в `onOpen` после валидации | `6164e1a` | исправлено |
 | lock-файл БД, `5ba37aa5` (1.20, Google TX5 userdebug) | ≤1.21 | `Unable to lock file: owntv.db.lck` (EACCES) при открытии базы | `a0a831a` | исправлено |
@@ -26,6 +26,8 @@
 | Аудио-столл открытия (Xiaomi «СПАС»: video=true, audio=false) | 1.24 | канал списывался за 4.2 с при бюджете 30 с | `89dfcbf` (`stalledOpenAudioIsDecoder`) | исправлено |
 | Медленный старт декодера списывался как мёртвый (SEI Movix Pro) | ≤1.23 | `buffered but never started` при живом старте декодера | `815b1e7` | исправлено |
 | Playback-лог 1.25 (Xiaomi MiTV-AFMU0, «Смайлик ТВ») | ≤1.23 (событие 2026-11-22) | `LIVE_NO_FALLBACK`: 16000 ms buffered, video=false audio=true за 4006 ms — тот же шаблон, что у Movix Pro; в экспорте 1.25 событие осталось старым персистентным (формат без url/снапшота, добавлены `a133074`/`7632e09`), свежая диагностика 2026-12-15 здорова (первый кадр 606 ms, READY, routine_stop) | `815b1e7` | уже было |
+| Playback-лог 1.25 (TCL Smart TV Pro) | ≤1.23 (события 2026-11-24…12-06, старый формат без url/снапшота) | группа `LIVE_NO_FALLBACK`: «never opened it (12s)» ×5, «no picture within 30s», buffered-not-started (НТВ), Realtek `setPortMode`; свежая диагностика 2026-12-15 — `RuTube play/options NETWORK retry 2/2` на нескольких каналах | `815b1e7` (buffered-not-started) | уже было / среда (сеть провайдера) |
+| Playback-лог 1.25 (Formuler-R S_TURBO_PRO, Android 7 / HiSilicon) | 1.25 | по `bl.rutube.ru`: «Россия 1» — HTTP 403 до первого кадра (15.12, одна запись), СТС/«Пятый» — mid-stream `PARSING_MANIFEST_MALFORMED` после 9/43 мин игры, «МИР» — `BEHIND_LIVE_WINDOW`; диагностика 2026-12-16 — `ERROR_CODE_IO_UNSPECIFIED` каждые ~15 с при рабочих fresh-resolve; старые события — `storeMetaDataInBuffers failed` декодера | — (reconnect с fresh-resolve, immediate-rejoin при behind-live уже в коде) | среда (edge провайдера), мониторинг повторов 403/malformed |
 | D-pad по умолчанию листал как список (−1 вверх) | 1.24 | направление обращено относительно CH+/CH− | `89dfcbf` (откат `9a0d00f`) | исправлено |
 | `finish()` в RESUMED при выходе ронял Allwinner H616 | ≤1.19 | краш при выходе из приложения | `2fc1608`, `5367c29` (HOME + finish в `onStop`) | исправлено |
 | `a7994295` (1.25, UGOOS X4Q) | 1.25 | NPE `getClass()` внутри Media3 `HlsSampleQueue`, фреймов приложения нет | — | мониторинг |
