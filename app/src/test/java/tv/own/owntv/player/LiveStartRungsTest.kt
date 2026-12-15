@@ -102,6 +102,25 @@ class LiveStartRungsTest {
     }
 
     @Test
+    fun `a malformed manifest from the minted URL is also re-resolved once`() {
+        // Measured (SaluteTV): the minted index.m3u8 answered 200 with a body that is not an
+        // HLS manifest at all (555 ms into the tune, whole budget unspent). No HTTP status and
+        // no connection failure, so neither the 404 rule nor the network rule fired, and the
+        // alternate-format rung is disallowed for resolver URLs — the tune died at once. A
+        // fresh mint is the same one-shot rescue as for a refusal.
+        val malformed = none.copy(
+            formatFailure = true, httpStatus = null, allowAlternateFormat = false,
+            freshResolveAvailable = true, manifestMalformed = true,
+        )
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(malformed))
+        // Spent/unavailable: the failure stands. A dead decoder still wins precedence.
+        assertEquals(Rung.FAIL, LiveStartRungs.after(malformed.copy(freshResolveAvailable = false)))
+        assertEquals(Rung.REBUILD_DECODER, LiveStartRungs.after(malformed.copy(decoderFailure = true)))
+        // Without the malformed flag the same input stays a plain format failure (no rung).
+        assertEquals(Rung.FAIL, LiveStartRungs.after(malformed.copy(manifestMalformed = false)))
+    }
+
+    @Test
     fun `a decoder that dies mid-stream rebuilds instead of reconnecting on the wedged codec`() {
         assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 0))
         assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 2))

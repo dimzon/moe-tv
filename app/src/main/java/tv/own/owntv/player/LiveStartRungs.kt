@@ -22,8 +22,9 @@ internal object LiveStartRungs {
         DECODER_EXHAUSTED,
         /** The decoder died before the first frame: again on a fresh one, see [decoderRebuildDelayMs]. */
         REBUILD_DECODER,
-        /** The minted (signed, short-lived) URL was refused (404/410) or its connection died before
-         *  the first frame: ask the resolver for a fresh one and open that, once. */
+        /** The minted (signed, short-lived) URL was refused (404/410), its connection died, or its
+         *  manifest came back malformed before the first frame: ask the resolver for a fresh one
+         *  and open that, once. */
         RESOLVE_FRESH,
         /** The endpoint is the wrong shape: its `.ts` / `.m3u8` sibling. */
         ALT_FORMAT,
@@ -63,6 +64,9 @@ internal object LiveStartRungs {
         /** The connection itself failed (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`): reset, refused,
          *  timed out or unresolvable — no HTTP answer was ever received. */
         val networkFailure: Boolean = false,
+        /** The manifest body did not parse (`ERROR_CODE_PARSING_MANIFEST_MALFORMED`): the edge
+         *  answered 200 with something that is not an HLS manifest (an HTML stub, an empty body). */
+        val manifestMalformed: Boolean = false,
         /** [LivePreviewEngine.shouldTryDirectSource] for this failure. */
         val directSourceUseful: Boolean,
     )
@@ -86,13 +90,14 @@ internal object LiveStartRungs {
         i.decoderExhausted -> Rung.DECODER_EXHAUSTED
         i.decoderFailure && decoderRebuildDelayMs(i.decoderRebuildsDone) != null -> Rung.REBUILD_DECODER
         // The signed URL a resolver minted was refused outright (404/410), or the connection to the
-        // edge died before any answer (reset/refused/timeout): the stream may have rotated under the
+        // edge died before any answer (reset/refused/timeout), or answered 200 with a body that is
+        // not a manifest at all: the stream may have rotated under the
         // minted URL, or the edge node behind it is the bad one — a fresh resolve re-mints the URL
         // (and re-picks the edge through the resolver's own HTTP path). This is the reconnect
         // provider's whole purpose, spent here before the first frame, where the reconnect ladder
         // never gets to run. Measured: a RuTube livestream reset by bl.rutube.ru four times in 3.9 s
         // ended the tune with 26 s of budget unspent.
-        i.freshResolveAvailable && (i.httpStatus == 404 || i.httpStatus == 410 || i.networkFailure) -> Rung.RESOLVE_FRESH
+        i.freshResolveAvailable && (i.httpStatus == 404 || i.httpStatus == 410 || i.networkFailure || i.manifestMalformed) -> Rung.RESOLVE_FRESH
         !i.altFormatRetryDone && i.allowAlternateFormat && i.formatFailure -> Rung.ALT_FORMAT
         i.directSourceUseful -> Rung.DIRECT_SOURCE
         else -> Rung.FAIL

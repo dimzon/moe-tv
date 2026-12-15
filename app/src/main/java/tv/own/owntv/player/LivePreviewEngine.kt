@@ -1563,6 +1563,7 @@ class LivePreviewEngine(
                 allowAlternateFormat = tune.allowAlternateFormat,
                 freshResolveAvailable = reconnectUrlProvider != null && !tune.freshResolveRetryDone,
                 networkFailure = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                manifestMalformed = error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
                 directSourceUseful = shouldTryDirectSource(
                     directSource = tunedDirectSource,
                     currentUrl = currentUrl,
