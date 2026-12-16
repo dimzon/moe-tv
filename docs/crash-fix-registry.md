@@ -68,4 +68,4 @@
 | Ру-Торчик 0.1.14 diagnostic | все сетевые пробы тайматятся (8 с) — сеть устройства | среда |
 | Ру-Торчик 0.1.13 (65) diagnostic (OSCAL MARINE 2, Android 15) | декодирован gzip+base64: все 54 пробы к зеркалам rutor.* таймаутят/ConnectException, ни одна стратегия не прошла | среда (сеть устройства) |
 | Ру-Торчик 0.1.13 (65) crash `21289ef8` ×2 (TCL UnionTV, Android 9) | `Resources$NotFoundException: String resource ID #0x0` в `TextView.setText` при `Fragment.onStart` | другой репозиторий — мониторинг там |
-| Playback-логи без ошибок (Xiaomi 1.24 и др.) | только `routine_stop`, воспроизведение шло | не дефект |
+| Playback-логи без ошибок (Xiaomi 1.24, 1.26/252 MiTV-AFKR0 и др.) | только `routine_stop`/`background`, открытия за 1–2 с, воспроизведение шло | не дефект |
