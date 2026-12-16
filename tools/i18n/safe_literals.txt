@@ -2371,6 +2371,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	7.1
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	: $it
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	://
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	ACodec
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	AV1
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	Age
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	Authorization
@@ -2391,6 +2392,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	MONO
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	MPEG-2
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	MPEG-4
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	MediaCodec
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	READY
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	Range
 2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	Retry-After

@@ -2470,7 +2470,22 @@ class LivePreviewEngine(
 
     private fun isDecoderFailure(error: PlaybackException): Boolean =
         error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
-            error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+            error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+            // A codec that died inside a runtime check (measured on Amlogic: ACodec setPortMode
+            // failed → ERROR_CODE_FAILED_RUNTIME_CHECK) is still a dead decoder: the generic code
+            // alone must not cost it the rebuild, or the reconnect reuses the wedged codec
+            // (decoderRebuilds=0 in the Xiaomi Vontar report). Only a cause that names a codec counts.
+            (error.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK && namesCodecFailure(error))
+
+    /** Whether the cause chain of [error] names a MediaCodec failure rather than a player-internal one. */
+    private fun namesCodecFailure(error: PlaybackException): Boolean =
+        generateSequence(error.cause) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .any { cause ->
+                cause is android.media.MediaCodec.CodecException ||
+                    cause.message?.contains("ACodec") == true ||
+                    cause.message?.contains("MediaCodec") == true
+            }
 
     /**
      * A live HLS segment came back 403/404/410.
