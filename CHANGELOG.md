@@ -72,6 +72,7 @@
 - **The playback report names the failure reason (e.g. a provider HTTP 404), so a dead channel reads differently from an app fault**
 - **A channel whose preview failed is retried on opening instead of failing at once**
 - **A live channel whose playlist came back malformed mid-stream is reconnected and re-fetched instead of being written off**
+- **A link or remote key that names an app this device does not have shows a message instead of crashing the app**
 - **D-pad channel switching in the player follows the channel list, and the swap setting no longer moves the CH+/CH− keys**
 - **Popup buttons retry their initial focus request instead of losing it on some Android TV 14 builds**
 - **A platform crash while an activity pauses no longer kills the app**

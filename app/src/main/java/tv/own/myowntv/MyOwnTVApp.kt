@@ -3,10 +3,12 @@ package tv.own.myowntv
 import tv.own.owntv.core.sync.AutoRefresh
 import android.app.Activity
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.widget.Toast
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -74,11 +76,24 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
      */
     /** Core opens external players and system screens from this context: each one is a hand-off. */
     override fun startActivity(intent: Intent) {
-        tv.own.myowntv.features.pip.startAsHandOff(intent) { super.startActivity(it) }
+        tv.own.myowntv.features.pip.startAsHandOff(intent) {
+            // See MainActivity.startActivity: an intent naming a missing app must not kill us.
+            try {
+                super.startActivity(it)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this@MyOwnTVApp, R.string.player_external_no_app_for_link, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun startActivity(intent: Intent, options: Bundle?) {
-        tv.own.myowntv.features.pip.startAsHandOff(intent) { super.startActivity(it, options) }
+        tv.own.myowntv.features.pip.startAsHandOff(intent) {
+            try {
+                super.startActivity(it, options)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this@MyOwnTVApp, R.string.player_external_no_app_for_link, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

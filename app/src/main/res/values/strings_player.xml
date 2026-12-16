@@ -117,6 +117,8 @@
     <string name="player_external_could_not_open">Could not open this stream.</string>
     <!-- Translators: Toast when no external player app is installed. "VLC" and "MX Player" are brand names. -->
     <string name="player_external_not_found">No external player found \u2014 install VLC or MX Player.</string>
+    <!-- Translators: Toast when a link or shortcut names an app that is not installed on this device. -->
+    <string name="player_external_no_app_for_link">No app on this device can open this link.</string>
     <!-- Translators: Error when audio plays but video cannot be rendered on this device. -->
     <string name="player_error_audio_no_video">Audio is playing, but video could not be rendered on this device.</string>
     <!-- Translators: Error when the TV\'s hardware video decoder is busy. -->

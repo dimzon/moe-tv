@@ -1,8 +1,10 @@
 package tv.own.myowntv
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import android.os.SystemClock
 import android.util.Log
 import androidx.room.useWriterConnection
@@ -258,7 +260,17 @@ open class MainActivity : ComponentActivity() {
 
     /** Every screen this activity opens (an external player, a system settings page) is a hand-off. */
     override fun startActivity(intent: Intent, options: Bundle?) {
-        tv.own.myowntv.features.pip.startAsHandOff(intent) { super.startActivity(it, options) }
+        tv.own.myowntv.features.pip.startAsHandOff(intent) {
+            // A link or a vendor key can name an app that is not installed. Measured: a tg://
+            // invite with no Telegram (4264d66a) and Kodi's Splash activity from a remote key
+            // (5d811f3f) both killed the app. Guarded inside the lambda so a hand-off that starts
+            // the intent later is covered too.
+            try {
+                super.startActivity(it, options)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this@MainActivity, R.string.player_external_no_app_for_link, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onStart() {
