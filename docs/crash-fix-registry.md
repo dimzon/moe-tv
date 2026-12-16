@@ -37,6 +37,8 @@
 | `a037a25f` (1.18, Tanix W2) | 1.18 | downgrade миграции 11→10 не найден при установке старой сборки поверх | — (см. `d43de05e`) | уже было / по дизайну |
 | `a8fd04a7` (1.22, Google W2 ×2) | 1.22 | «Migration didn't properly handle: channels» — дрейф индексов в схеме | `6164e1a` | уже было (исправлено) |
 | «New submission» ×4 (пустые) | 1.25 | тело репорта пустое в самом письме | — | нечего разбирать |
+| `570d341a` (1.11, Xiaomi MiTV4-ANSM0, Android 6 / API 23) | 1.11 | `TimeoutException: ThreadedRenderer.finalize() timed out after 10 seconds` на `FinalizerWatchdogDaemon` — платформенный баг финализатора RenderNode на старом устройстве | — (фильтр `CrashRecorder` переживает только main-поток) | среда (платформа); кандидат на отдельный фильтр для finalizer watchdog |
+| Playback-лог 1.25 (TCL BeyondTV2, Realtek) | 1.25 | «Пятница» ×6 за 10–15.12: `never opened it (12s)`, декодер инициализирован (`OMX.realtek.video.decoder`), buffered всего 135–670 ms при идущих байтах (2–27 ms назад) — медленный edge, а не заклинивший кодек; позже канал открывается за 2–7 с | `LiveExoWatchdog.OPEN_TIMEOUT_MS` (12 с) — осознанный дедлайн | среда (медленный edge провайдера), мониторинг |
 | D-pad по умолчанию листал как список (−1 вверх) | 1.24 | направление обращено относительно CH+/CH− | `89dfcbf` (откат `9a0d00f`) | исправлено |
 | `finish()` в RESUMED при выходе ронял Allwinner H616 | ≤1.19 | краш при выходе из приложения | `2fc1608`, `5367c29` (HOME + finish в `onStop`) | исправлено |
 | `a7994295` (1.25, UGOOS X4Q) | 1.25 | NPE `getClass()` внутри Media3 `HlsSampleQueue`, фреймов приложения нет | — | мониторинг |
@@ -54,6 +56,8 @@
 | `NetworkOnMainThreadException` в `setupProxy` | 1.0.730 | резолв хоста прокси при создании клиента в `Application.onCreate` | `74549117` (2026-11-22) | уже было |
 | `StoryboardManager.findSegment` NPE (`List.size/get` на null) | ≤1.0.878 | список вариантов обнулялся между проверкой и чтением | `4fe97885` (2026-11-25) | уже было |
 | `DeadSystemException` в `buildAudioRenderers` | beta | system_server умер при создании плеера | — | среда (смерть системы) |
+| `ed8727f1` (Ру-Тубыч 1.0.1039, alps E01, Android 5.1 / API 22) ×2 | 1.0.1039 | NPE `Rect.set` в `View.invalidateInternal` из `ViewRootImpl$InvalidateOnAnimationRunnable` — гонка инвалидации фреймворка | — | среда (платформа API 22) |
+| `a94b352d` (Ру-Тубыч 1.0.1022, Google W2, Android 11) | 1.0.1022 | `OutOfMemoryError` (heap 512 MiB исчерпан) на `FinalizerWatchdogDaemon` | — | среда (память) |
 | Пустые репорты 1.0.878 / Ру-Тубыч (×8) | 1.0.878 | тело репорта пустое в самом письме | — | нечего разбирать |
 
 ## Прочие приложения (только учёт писем)
