@@ -1254,17 +1254,21 @@ class LivePreviewEngine(
      * that could reach it differently.
      */
     private fun isContentFailure(error: PlaybackException): Boolean {
-        if (error.errorCode in PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED..PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
-            error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
-        ) return true
         var cause: Throwable? = error.cause
+        var loaderOrStuckCause = false
         while (cause != null) {
             if (cause is androidx.media3.exoplayer.upstream.Loader.UnexpectedLoaderException ||
                 cause is androidx.media3.common.util.StuckPlayerException
-            ) return true
+            ) {
+                loaderOrStuckCause = true
+                break
+            }
             cause = cause.cause
         }
-        return false
+        // The code/verdict matrix is a pure decision with its own tests (LiveStartRungsTest). It
+        // deliberately excludes a malformed manifest body: that is a fetch artifact, so the
+        // reconnect ladder re-resolves and retries it instead of writing the channel off.
+        return LiveStartRungs.midStreamIsContentFailure(error.errorCode, loaderOrStuckCause)
     }
 
     /**

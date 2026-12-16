@@ -155,5 +155,29 @@ internal object LiveStartRungs {
     fun stuckOpenIsStillStarting(decoderInitialized: Boolean, videoReady: Boolean?): Boolean =
         !decoderInitialized && videoReady == false
 
+    /**
+     * Whether a mid-stream error says the stream's *content* is unplayable here, so reconnecting only
+     * fetches the same bytes and the tune should be written off instead.
+     *
+     * A malformed **manifest body** is deliberately not content: the playlist is fetched text, and an
+     * edge answering one request with a truncated body or an HTML stub is a transport glitch the next
+     * fetch (with a fresh signed URL) usually survives. Counted as content, two such glitches minutes
+     * apart spent the channel even though it had played for 9–43 minutes in between (СТС on
+     * Formuler-R and Hi3751V560). The first-frame path already treats it as re-fetchable
+     * ([Input.manifestMalformed] → [Rung.RESOLVE_FRESH]); mid-stream the reconnect ladder, which
+     * re-resolves the URL too, is the same answer. A malformed *container* stays content: there the
+     * bytes themselves are the stream.
+     *
+     * [loaderOrStuckCause] is the engine's cause-chain scan: a loader that crashed on the data or
+     * Media3's stuck-player verdict are content failures whatever the error code says.
+     */
+    fun midStreamIsContentFailure(errorCode: Int, loaderOrStuckCause: Boolean): Boolean {
+        if (errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED) return false
+        return errorCode in androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED..
+            androidx.media3.common.PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
+            errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+            loaderOrStuckCause
+    }
+
     private val DECODER_REBUILD_DELAYS_MS = listOf(500L, 1_500L, 3_000L)
 }

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.media3.common.PlaybackException
 import tv.own.owntv.core.player.PlaybackDefaults
 import tv.own.owntv.player.LiveStartRungs.Rung
 
@@ -174,6 +175,22 @@ class LiveStartRungsTest {
         assertFalse(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = false, videoReady = true))
         // No video renderer has reported: not the silent decoder this waits for.
         assertFalse(LiveStartRungs.stuckOpenIsStillStarting(decoderInitialized = false, videoReady = null))
+    }
+
+    @Test
+    fun `a malformed manifest mid-stream is re-fetched, not written off as content`() {
+        // Measured (СТС on Formuler-R and Hi3751V560): the playlist body came back unparseable after
+        // 9-43 min of playback; two glitches minutes apart spent the channel. The body is fetched
+        // text, so the reconnect ladder (which re-resolves the URL) gets to retry it.
+        assertFalse(LiveStartRungs.midStreamIsContentFailure(PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED, loaderOrStuckCause = false))
+        // A container that does not parse IS the stream's bytes: reconnecting cannot change it.
+        assertTrue(LiveStartRungs.midStreamIsContentFailure(PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, loaderOrStuckCause = false))
+        assertTrue(LiveStartRungs.midStreamIsContentFailure(PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED, loaderOrStuckCause = false))
+        assertTrue(LiveStartRungs.midStreamIsContentFailure(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, loaderOrStuckCause = false))
+        // The loader crashed on the data or Media3's stuck-player verdict: content whatever the code.
+        assertTrue(LiveStartRungs.midStreamIsContentFailure(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, loaderOrStuckCause = true))
+        // A plain connection failure stays retryable.
+        assertFalse(LiveStartRungs.midStreamIsContentFailure(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, loaderOrStuckCause = false))
     }
 
     @Test
