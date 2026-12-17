@@ -79,8 +79,14 @@ class LiveStartRungsTest {
         assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused.copy(allowAlternateFormat = true, directSourceUseful = true)))
         // Spent, unavailable, or a refusal that is not about the minted URL: no rung.
         assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(freshResolveAvailable = false)))
-        assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(httpStatus = 403)))
+        assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(httpStatus = 429)))
         assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(httpStatus = null)))
+        // 403 earns the same one fresh mint: on a CDN entry URL it is often transient (measured on
+        // TCL 1.26: two channels 403'd within 10 s and the same URL opened seconds later). The rung
+        // is one-shot, so a genuine block still ends the tune after this one attempt.
+        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused.copy(httpStatus = 403)))
+        // With the UA retry still available the identity answer comes first, as before.
+        assertEquals(Rung.FALLBACK_USER_AGENT, LiveStartRungs.after(refused.copy(httpStatus = 403, identityRefusal = true)))
         // …but a dead decoder on the same load is still rebuilt/tried first.
         assertEquals(Rung.REBUILD_DECODER, LiveStartRungs.after(refused.copy(decoderFailure = true)))
     }

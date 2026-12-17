@@ -97,7 +97,16 @@ internal object LiveStartRungs {
         // provider's whole purpose, spent here before the first frame, where the reconnect ladder
         // never gets to run. Measured: a RuTube livestream reset by bl.rutube.ru four times in 3.9 s
         // ended the tune with 26 s of budget unspent.
-        i.freshResolveAvailable && (i.httpStatus == 404 || i.httpStatus == 410 || i.networkFailure || i.manifestMalformed) -> Rung.RESOLVE_FRESH
+        //
+        // 403 belongs here too, for one bounded attempt. It is the identity-refusal status, but on a
+        // CDN entry URL it is often transient rather than about the requester: measured on TCL
+        // (1.26/252), «ТНТ» and «National Geographic» got 403 on their freshly minted URLs within
+        // 10 s of each other, and NatGeo opened on the SAME URL seconds later after a pre-buffer
+        // reopen while «ТНТ» was written off 3.8 s into a 30 s budget. The fresh mint is the same
+        // rescue the pre-buffer reopen gave by accident. 429/503 stay out: a rate limit or a
+        // challenge is answered identically at every URL.
+        i.freshResolveAvailable &&
+            (i.httpStatus == 404 || i.httpStatus == 410 || i.httpStatus == 403 || i.networkFailure || i.manifestMalformed) -> Rung.RESOLVE_FRESH
         !i.altFormatRetryDone && i.allowAlternateFormat && i.formatFailure -> Rung.ALT_FORMAT
         i.directSourceUseful -> Rung.DIRECT_SOURCE
         else -> Rung.FAIL
