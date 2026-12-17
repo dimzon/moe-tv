@@ -17,7 +17,7 @@
 | lock-файл БД, `5ba37aa5` (1.20, Google TX5 userdebug) | ≤1.21 | `Unable to lock file: owntv.db.lck` (EACCES) при открытии базы | `a0a831a` | исправлено |
 | `d43de05e` (1.13, Amlogic TX3Max) | 1.13 | downgrade миграции 11→10 не найден при установке старой сборки поверх | — (destructive fallback осознанно нет, recovery-экран) | уже было / по дизайну |
 | `9e8ffbf1` (1.17, Amlogic W2 ATV) | 1.17 | тот же downgrade 11→10 (retrace по 1.17_162: Room `onMigrate` из `TriggerBasedInvalidationTracker.syncTriggers`, IO-поток); БД уже на v11 от старшей сборки, поставлена 1.17 (БД v10) | — (см. `d43de05e`; recovery-экран) | уже было / по дизайну |
-| `14aabde3`, `03f96c45` | 1.18, 1.22 | NPE в `system_server` `completePauseLocked` при подтверждении паузы | `9d7e0dd`, `0e8fa94` (`SystemCrashFilter`) | исправлено |
+| `14aabde3`, `03f96c45`, «1.2 (67)» (без сигнатуры, Allwinner H616) | 1.2, 1.18, 1.22 | NPE в `system_server` `completePauseLocked` при подтверждении паузы | `9d7e0dd`, `0e8fa94` (`SystemCrashFilter`) | исправлено |
 | `205a28f2`, `b5338585` (1.16), `10003130` (1.18) | ≤1.19 | `DeadSystemException` в binder-вызовах при смерти system_server | `9d7e0dd` (семейство фильтра) | уже было / среда |
 | RuTube signed URL → 404/410 до первого кадра | 1.23 | мгновенный терминал при живом бюджете открытия | `cee454a` (рунг `RESOLVE_FRESH`) | исправлено |
 | Сброс соединения до первого кадра (`IO_NETWORK_CONNECTION_FAILED`) | 1.24 | то же, без HTTP-ответа | `e895e95` | исправлено |
