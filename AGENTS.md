@@ -145,6 +145,19 @@ Push без успешного выполнения этих трёх коман
 Сборка без карты не публикуется: `publish.cmd` падает, если `mapping.txt` не найден;
 `build-release.cmd` падает, если архиватор не нашёл карту для собранного флейвора.
 
+## Сетевые проверки и репро-скрипты
+
+- Любой сетевой запрос из проб, диагностики и репро-скриптов выполнять **явно без прокси**:
+  в PowerShell `-NoProxy` или `$handler.UseProxy = $false` (Windows PowerShell 5.1 не знает
+  `-NoProxy`), в Python `ProxyHandler({})` / `trust_env=False` / пустые `HTTP(S)_PROXY`.
+  Системный прокси на этой машине искажает ответы CDN и RuTube-эндпоинтов.
+- Готовые примеры без прокси (все найденные PS1 на двух репозиториях; в OWNTV их нет):
+  - `C:\Work\SmartRuTube\scripts\check-tv-channels.ps1` (Windows PowerShell 5.1: `$handler.UseProxy = $false`)
+  - `C:\Work\SmartRuTube\scripts\scan-tv-captions.ps1` (`Invoke-WebRequest -NoProxy`)
+  - `C:\Work\SmartRuTube\scripts\check-kids-channels.ps1` (`Invoke-WebRequest -NoProxy`)
+  - `C:\Work\SmartRuTube\scripts\repro-channel-crash.ps1`
+  - `C:\Work\SmartRuTube\build\procs.ps1`
+
 ## Git
 
 **Строго запрещено создавать новые ветки без прямого указания пользователя** — в том числе
