@@ -2636,6 +2636,13 @@
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	the ExoPlayer preview had already failed
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	timeout
 1	log	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	unavailable:${e.unavailable.reason.name}
+1	technical	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	\0
+1	protocol	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	#EXTM3U
+1	technical	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	.m3u
+1	technical	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	.m3u8
+1	regex	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	\\s+
+1	log	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	playlist body is empty (0B) - the edge answered with no body
+1	log	app/src/main/java/tv/own/owntv/player/ManifestHeadProbe.kt	playlist body is not HLS (${head.size}B head): '$shown'
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	budgetMs=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	bufferedMs=
 1	log	app/src/main/java/tv/own/owntv/player/OpeningDiagnostics.kt	decoder=

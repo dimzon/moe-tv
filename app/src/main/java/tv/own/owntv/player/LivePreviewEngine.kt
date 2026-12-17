@@ -3677,7 +3677,14 @@ class LivePreviewEngine(
                     .setTsSubtitleFormats(listOf(cc1)),
             ).setLoadErrorHandlingPolicy(playedLivePolicy)
                 .setDrmSessionManagerProvider(tv.own.owntv.core.drm.InlineClearKeyDrmProvider)
-            cachedHlsCcFactory = HlsMediaSource.Factory(cachedHttpDataSource!!)
+            // The playlist loads go through a pass-through probe that records the head of any body
+            // that is not an HLS manifest (see ManifestHeadProbe): the malformed-manifest error
+            // names no body, and "HTML stub / JSON refusal / truncated playlist" decides what to do.
+            val httpFactory = cachedHttpDataSource!!
+            val probedFactory = androidx.media3.datasource.DataSource.Factory {
+                ManifestHeadProbe(httpFactory.createDataSource())
+            }
+            cachedHlsCcFactory = HlsMediaSource.Factory(probedFactory)
                 .setDrmSessionManagerProvider(tv.own.owntv.core.drm.InlineClearKeyDrmProvider)
                 // Read per playlist load, so the setting needs no cache reset.
                 .setPlaylistParserFactory(SdrVariants.ParserFactory { preferSdr })
