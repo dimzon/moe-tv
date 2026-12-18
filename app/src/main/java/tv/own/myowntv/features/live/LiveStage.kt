@@ -258,8 +258,7 @@ internal fun LiveStagePane(
     // preview pane and the player agree on whether screenshots and recordings show the video.
     val videoSurface by org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
         .videoSurfaceMode.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.SettingsRepository.VideoSurface.SURFACE_VIEW)
-    val playing = showVideo && previewState != tv.own.owntv.player.LivePreviewEngine.State.ERROR &&
-        previewState != tv.own.owntv.player.LivePreviewEngine.State.IDLE
+    val playing = showVideo && previewState == tv.own.owntv.player.LivePreviewEngine.State.PLAYING
     val loading = showVideo && previewState == tv.own.owntv.player.LivePreviewEngine.State.LOADING
     val videoR = 28.mpx
     val videoShadow = tv.own.myowntv.ui.theme.stageShadow(0.55f)

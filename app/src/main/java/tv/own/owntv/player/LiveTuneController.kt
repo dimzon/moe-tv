@@ -395,6 +395,25 @@ class LiveTuneController(
         engine.stop()
     }
 
+    /**
+     * Stop only the preview request/stream. A full-screen tune promoted on the same engine
+     * ([_liveOnExo]) is left alone. Does nothing when the preview is already idle, so stepping
+     * focus across the list does not log an engine stop on every press.
+     */
+    fun stopPreviewStream() {
+        if (_liveOnExo.value) return
+        val hadWork = previewJob?.isActive == true ||
+            engine.currentUrl != null ||
+            engine.state.value != LivePreviewEngine.State.IDLE
+        previewJob?.cancel()
+        previewRequest = previewRequest.invalidate()
+        if (!hadWork) return
+        current = null
+        exoStalkerCmd = null
+        setReconnect(null, null)
+        engine.stop()
+    }
+
     /** Cancel the tune in flight, from outside [launch]. */
     fun cancelTune() {
         tuneJob?.cancel()

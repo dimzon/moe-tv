@@ -33,8 +33,11 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,7 +130,8 @@ fun LiveScreen(
     val homePinnedIds by vm.homePinnedIds.collectAsStateWithLifecycle()
     val showChannelNumbers by vm.showChannelNumbers.collectAsStateWithLifecycle()
     val externalPlayerOn by vm.externalPlayerOn.collectAsStateWithLifecycle()
-    val previewChannel by vm.previewChannel.collectAsStateWithLifecycle()
+    val previewChannelState = vm.previewChannel.collectAsStateWithLifecycle()
+    val stageChannel by vm.stageChannel.collectAsStateWithLifecycle()
     val previewCategoryName by vm.previewCategoryName.collectAsStateWithLifecycle()
     val previewArmed by vm.previewArmed.collectAsStateWithLifecycle()
     val previewBlockedSingleSession by vm.previewBlockedSingleSession.collectAsStateWithLifecycle()
@@ -180,14 +184,21 @@ fun LiveScreen(
 
     // In-pane preview: play the focused channel after the focus settles (700ms). Disabled while the
     // fullscreen/mini player owns the surface (previewEnabled=false) to avoid two surfaces fighting.
-    LaunchedEffect(previewChannel?.id, effectivePreview, previewArmed, previewOnOk, previewBlockedByMemory) {
+    // The channel is observed through snapshotFlow rather than as a composition read, so stepping
+    // focus does not recompose the whole screen; the old stream is stopped the moment focus leaves it
+    // (onChannelFocused), and the pane shows the channel logo while no stream runs or the new one loads.
+    LaunchedEffect(effectivePreview, previewArmed, previewOnOk, previewBlockedByMemory) {
         // previewArmed gates the case where the last channel was restored on startup — we don't auto-preview
         // it until the user actually focuses a channel (then it plays normally). Critical pressure keeps
         // focus from starting a new decoder for the rest of the process; OK still plays explicitly.
         if (previewOnOk || !effectivePreview || !previewArmed || previewBlockedByMemory) return@LaunchedEffect
-        val ch = previewChannel ?: return@LaunchedEffect
-        delay(700)
-        vm.playPreview(ch)
+        snapshotFlow { previewChannelState.value?.id }
+            .distinctUntilChanged()
+            .collectLatest {
+                val ch = previewChannelState.value ?: return@collectLatest
+                delay(700)
+                vm.playPreview(ch)
+            }
     }
     // With "OK previews first" the pane plays only what OK chose (or the channel just watched full
     // screen); this takes it back whenever the pane can play again — back from the player or another tab.
@@ -393,7 +404,7 @@ fun LiveScreen(
     // (not the nav panel).
     LaunchedEffect(restoreFocus, channels.itemCount) {
         if (!restoreFocus || channels.itemCount == 0) return@LaunchedEffect
-        val ch = previewChannel
+        val ch = previewChannelState.value
         val idx = if (ch != null) channels.itemSnapshotList.items.indexOfFirst { it.id == ch.id } else -1
         if (idx >= 0) {
             revealRow(idx)
@@ -462,7 +473,7 @@ fun LiveScreen(
     // Focus from the categories to the channel list: the remembered channel, else the first row (a
     // locked category's Enter PIN button holds its requester), else the search field.
     fun focusChannelList() {
-        val targetId = if (rememberLive) perCategoryChannelIds[selectedKey] ?: previewChannel?.id else previewChannel?.id
+        val targetId = if (rememberLive) perCategoryChannelIds[selectedKey] ?: previewChannelState.value?.id else previewChannelState.value?.id
         scope.launch {
             if (channels.itemCount > 0) {
                 val targetIdx = if (targetId != null) {
@@ -602,10 +613,9 @@ fun LiveScreen(
 
         val targetChannelIdState = remember {
             androidx.compose.runtime.derivedStateOf {
-                if (rememberLive) perCategoryChannelIds[selectedKey] ?: previewChannel?.id else previewChannel?.id
+                if (rememberLive) perCategoryChannelIds[selectedKey] ?: previewChannelState.value?.id else previewChannelState.value?.id
             }
         }
-        val targetChannelId by targetChannelIdState
 
         // The list side, dimmed to 40% while the sheet is over it.
         Box(
@@ -634,7 +644,7 @@ fun LiveScreen(
                         longPressEnabled = { selectedKey != LiveKey.All },
                         lastIndex = { channels.itemCount - 1 },
                         currentTargetIndex = {
-                            val pc = previewChannel
+                            val pc = previewChannelState.value
                             if (pc != null) {
                                 val idx = channels.itemSnapshotList.items.indexOfFirst { it.id == pc.id }
                                 if (idx >= 0) idx else effectiveListState.firstVisibleItemIndex
@@ -666,7 +676,7 @@ fun LiveScreen(
                     // Entering this pane lands on a channel row, never the search field.
                     .focusProperties {
                         onEnter = {
-                            if (targetChannelId == null || !focusCurrentRow()) runCatching { firstItemFocus.requestFocus() }
+                            if (targetChannelIdState.value == null || !focusCurrentRow()) runCatching { firstItemFocus.requestFocus() }
                         }
                     }
                     // Held Up/Down never escape the list; pinned (More) keeps Up for its tabs.
@@ -846,13 +856,14 @@ fun LiveScreen(
         if (previewShown) {
             // With "OK previews first" the video and its name plate stay on the channel OK chose while
             // the programme below follows the highlight; before any OK, the highlight as before.
-            val videoChannel = if (previewOnOk) paneChannel ?: previewChannel else previewChannel
+            // Both follow [stageChannel], the settled focus, so holding ▲/▼ only changes the list.
+            val videoChannel = if (previewOnOk) paneChannel ?: stageChannel else stageChannel
             LiveStagePane(
                 channel = videoChannel,
                 channelName = videoChannel?.let { ProviderTags.parse(it.name).name },
                 // With "OK previews first" the picture stays on the channel OK chose, but the
                 // programme below still follows the highlighted row.
-                nowNext = nowNextForChannel(keyedNowNext, previewChannel?.id, System.currentTimeMillis()),
+                nowNext = nowNextForChannel(keyedNowNext, stageChannel?.id, System.currentTimeMillis()),
                 previewEngine = vm.previewEngine,
                 showVideo = effectivePreview && (!previewOnOk || paneChannel != null),
                 singleSessionBlocked = previewBlockedSingleSession,

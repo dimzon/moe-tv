@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -283,6 +284,23 @@ class LiveViewModel(
     val nowNext: StateFlow<EpgNowNext?> = combine(keyedNowNext, _previewChannel, epgMinuteTick) { keyed, ch, _ ->
         nowNextForChannel(keyed, ch?.id, System.currentTimeMillis())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * The channel the right-hand stage pane shows: the focused channel only once focus has rested
+     * for ~350 ms AND that channel's guide answer is ready ([keyedNowNext]), so holding ▲/▼ leaves
+     * the pane untouched and the switch (logo + name + guide) lands in one frame. List focus and
+     * navigation keep using the undebounced [previewChannel].
+     */
+    val stageChannel: StateFlow<ChannelEntity?> = combine(
+        _previewChannel.debounce(350),
+        keyedNowNext,
+    ) { ch, (key, _) -> ch to key }
+        // A new debounced channel whose guide read is still in flight is skipped, not turned into
+        // null: the pane keeps its previous channel and switches once, atomically, when the guide
+        // answer for the new channel arrives. A cleared focus (stopPreview) does clear the pane.
+        .transform { (ch, key) -> if (ch == null || ch.id == key) emit(ch) }
+        .distinctUntilChanged { a, b -> a?.id == b?.id }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The channel-change banner reads the same guarded answer as the rows and the pane. */
     val zapGuide: StateFlow<EpgNowNext?> get() = nowNext
@@ -739,6 +757,10 @@ class LiveViewModel(
 
     fun onChannelFocused(channel: ChannelEntity) {
         _previewArmed.value = true // a real user focus — the in-pane preview may now play
+        // The old stream stops on the first step away from it, not after the focus settles: the pane
+        // falls back to the channel's logo while no stream runs. With OK previews first, focus does
+        // not move the pane stream at all; OK switches it in playPreview.
+        if (_previewChannel.value?.id != channel.id && !livePreviewOnOk.value) stopPreviewStream()
         browseTo(channel)
     }
 
@@ -817,6 +839,10 @@ class LiveViewModel(
 
     /** In-pane preview playback (no history) — triggered by the UI after the focus settles. */
     fun playPreview(channel: ChannelEntity) {
+        // A deliberate OK on another channel (OK previews first) switches the pane at once: drop the
+        // old stream before resolving the new one so the pane never shows the previous channel's
+        // picture under the new channel's card. The same channel keeps playing (re-focus / retake).
+        if (_paneChannel.value?.id != channel.id) stopPreviewStream()
         // Recorded even when it cannot play (a hidden folder, a one-stream panel): a second OK on it
         // must still open full screen.
         _paneChannel.value = channel
@@ -826,6 +852,16 @@ class LiveViewModel(
         // reloading, mints a fresh play link, and holds back on a one-session panel while full screen
         // holds the stream.
         live.preview(channel, muted = !livePreviewAudio.value)
+    }
+
+    /**
+     * Stop the preview stream immediately, keeping the channel identities the screen shows. Used
+     * when focus moves to another channel (the old picture must never sit under the new card while
+     * the new stream waits to start) and before a deliberate OK switch. Full-screen playback is
+     * promoted on the same engine and is left alone.
+     */
+    fun stopPreviewStream() {
+        live.stopPreviewStream()
     }
 
     // --- Multiview: channels kept from the browse screen ------------------------------------------
