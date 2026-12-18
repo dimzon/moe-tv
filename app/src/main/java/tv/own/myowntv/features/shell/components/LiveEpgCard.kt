@@ -1,6 +1,8 @@
 package tv.own.myowntv.features.shell.components
 
 import tv.own.myowntv.ui.theme.hudInk
+import tv.own.myowntv.ui.theme.hudShade
+import tv.own.myowntv.ui.theme.mpx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,10 +41,13 @@ import tv.own.owntv.core.live.EpgNowNext
 enum class EpgCardVariant { LIVE, ARCHIVE }
 
 /**
- * Now / Next for the PLAYING live channel, laid out horizontally so it can live in the player's top
- * bar beside the channel identity (the older vertical Before/Now/Next card sat on the right edge,
- * where the history channel list now goes). Informational only: never focusable, and renders NOTHING
+ * Now / Next for the PLAYING live channel: one wide strip laid out above the player's bottom dock.
+ * Now takes the left column (title + time, one synopsis line, progress bar); Next is the narrower
+ * right column after a hairline separator. Informational only: never focusable, and renders NOTHING
  * when the channel has no guide data — a permanent "no info" block would be noise on every unhide.
+ *
+ * Widths are in mpx (design pixels) like every Stage surface: dp here rendered 1.8x wider on the
+ * box's 320 dpi panel and squeezed the Next column into wrapped letters at the screen edge.
  */
 @Composable
 fun LiveEpgCard(
@@ -65,74 +70,89 @@ fun LiveEpgCard(
     // not about the present — otherwise a programme from yesterday reads as 100% finished.
     val nowMs = if (archive) (atMs ?: wallNow) else wallNow
 
+    val shape = RoundedCornerShape(18.mpx)
     Row(
-        modifier = if (!archive) modifier else modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(tv.own.myowntv.ui.theme.stageAccent.accent.copy(alpha = 0.09f))
-            .border(1.dp, tv.own.myowntv.ui.theme.stageAccent.accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .clip(shape)
+            .background(if (archive) tv.own.myowntv.ui.theme.stageAccent.accent.copy(alpha = 0.09f) else hudShade(0.55f))
+            .border(
+                1.mpx,
+                if (archive) tv.own.myowntv.ui.theme.stageAccent.accent.copy(alpha = 0.45f)
+                else hudInk.copy(alpha = 0.10f),
+                shape,
+            )
+            .padding(horizontal = 22.mpx, vertical = 12.mpx),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(20.mpx),
     ) {
         epg.now?.let { entry ->
-            Column(Modifier.widthIn(max = 300.dp)) {
-                SlotLabel(stringResource(if (archive) R.string.content_archive_playing else R.string.content_live_now), tv.own.myowntv.ui.theme.stageAccent.accent)
-                Text(
-                    entry.title,
-                    style = tv.own.myowntv.ui.theme.stageText(25, 500),
-                    color = hudInk,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Column(Modifier.weight(1f)) {
+                SlotLabel(
+                    stringResource(if (archive) R.string.content_archive_playing else R.string.content_live_now),
+                    tv.own.myowntv.ui.theme.stageAccent.accent,
                 )
                 val remaining = ((entry.stopMs - nowMs) / 60_000L).toInt()
-                Text(
-                    if (remaining in 1..600) {
-                        stringResource(
-                            R.string.content_live_time_remaining,
-                            // The whole slot, not the end alone: beside "Live next" (a start–end range)
-                            // a lone end time read as the start.
-                            stringResource(R.string.content_live_time_range, formatTime(entry.startMs), formatTime(entry.stopMs)),
-                            remaining,
-                        )
-                    } else {
+                val timeLine = if (remaining in 1..600) {
+                    stringResource(
+                        R.string.content_live_time_remaining,
+                        // The whole slot, not the end alone: beside "Live next" (a start–end range)
+                        // a lone end time read as the start.
                         stringResource(
                             R.string.content_live_time_range,
                             formatTime(entry.startMs),
                             formatTime(entry.stopMs),
-                        )
-                    },
-                    style = tv.own.myowntv.ui.theme.stageText(20, 500),
-                    color = hudInk.copy(alpha = 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                        ),
+                        remaining,
+                    )
+                } else {
+                    stringResource(
+                        R.string.content_live_time_range,
+                        formatTime(entry.startMs),
+                        formatTime(entry.stopMs),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        entry.title,
+                        style = tv.own.myowntv.ui.theme.stageText(28, 600),
+                        color = hudInk,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(14.mpx))
+                    Text(
+                        timeLine,
+                        style = tv.own.myowntv.ui.theme.stageText(19, 500),
+                        color = hudInk.copy(alpha = 0.55f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 // What the programme actually IS, not just what it is called. The guide carries this
-                // for every stored programme row, and until now the only place it surfaced was the
-                // Guide screen — so anyone watching live could read a title and nothing else. Two
-                // lines: enough to tell an episode apart, short enough that the card stays a strip
-                // across the top of the picture.
+                // for every stored programme row; one line keeps the strip low over the picture.
                 entry.description?.takeIf { it.isNotBlank() }?.let { synopsis ->
+                    Spacer(Modifier.height(4.mpx))
                     Text(
                         synopsis,
-                        style = tv.own.myowntv.ui.theme.stageText(20, 500),
+                        style = tv.own.myowntv.ui.theme.stageText(19, 500),
                         color = hudInk.copy(alpha = 0.62f),
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 val span = (entry.stopMs - entry.startMs).toFloat()
                 if (span > 0f) {
                     val progress = ((nowMs - entry.startMs) / span).coerceIn(0f, 1f)
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(8.mpx))
                     Box(
-                        Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp))
+                        Modifier.fillMaxWidth().height(4.mpx).clip(RoundedCornerShape(2.mpx))
                             .background(hudInk.copy(alpha = 0.18f)),
                     ) {
                         Box(
-                            Modifier.fillMaxWidth(progress).height(2.dp)
-                                .clip(RoundedCornerShape(1.dp)).background(tv.own.myowntv.ui.theme.stageAccent.accent),
+                            Modifier.fillMaxWidth(progress).height(4.mpx)
+                                .clip(RoundedCornerShape(2.mpx)).background(tv.own.myowntv.ui.theme.stageAccent.accent),
                         )
                     }
                 }
@@ -140,11 +160,14 @@ fun LiveEpgCard(
         }
         // Hairline separator, only when both halves are present.
         if (epg.now != null && epg.next != null) {
-            Box(Modifier.height(34.dp).widthIn(min = 1.dp, max = 1.dp).background(hudInk.copy(alpha = 0.18f)))
+            Box(Modifier.width(1.mpx).height(96.mpx).background(hudInk.copy(alpha = 0.18f)))
         }
         epg.next?.let { entry ->
-            Column(Modifier.widthIn(max = 240.dp)) {
-                SlotLabel(stringResource(if (archive) R.string.content_archive_then else R.string.content_live_next), hudInk.copy(alpha = 0.45f))
+            Column(Modifier.weight(if (epg.now != null) 0.34f else 1f)) {
+                SlotLabel(
+                    stringResource(if (archive) R.string.content_archive_then else R.string.content_live_next),
+                    hudInk.copy(alpha = 0.45f),
+                )
                 Text(
                     entry.title,
                     style = tv.own.myowntv.ui.theme.stageText(25, 400),
@@ -158,7 +181,7 @@ fun LiveEpgCard(
                         formatTime(entry.startMs),
                         formatTime(entry.stopMs),
                     ),
-                    style = tv.own.myowntv.ui.theme.stageText(20, 500),
+                    style = tv.own.myowntv.ui.theme.stageText(19, 500),
                     color = hudInk.copy(alpha = 0.4f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

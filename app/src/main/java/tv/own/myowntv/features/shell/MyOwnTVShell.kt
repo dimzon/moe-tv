@@ -1396,7 +1396,10 @@ fun MyOwnTVShell(
                     liveEpgCard = if (isLiveChannel) {
                         {
                             val epg by liveVm.nowNext.collectAsStateWithLifecycle()
-                            tv.own.myowntv.features.shell.components.LiveEpgCard(epg = epg)
+                            tv.own.myowntv.features.shell.components.LiveEpgCard(
+                                epg = epg,
+                                modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 8.dp),
+                            )
                         }
                     } else null,
                     modifier = Modifier.fillMaxSize(),

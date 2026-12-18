@@ -588,7 +588,7 @@ fun PlayerHud(
             // the inner edge. A pure gradient faded out exactly where the chips and the Now/Next text sit,
             // so those washed out on bright scenes; a hard-edged band would instead draw a visible seam
             // across the picture. The colour stops give the panel first, then the feather.
-            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(210.dp)
+            Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(140.dp)
                 .gradientWash(
                     vertical = true,
                     0.0f to hudShade(0.72f),
@@ -603,16 +603,16 @@ fun PlayerHud(
                     1.0f to hudShade(0.78f),
                 ))
 
-            // One unified strip: back · logo · chips-over-channel-name · Now/Next guide. The channel name
-            // used to be drawn twice (here and in a floating card below), with the guide stranded on the
-            // right edge — that space belongs to the history list now.
+            // Clean identity strip: back · logo · channel number + name, with the compact clock at the
+            // far end. Technical stream chips live in the dock's band A and the Now/Next guide sits
+            // above the dock, so the channel name gets the whole strip to itself.
             // The strip is the same on an error as on a healthy channel: the viewer keeps the channel
-            // identity, the guide and the clock while deciding whether to retry or zap away.
+            // identity and the clock while deciding whether to retry or zap away.
             TopBar(
-                player, streamChips.ifEmpty { listOfNotNull(videoRes) }, onBack,
+                player = player,
+                onBack = onBack,
                 modifier = Modifier.align(Alignment.TopStart),
-                trailing = liveEpgCard,
-                centre = { PlayerClock() },
+                clock = { PlayerClock() },
             )
 
             // The transport has nothing to act on while the channel is in an error, so it stays hidden;
@@ -624,10 +624,16 @@ fun PlayerHud(
 
             val reportSavedMessage = stringResource(R.string.player_report_saved)
 
-            BottomBar(
-                player = player,
-                volume = volume, audioCount = audioCount, subCount = subCount, zoomMode = zoomMode,
-                onPreviousChannel = onPreviousChannel,
+            // Bottom stack: the Now/Next guide strip directly above the dock, then the dock itself
+            // (stream chips + LIVE badge in band A, tools in band B). The guide draws nothing for a
+            // channel without guide data, so no empty box is left behind.
+            Column(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                liveEpgCard?.invoke()
+                BottomBar(
+                    player = player,
+                    volume = volume, audioCount = audioCount, subCount = subCount, zoomMode = zoomMode,
+                    chips = streamChips.ifEmpty { listOfNotNull(videoRes) },
+                    onPreviousChannel = onPreviousChannel,
                 onInfo = { showInfo = !showInfo }, infoOn = showInfo,
                 onReport = {
                     val meta = player.currentMeta.value
@@ -658,9 +664,10 @@ fun PlayerHud(
                 retryFocus = retryFocus,
                 favorite = favorite, onToggleFavorite = onToggleFavorite,
                 onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
-                onMultiview = onMultiview,
-                modifier = Modifier.align(Alignment.BottomStart),
-            )
+                    onMultiview = onMultiview,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         // Bottom-centre toast, semi-transparent — the smoothness hint and the "report saved"

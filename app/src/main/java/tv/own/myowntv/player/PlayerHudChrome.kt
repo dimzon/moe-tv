@@ -69,66 +69,53 @@ import tv.own.myowntv.ui.theme.animationsOn
 
 @Composable
 internal fun TopBar(
-    player: PlaybackEngine, chips: List<String>,
-    onBack: () -> Unit, modifier: Modifier = Modifier,
-    // The Now/Next guide, rendered at the far end of the same strip.
-    trailing: (@Composable () -> Unit)? = null,
-    // The clock. Rendered between two equal-weight halves so it lands on the true centre of the screen
-    // whatever the channel name and guide card happen to be doing on either side of it.
-    centre: (@Composable () -> Unit)? = null,
+    player: PlaybackEngine,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    // The compact clock at the far end of the strip; the Now/Next guide lives above the bottom dock.
+    clock: (@Composable () -> Unit)? = null,
 ) {
     // Reactive meta so the title row updates instantly on a channel zap (the plain vars aren't observed).
     val meta by player.currentMeta.collectAsStateWithLifecycle()
     val displayTitle = meta.title?.takeIf { it.isNotBlank() } ?: ""
-    Row(modifier = modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.Top) {
-      // Left half. Equal weight to the right half, so [centre] sits on the real midpoint of the screen
-      // rather than the midpoint of whatever space the title happened to leave over.
-      Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         CircleButton(MyOwnTVIcon.BACK, size = 40, onClick = onBack)
         Spacer(Modifier.width(14.dp))
         // The channel logo sits with the channel NAME (identity), not with the programme — so the
         // whole "which channel am I on" group reads as one unit however wide the TV is.
         ChannelLogo(meta.logoUrl, displayTitle, size = 46)
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            // The technical chips stack ABOVE the channel name.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                chips.forEachIndexed { i, label ->
-                    if (i > 0) Box(Modifier.size(3.dp).clip(CircleShape).background(hudInk.copy(alpha = 0.3f)))
-                    Text(label, style = tv.own.myowntv.ui.theme.stageText(22, 700), color = hudInk.copy(alpha = 0.5f))
-                }
-                // The LIVE badge has left the top bar: live status is the stateful badge at the right
-                // end of the dock's band A, beside the picture it describes.
+        // Channel number ahead of the name — this is where you look to learn the number of a
+        // channel you arrived at by zapping. meta.subtitle carries it ("#123") only while the
+        // "Channel numbers" setting is on, so an off setting leaves the name alone.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            meta.subtitle?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = tv.own.myowntv.ui.theme.stageText(32, 600),
+                    color = hudInk.copy(alpha = 0.45f),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(10.dp))
             }
-            Spacer(Modifier.height(2.dp))
-            // Channel number ahead of the name — this is where you look to learn the number of a
-            // channel you arrived at by zapping. meta.subtitle carries it ("#123") only while the
-            // "Channel numbers" setting is on, so an off setting leaves the name alone.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                meta.subtitle?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        it,
-                        style = tv.own.myowntv.ui.theme.stageText(32, 600),
-                        color = hudInk.copy(alpha = 0.45f),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(displayTitle, style = tv.own.myowntv.ui.theme.stageText(32, 600), color = hudInk, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Text(
+                displayTitle,
+                style = tv.own.myowntv.ui.theme.stageText(32, 600),
+                color = hudInk,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-      } // end left half
-      if (centre != null) {
-          Spacer(Modifier.width(20.dp))
-          centre()
-          Spacer(Modifier.width(20.dp))
-      }
-      // Right half, pushed to the far edge. Same weight as the left, hence the true centring above.
-      Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Top) {
-          if (trailing != null) trailing()
-      }
+        if (clock != null) {
+            Spacer(Modifier.width(20.dp))
+            clock()
+        }
     }
 }
 
@@ -264,6 +251,9 @@ internal fun CenterControls(
 internal fun BottomBar(
     player: PlaybackEngine,
     volume: Int, audioCount: Int, subCount: Int, zoomMode: ZoomMode,
+    // Live stream facts (aspect · resolution · fps · bitrate · audio): one line at the left end of
+    // band A, opposite the LIVE badge. Moved off the top strip so the channel name gets its width.
+    chips: List<String> = emptyList(),
     onInfo: (() -> Unit)? = null, infoOn: Boolean = false, onReport: (() -> Unit)? = null,
     favorite: Boolean = false, onToggleFavorite: (() -> Unit)? = null,
     onPreviousChannel: (() -> Unit)? = null,
@@ -286,10 +276,31 @@ internal fun BottomBar(
         // Band A — the instrument. A live stream has no timeline; its state is the badge, at the
         // right end of the band, beside the picture it describes. On a failed channel the band carries
         // the error and Retry instead, above the controls that stay fully usable.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (errorTitle != null) {
                 ErrorPanel(errorTitle, errorDetail, errorReason, errorSpec, errorRaw, onRetry, retryFocus)
             } else {
+                if (chips.isNotEmpty()) {
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        chips.forEachIndexed { i, label ->
+                            if (i > 0) Box(Modifier.size(3.dp).clip(CircleShape).background(hudInk.copy(alpha = 0.3f)))
+                            Text(
+                                label,
+                                style = tv.own.myowntv.ui.theme.stageText(20, 600),
+                                color = hudInk.copy(alpha = 0.5f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(16.dp))
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 LiveStateBadge()
             }
         }
