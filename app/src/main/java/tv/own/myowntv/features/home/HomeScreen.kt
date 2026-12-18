@@ -103,7 +103,6 @@ fun HomeScreen(
     val heroPreviewEngine = koinInject<HeroPreviewEngine>()
     val engineState by heroPreviewEngine.state.collectAsStateWithLifecycle()
     val isPreviewActive by vm.isPreviewActive.collectAsStateWithLifecycle()
-    val lastInteractionMs by vm.lastHeroInteractionMs.collectAsStateWithLifecycle()
     val showChannelNumbers by vm.showChannelNumbers.collectAsStateWithLifecycle()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val homeScope = rememberCoroutineScope()
@@ -225,7 +224,6 @@ fun HomeScreen(
         return
     }
 
-    val hero = state.heroCards.getOrNull(state.activeHeroIndex)
     // Scroll only as far as the focused row needs to be fully on screen (focus on Favourite
     // channels leaves Keep watching where it is). The TV default instead pins the focused item a
     // third of the way down, which slid the whole page up on every ▼. The hero itself never scrolls.
@@ -306,11 +304,10 @@ fun HomeScreen(
                                     onCardFocusChanged = { index, hasFocus ->
                                         if (hasFocus) {
                                             if (previewIndex != index) {
-                                                heroPreviewEngine.stop() // stop the previous card's video first
+                                                if (previewIndex >= 0) heroPreviewEngine.stop() // stop the previous card's video first
                                                 previewIndex = -1 // the dwell timer starts it again after 3 s
                                             }
                                             focusedHeroIndex = index
-                                            vm.onHeroUserNavigate(index)
                                             vm.setHeroFocused(true)
                                             onChildFocused()
                                         } else if (focusedHeroIndex == index) {
@@ -367,8 +364,10 @@ fun HomeScreen(
     }
 
     // The preview starts after the card has settled, so decoder setup does not compete with the focus lift.
-    LaunchedEffect(isPreviewActive, hero, previewIndex, focusedHeroIndex, lastInteractionMs) {
-        if (!isPreviewActive || hero == null || previewIndex < 0 ||
+    // Keyed on the local dwell index, not on VM state copied per focus: sweeping cards only moves focus.
+    LaunchedEffect(isPreviewActive, state.heroCards, previewIndex, focusedHeroIndex) {
+        val scheduledHero = state.heroCards.getOrNull(previewIndex)
+        if (!isPreviewActive || scheduledHero == null || previewIndex < 0 ||
             focusedHeroIndex != previewIndex
         ) {
             heroPreviewEngine.stop()
@@ -376,14 +375,12 @@ fun HomeScreen(
         }
 
         val scheduledIndex = previewIndex
-        val scheduledHero = hero
-        val interactionStamp = lastInteractionMs
 
         heroPreviewEngine.stop()
         kotlinx.coroutines.delay(520L)
-        if (!isPreviewActive || interactionStamp != lastInteractionMs) return@LaunchedEffect
+        if (!isPreviewActive) return@LaunchedEffect
         if (focusedHeroIndex != scheduledIndex || previewIndex != scheduledIndex) return@LaunchedEffect
-        if (scheduledHero != state.heroCards.getOrNull(state.activeHeroIndex)) return@LaunchedEffect
+        if (scheduledHero != state.heroCards.getOrNull(scheduledIndex)) return@LaunchedEffect
 
         vm.startPreview(scheduledHero)
     }

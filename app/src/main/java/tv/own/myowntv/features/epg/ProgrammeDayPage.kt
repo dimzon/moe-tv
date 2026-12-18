@@ -157,11 +157,20 @@ internal fun ProgrammeDayPage(
         }
     }
     val listState = rememberLazyListState()
+    var lastScrollIndexAt by remember { mutableLongStateOf(0L) }
     // Key on the loaded data, not on `lines`: `lines` is rebuilt by the 30-second `now` ticker,
     // so including it made a long list scroll itself back every half minute.
+    // While ▲/▼ is held (index changes faster than 250 ms), jump instantly; animate only for a
+    // single considered press, so a burst of repeats does not queue/cancel an animation per step.
     LaunchedEffect(index, list) {
         val line = lines.indexOfFirst { it is PageLine.Programme && it.index == index }
-        if (line >= 0) runCatching { listState.animateScrollToItem((line - 2).coerceAtLeast(0)) }
+        if (line < 0) return@LaunchedEffect
+        val target = (line - 2).coerceAtLeast(0)
+        val nowMs = System.currentTimeMillis()
+        val rapid = nowMs - lastScrollIndexAt < 250L
+        lastScrollIndexAt = nowMs
+        if (rapid) runCatching { listState.scrollToItem(target) }
+        else runCatching { listState.animateScrollToItem(target) }
     }
 
     // The open programme's buttons, filled in by the open row (they read the guide's live state).
@@ -358,7 +367,15 @@ private fun OpenProgramme(
         onActions(buttons.size) { i -> latest.value.getOrNull(i)?.takeIf { it.second }?.let { it.third(); true } ?: false }
     }
     // The stored copy carries the synopsis and details; the times stay this row's (they carry the EPG offset).
-    val full by produceState<EpgProgrammeEntity?>(null, p.id) { value = if (p.description == null && p.id > 0) vm.programmeFull(p.id) else null }
+    // While the cursor sweeps the day, only the row it rests on pays for the full copy read.
+    val full by produceState<EpgProgrammeEntity?>(null, p.id) {
+        if (p.description == null && p.id > 0) {
+            delay(150)
+            value = vm.programmeFull(p.id)
+        } else {
+            value = null
+        }
+    }
     val shown = full?.copy(startMs = p.startMs, stopMs = p.stopMs) ?: p
     val length = ((shown.stopMs - shown.startMs) / 60_000L).toInt().takeIf { it > 0 }
         ?.let { stringResource(R.string.player_duration_minutes, it) }

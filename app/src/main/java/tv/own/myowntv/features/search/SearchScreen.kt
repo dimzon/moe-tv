@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import tv.own.myowntv.R
@@ -135,6 +137,7 @@ fun SearchScreen(
     val kinds by vm.kinds.collectAsStateWithLifecycle()
     val nowPlaying by liveVm.nowPlaying.collectAsStateWithLifecycle()
     val keyedNowNext by liveVm.keyedNowNext.collectAsStateWithLifecycle()
+    val stageChannel by liveVm.stageChannel.collectAsStateWithLifecycle()
     val livePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
     val singleSessionBlocked by liveVm.previewBlockedSingleSession.collectAsStateWithLifecycle()
 
@@ -156,23 +159,37 @@ fun SearchScreen(
     val filterEntry = filterFocus.getValue(kinds.filter { it in searchableKinds }.minOrNull() ?: searchableKinds.first())
     var filterFocused by remember { mutableStateOf<SearchKind?>(null) }
 
-    // The focused row drives the right side; nothing focused yet = the first result.
+    // State object without a delegated read: the focused result is observed inside effects, so
+    // stepping rows with the D-pad does not recompose the whole Search screen.
     var focusedKey by remember { mutableStateOf<String?>(null) }
-    val active = entries.firstOrNull { it.key == focusedKey && it.isResult() } ?: entries.firstOrNull { it.isResult() }
     // The preview plays only while the user is on a channel row (or its schedule), never just because
     // a channel is the first result under the field.
     var listHasFocus by remember { mutableStateOf(false) }
-    val activeChannel = active?.channel()?.takeIf { showingResults && listHasFocus }
     val previewOn = previewEnabled && livePreviewSetting
 
     // A channel shows Live TV's preview: the same guide lookup, and the same 700 ms settle before playing.
-    LaunchedEffect(activeChannel?.id, previewOn) {
-        val ch = activeChannel
-        if (ch == null) { liveVm.stopPreview(); return@LaunchedEffect }
-        liveVm.onChannelFocused(ch)
-        if (!previewOn) return@LaunchedEffect
-        delay(700)
-        liveVm.playPreview(ch)
+    // focusedKey/entries are read inside the effect (not composition) so sweeping the results only moves
+    // the highlight: the old stream stops at once, the right pane switches on the settled Live channel,
+    // and a new stream starts once focus rests.
+    LaunchedEffect(entries, showingResults, liveResults, listHasFocus, previewOn) {
+        if (!showingResults || !liveResults) {
+            liveVm.stopPreview()
+            return@LaunchedEffect
+        }
+        snapshotFlow { focusedKey }
+            .collectLatest { key ->
+                val active = entries.firstOrNull { it.key == key && it.isResult() } ?: entries.firstOrNull { it.isResult() }
+                val ch = active?.channel()
+                if (ch == null) { liveVm.stopPreview(); return@collectLatest }
+                if (liveVm.playingChannel?.id != ch.id) liveVm.stopPreviewStream()
+                liveVm.onChannelFocused(ch)
+                if (!previewOn || !listHasFocus) {
+                    liveVm.stopPreviewStream()
+                    return@collectLatest
+                }
+                delay(700)
+                liveVm.playPreview(ch)
+            }
     }
     // The "now on" part of a channel row's line (the cache the Live TV list fills).
     val channelRows = shown.channels.map { it.channel }
@@ -376,9 +393,9 @@ fun SearchScreen(
                 }
             }
 
-            // The right side, in one slot (x 944, w 912): Live TV's preview pane for the focused channel.
+            // The right side, in one slot (x 944, w 912): Live TV's preview pane for the settled channel.
             val panelModifier = Modifier.padding(start = panelX, top = 120.mpx).width(panelW)
-            val activeCh = active?.channel()
+            val activeCh = stageChannel
             if (activeCh != null) {
                 LiveStagePane(
                     channel = activeCh,

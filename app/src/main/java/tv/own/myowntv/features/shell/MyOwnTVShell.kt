@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,9 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -283,16 +287,20 @@ fun MyOwnTVShell(
     val peekTitle = browserRailItems.firstOrNull { it.key == peekKey }?.title?.takeIf { it.isNotBlank() }
         ?: if (peekChannels == zapChannels) zapOverlayTitle else builtInListTitle(peekKey)
     val browserRailCounts by liveVm.railCounts.collectAsStateWithLifecycle()
-    val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
+    // State object, not a delegated value: reading it in composition would recompose the whole shell
+    // on every focus step in Live/Search. Player-only code reads .value inside its own branch/effects.
+    val previewChannelState = liveVm.previewChannel.collectAsStateWithLifecycle()
     val overlayProgrammes by liveVm.nowProgrammes.collectAsStateWithLifecycle()
     val overlayFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
     // Favorite state for the player HUD's in-stream favorite toggle.
     val liveFavoriteIds by liveVm.favoriteIds.collectAsStateWithLifecycle()
     // Favorite toggle for the playing channel. Hoisted here because the audio capsule in the top bar
-    // carries the same control as the fullscreen HUD.
+    // carries the same control as the fullscreen HUD. Only read while a player is actually up: during
+    // plain Live/Search browsing playerMode is NONE and the shell must not follow every focus change.
+    val previewChannelForPlayer = if (playerMode == PlayerMode.NONE) null else previewChannelState.value
     val favToggle: (() -> Unit)? =
-        previewChannel?.let { ch -> { liveVm.toggleFavorite(ch) } }
-    val favActive = previewChannel?.let { liveFavoriteIds.contains(it.id) } ?: false
+        previewChannelForPlayer?.let { ch -> { liveVm.toggleFavorite(ch) } }
+    val favActive = previewChannelForPlayer?.let { liveFavoriteIds.contains(it.id) } ?: false
     // Tell core which playlist is on screen, so its background catalogue drain steps aside while the
     // user is watching. Core cannot work this out alone: the player engines are handed
     // a URL and have no notion of a sourceId, and fullscreen playback deliberately never claims a
@@ -302,7 +310,7 @@ fun MyOwnTVShell(
     val watchingSourceId = if (playerMode == PlayerMode.NONE) {
         null
     } else {
-        previewChannel?.sourceId
+        previewChannelState.value?.sourceId
     }
     // DisposableEffect, not LaunchedEffect: zapping to another playlist has to close the old session
     // before opening the new one, and leaving the shell has to close the last one — a leaked session
@@ -324,9 +332,13 @@ fun MyOwnTVShell(
     }
     // Recently-watched channels for the right-hand history overlay — re-read each time it opens (and
     // after a zap, since tuning writes a new history row) so the newest channel is always on top.
-    val historyEntries by produceState(emptyList<tv.own.owntv.core.database.dao.ChannelWithWatchedAt>(), showHistoryList, previewChannel?.id) {
+    val historyEntries by produceState(emptyList<tv.own.owntv.core.database.dao.ChannelWithWatchedAt>(), showHistoryList) {
         if (!showHistoryList) { value = emptyList(); return@produceState }
-        value = runCatching { liveVm.historyChannels() }.getOrDefault(emptyList())
+        // Re-read each open and after a zap while open. Snapshot-flow instead of a composition key:
+        // otherwise the shell follows previewChannel on every focus step in Live/Search.
+        snapshotFlow { previewChannelState.value?.id }
+            .distinctUntilChanged()
+            .collect { value = runCatching { liveVm.historyChannels() }.getOrDefault(emptyList()) }
     }
     val historyChannels = remember(historyEntries) { historyEntries.map { it.channel } }
     val historyWatchedAt = remember(historyEntries) { historyEntries.associate { it.channel.id to it.watchedAt } }
@@ -512,16 +524,15 @@ fun MyOwnTVShell(
     }
     // The kept selection is spent the moment a channel actually starts playing full screen: that
     // press is the "and now open it" the plan describes, and nothing else in the app claims it.
-    LaunchedEffect(playerMode, previewChannel?.id, multiviewSelection.size) {
-        if (multiviewEnabled &&
-            multiview == null &&
-            multiviewSelection.isNotEmpty() &&
-            playerMode == PlayerMode.FULLSCREEN &&
-            zapSource == MainSection.LIVE_TV &&
-            previewChannel != null
-        ) {
-            multiview = openMultiview(previewChannel, multiviewSelection)
-        }
+    LaunchedEffect(playerMode, multiviewEnabled, multiview, multiviewSelection, zapSource) {
+        if (!multiviewEnabled ||
+            multiview != null ||
+            multiviewSelection.isEmpty() ||
+            playerMode != PlayerMode.FULLSCREEN ||
+            zapSource != MainSection.LIVE_TV
+        ) return@LaunchedEffect
+        val ch = snapshotFlow { previewChannelState.value }.filterNotNull().first()
+        if (multiview == null) multiview = openMultiview(ch, multiviewSelection)
     }
 
     val dockPlayer = {
@@ -557,7 +568,7 @@ fun MyOwnTVShell(
     val nowPlayingRail = when (playerMode) {
         PlayerMode.MINI, PlayerMode.AUDIO -> tv.own.myowntv.features.shell.components.NowPlayingRail(
             // A live channel's logo; the play mark otherwise.
-            logoUrl = previewChannel?.logoUrl,
+            logoUrl = previewChannelState.value?.logoUrl,
             audioMode = playerMode == PlayerMode.AUDIO,
             playing = dockedPlaying,
         )
@@ -1367,8 +1378,8 @@ fun MyOwnTVShell(
                     } else null,
                     // Live channels only, and only once Multiview is switched on: the channel on screen
                     // becomes tile 1 and the grid takes over. Everything it needs is already tuned.
-                    onMultiview = if (multiviewEnabled && isTunedLive && previewChannel != null) {
-                        { multiview = openMultiview(previewChannel, emptyList()) }
+                    onMultiview = if (multiviewEnabled && isTunedLive && previewChannelState.value != null) {
+                        { previewChannelState.value?.let { ch -> multiview = openMultiview(ch, emptyList()) } }
                     } else {
                         null
                     },
@@ -1376,8 +1387,8 @@ fun MyOwnTVShell(
                     onPreviousChannel = if (isTunedLive && previousLiveChannel != null) liveVm::previousChannel else null,
                     // "End of programme" sleep: the programme on air is the one being watched.
                     sleepProgrammeEndMs = if (isTunedLive) { { liveVm.nowNext.value?.now?.stopMs } } else null,
-                    onTuneToNumber = if (tv.own.myowntv.player.numberKeysTune(directTuneEnabled, playerRemoteOptions) && isTunedLive && previewChannel != null) liveVm::tuneByNumber else null,
-                    directTuneContextKey = previewChannel?.id.orEmpty(),
+                    onTuneToNumber = if (tv.own.myowntv.player.numberKeysTune(directTuneEnabled, playerRemoteOptions) && isTunedLive && previewChannelState.value != null) liveVm::tuneByNumber else null,
+                    directTuneContextKey = previewChannelState.value?.id.orEmpty(),
                     remoteOptions = playerRemoteOptions,
                     // In-stream favorite toggle for the current channel.
                     favorite = favActive,
@@ -1390,7 +1401,7 @@ fun MyOwnTVShell(
                         }
                     } else null,
                     zapChannel = if (isLiveChannel) {
-                        previewChannel?.let { tv.own.myowntv.player.DirectTuneChannelInfo(it.number, it.name, it.logoUrl) }
+                        previewChannelState.value?.let { tv.own.myowntv.player.DirectTuneChannelInfo(it.number, it.name, it.logoUrl) }
                     } else null,
                     // Guide card for the playing channel (nowNext follows previewChannel = what's playing).
                     liveEpgCard = if (isLiveChannel) {
@@ -1415,7 +1426,7 @@ fun MyOwnTVShell(
                             shownKey = peekKey,
                             channels = peekChannels,
                             channelsTitle = peekTitle,
-                            playingId = previewChannel?.id,
+                            playingId = previewChannelState.value?.id,
                             entryChannelId = liveVm::peekEntryChannel,
                             onPickCategory = liveVm::peekCategory,
                             onFocusChannel = { liveVm.rememberPeekFocus(it.id) },
@@ -1432,7 +1443,7 @@ fun MyOwnTVShell(
                         // hold a single channel, so this renders for any non-empty list.
                         tv.own.myowntv.features.shell.components.ChannelListOverlay(
                             channels = zapChannels,
-                            currentId = previewChannel?.id,
+                            currentId = previewChannelState.value?.id,
                             nowPlaying = overlayNowPlaying,
                             nowProgrammes = overlayProgrammes,
                             favoriteIds = overlayFavoriteIds,
@@ -1449,7 +1460,7 @@ fun MyOwnTVShell(
                 if (showHistoryList && isLiveChannel && historyChannels.isNotEmpty()) {
                     tv.own.myowntv.features.shell.components.ChannelListOverlay(
                         channels = historyChannels,
-                        currentId = previewChannel?.id,
+                        currentId = previewChannelState.value?.id,
                         nowPlaying = historyNowPlaying,
                         nowProgrammes = overlayProgrammes,
                         favoriteIds = overlayFavoriteIds,

@@ -35,6 +35,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import org.koin.androidx.compose.koinViewModel
@@ -192,7 +195,8 @@ fun EpgScreen(
     val railItems = liveVm.railItems.collectAsStateWithLifecycle().value.let { all -> remember(all) { all.filterNot { it.sealed } } }
     val liveSelected by liveVm.selectedKey.collectAsStateWithLifecycle()
     val livePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val previewChannel by liveVm.previewChannel.collectAsStateWithLifecycle()
+    val previewChannelState = liveVm.previewChannel.collectAsStateWithLifecycle()
+    val stageChannel by liveVm.stageChannel.collectAsStateWithLifecycle()
     val previewArmed by liveVm.previewArmed.collectAsStateWithLifecycle()
     val previewBlockedByMemory by liveVm.previewBlockedByMemory.collectAsStateWithLifecycle()
     val guidePreview by vm.guidePreview.collectAsStateWithLifecycle()
@@ -222,12 +226,18 @@ fun EpgScreen(
     }
     // Switching the Guide's own preview off stops what is already playing, not only the next channel.
     LaunchedEffect(guidePreview) { if (!guidePreview && previewEnabled) liveVm.stopPreview() }
-    LaunchedEffect(previewChannel?.id, effectivePreview, previewArmed, previewBlockedByMemory) {
+    // Focused channel is observed via snapshotFlow, not as a composition key: sweeping the rows must
+    // not recompose the whole guide. The old preview stream stops immediately in onChannelFocused; a
+    // new one waits ~700 ms of rest when following the highlight (deliberate OK selection plays at once).
+    LaunchedEffect(effectivePreview, previewArmed, previewOnOk, previewBlockedByMemory) {
         // Critical pressure stopped every decoder; don't let a guide focus create another one.
         if (!effectivePreview || !previewArmed || previewBlockedByMemory) return@LaunchedEffect
-        val ch = previewChannel ?: return@LaunchedEffect
-        if (!previewOnOk) delay(700) // following the highlight: only once it settles
-        liveVm.playPreview(ch)
+        snapshotFlow { previewChannelState.value }
+            .filterNotNull()
+            .collectLatest { ch ->
+                if (!previewOnOk) delay(700) // following the highlight: only once it settles
+                liveVm.playPreview(ch)
+            }
     }
 
     val scope = rememberCoroutineScope()
@@ -319,7 +329,7 @@ fun EpgScreen(
     var categoryOpenedFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(restoreFocus, state.loading, state.channels) {
         if (!restoreFocus || state.loading || state.channels.isEmpty()) return@LaunchedEffect
-        val playing = previewChannel.takeIf { vm.playerClosed && previewEnabled }
+        val playing = previewChannelState.value.takeIf { vm.playerClosed && previewEnabled }
         val playingIdx = playing?.let { ch -> state.channels.indexOfFirst { it.id == ch.id } } ?: -1
         if (playing != null && playingIdx < 0 && categoryOpenedFor != playing.id) {
             categoryOpenedFor = playing.id
@@ -437,7 +447,20 @@ fun EpgScreen(
         val timelineW = screenW - fx(48) - labelW - fx(64)
         LaunchedEffect(timelineW) { timelinePx = with(density) { timelineW.roundToPx() } }
 
-        val top = selected ?: state.channels.getOrNull(focusedRow)?.let { ch -> ch to programmeAt(vm.cachedProgrammes(ch), liveNow) }
+        // The programme block under focus settles after ~250 ms, so holding the D-pad through rows or
+        // programmes changes the header once when the cursor stops — and its full description is
+        // fetched once for that programme, not per step. Fallback (before any row has reported)
+        // follows the focused row's own cached programme.
+        val top by produceState<Pair<ChannelEntity, EpgProgrammeEntity?>?>(null, state.channels) {
+            if (value == null) {
+                value = state.channels.getOrNull(focusedRow)?.let { ch -> ch to programmeAt(vm.cachedProgrammes(ch), liveNow) }
+            }
+            snapshotFlow { selected to focusedRow }
+                .collectLatest { (sel, row) ->
+                    delay(250)
+                    value = sel ?: state.channels.getOrNull(row)?.let { ch -> ch to programmeAt(vm.cachedProgrammes(ch), liveNow) }
+                }
+        }
         val topChannel = top?.first
         val topProgramme = top?.second
         val full by produceState<EpgProgrammeEntity?>(null, topProgramme?.id) {
@@ -448,7 +471,7 @@ fun EpgScreen(
         Column(Modifier.fillMaxSize()) {
         // Top (44 → 404): the video, and beside it the programme under the cursor.
         Row(Modifier.padding(start = fx(64), end = fx(64), top = 44.mpx).fillMaxWidth().height(360.mpx)) {
-        val videoChannel = if (effectivePreview) previewChannel ?: topChannel else topChannel
+        val videoChannel = if (effectivePreview) stageChannel ?: topChannel else topChannel
         GuideVideo(
             channel = videoChannel,
             channelLine = videoChannel?.let { listOfNotNull(it.number?.toString(), ProviderTags.parse(it.name).name).joinToString(" · ") },
