@@ -2489,11 +2489,13 @@ class LivePreviewEngine(
     private fun isDecoderFailure(error: PlaybackException): Boolean =
         error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
             error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
-            // A codec that died inside a runtime check (measured on Amlogic: ACodec setPortMode
-            // failed → ERROR_CODE_FAILED_RUNTIME_CHECK) is still a dead decoder: the generic code
-            // alone must not cost it the rebuild, or the reconnect reuses the wedged codec
-            // (decoderRebuilds=0 in the Xiaomi Vontar report). Only a cause that names a codec counts.
-            (error.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK && namesCodecFailure(error))
+            // A codec that died inside a runtime check or a generic IO error is still a dead
+            // decoder: the error code alone must not cost it the rebuild, or the reconnect reuses
+            // the wedged codec (decoderRebuilds=0 in the Xiaomi Vontar and MiTV-MOOQ1 reports).
+            // Measured on Amlogic/MS: ACodec setPortMode failed, surfacing as
+            // ERROR_CODE_FAILED_RUNTIME_CHECK or ERROR_CODE_IO_UNSPECIFIED. Only a cause chain
+            // that names a codec counts.
+            namesCodecFailure(error)
 
     /** Whether the cause chain of [error] names a MediaCodec failure rather than a player-internal one. */
     private fun namesCodecFailure(error: PlaybackException): Boolean =
