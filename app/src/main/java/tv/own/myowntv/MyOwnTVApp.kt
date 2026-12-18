@@ -158,6 +158,12 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
         Perf.stamp("koin-started")
+        // The `hex → category ids` snapshot every in-memory channel filter reads (visibility, sealing,
+        // the Guide's category filter) is written by this one store. Koin creates singletons lazily, so
+        // without an explicit resolve nothing would ever start its channel_category observation and
+        // every reader would see an empty map for the whole process. Resolve it before any screen can
+        // read the snapshot; its DB work runs on Dispatchers.Default, not here.
+        GlobalContext.get().get<tv.own.owntv.core.database.ChannelMembershipStore>()
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
