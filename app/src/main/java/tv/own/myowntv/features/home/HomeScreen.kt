@@ -517,23 +517,47 @@ private fun PreviewTexture(engine: HeroPreviewEngine, modifier: Modifier = Modif
     )
 }
 
+/** "Watched 5 minutes ago": the Home cards' timestamp line. */
 @Composable
-internal fun relativeLastWatchedLabel(lastEngagementAt: Long, nowMs: Long): String {
+internal fun relativeLastWatchedLabel(lastEngagementAt: Long, nowMs: Long): String =
+    relativeTimeLabel(lastEngagementAt, nowMs, home = true)
+
+/**
+ * Short form for the in-player history overlay ("5 minutes ago" / "just now"): the list is already
+ * of recently watched channels, so the "Watched" prefix only stole width from the channel name.
+ */
+@Composable
+internal fun relativeWatchedAgoLabel(lastEngagementAt: Long, nowMs: Long): String =
+    relativeTimeLabel(lastEngagementAt, nowMs, home = false)
+
+@Composable
+private fun relativeTimeLabel(lastEngagementAt: Long, nowMs: Long, home: Boolean): String {
     val elapsedMs = nowMs - lastEngagementAt
-    if (elapsedMs < 60_000L) return stringResource(R.string.home_last_watched_now)
+    if (elapsedMs < 60_000L) {
+        return stringResource(if (home) R.string.home_last_watched_now else R.string.content_history_watched_now)
+    }
 
     val elapsedMinutes = elapsedMs / 60_000L
     if (elapsedMinutes < 60L) {
-        return pluralStringResource(R.plurals.home_last_watched_minutes, elapsedMinutes.toInt(), elapsedMinutes.toInt())
+        return pluralStringResource(
+            if (home) R.plurals.home_last_watched_minutes else R.plurals.content_history_watched_minutes,
+            elapsedMinutes.toInt(), elapsedMinutes.toInt(),
+        )
     }
 
     val elapsedHours = elapsedMinutes / 60L
     if (elapsedHours < 24L) {
-        return pluralStringResource(R.plurals.home_last_watched_hours, elapsedHours.toInt(), elapsedHours.toInt())
+        return pluralStringResource(
+            if (home) R.plurals.home_last_watched_hours else R.plurals.content_history_watched_hours,
+            elapsedHours.toInt(), elapsedHours.toInt(),
+        )
     }
 
     val elapsedDays = elapsedHours / 24L
-    return pluralStringResource(R.plurals.home_last_watched_days, elapsedDays.toInt(), elapsedDays.toInt())
+    return pluralStringResource(
+        if (home) R.plurals.home_last_watched_days else R.plurals.content_history_watched_days,
+        elapsedDays.toInt(), elapsedDays.toInt(),
+    )
 }
 
 @Composable

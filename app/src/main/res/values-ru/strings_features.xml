@@ -36,24 +36,24 @@
     <string name="home_enable_rows">Включите ряды в разделе «Настройки» → «Главный экран».</string>
     <string name="home_start_watching">Начните смотреть, и здесь появится ваша активность.</string>
     <string name="home_continue_empty">Контент для продолжения просмотра появится здесь, когда будет доступна история воспроизведения.</string>
-    <string name="home_last_watched_now">Последний просмотр: только что</string>
+    <string name="home_last_watched_now">Смотрели только что</string>
     <plurals name="home_last_watched_minutes">
-        <item quantity="one">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> минуту назад</item>
-        <item quantity="few">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> минуты назад</item>
-        <item quantity="many">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> минут назад</item>
-        <item quantity="other">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> минут назад</item>
+        <item quantity="one">Смотрели <xliff:g id="count">%1$d</xliff:g> минуту назад</item>
+        <item quantity="few">Смотрели <xliff:g id="count">%1$d</xliff:g> минуты назад</item>
+        <item quantity="many">Смотрели <xliff:g id="count">%1$d</xliff:g> минут назад</item>
+        <item quantity="other">Смотрели <xliff:g id="count">%1$d</xliff:g> минут назад</item>
     </plurals>
     <plurals name="home_last_watched_hours">
-        <item quantity="one">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> час назад</item>
-        <item quantity="few">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> часа назад</item>
-        <item quantity="many">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> часов назад</item>
-        <item quantity="other">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> часов назад</item>
+        <item quantity="one">Смотрели <xliff:g id="count">%1$d</xliff:g> час назад</item>
+        <item quantity="few">Смотрели <xliff:g id="count">%1$d</xliff:g> часа назад</item>
+        <item quantity="many">Смотрели <xliff:g id="count">%1$d</xliff:g> часов назад</item>
+        <item quantity="other">Смотрели <xliff:g id="count">%1$d</xliff:g> часов назад</item>
     </plurals>
     <plurals name="home_last_watched_days">
-        <item quantity="one">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> день назад</item>
-        <item quantity="few">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> дня назад</item>
-        <item quantity="many">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> дней назад</item>
-        <item quantity="other">Последний просмотр: <xliff:g id="count">%1$d</xliff:g> дней назад</item>
+        <item quantity="one">Смотрели <xliff:g id="count">%1$d</xliff:g> день назад</item>
+        <item quantity="few">Смотрели <xliff:g id="count">%1$d</xliff:g> дня назад</item>
+        <item quantity="many">Смотрели <xliff:g id="count">%1$d</xliff:g> дней назад</item>
+        <item quantity="other">Смотрели <xliff:g id="count">%1$d</xliff:g> дней назад</item>
     </plurals>
     <string name="home_row_cards">Карточки</string>
     <string name="home_row_keep_watching">Продолжить просмотр</string>

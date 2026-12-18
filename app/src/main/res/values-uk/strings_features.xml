@@ -36,24 +36,24 @@
     <string name="home_enable_rows">Увімкніть ряди в розділі «Налаштування» → «Головний екран».</string>
     <string name="home_start_watching">Почніть дивитися, і тут з\'явиться ваша активність.</string>
     <string name="home_continue_empty">Контент для продовження перегляду з\'явиться тут, коли буде доступна історія відтворення.</string>
-    <string name="home_last_watched_now">Останній перегляд: щойно</string>
+    <string name="home_last_watched_now">Дивилися щойно</string>
     <plurals name="home_last_watched_minutes">
-        <item quantity="one">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> хвилину тому</item>
-        <item quantity="few">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> хвилини тому</item>
-        <item quantity="many">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> хвилин тому</item>
-        <item quantity="other">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> хвилин тому</item>
+        <item quantity="one">Дивилися <xliff:g id="count">%1$d</xliff:g> хвилину тому</item>
+        <item quantity="few">Дивилися <xliff:g id="count">%1$d</xliff:g> хвилини тому</item>
+        <item quantity="many">Дивилися <xliff:g id="count">%1$d</xliff:g> хвилин тому</item>
+        <item quantity="other">Дивилися <xliff:g id="count">%1$d</xliff:g> хвилин тому</item>
     </plurals>
     <plurals name="home_last_watched_hours">
-        <item quantity="one">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> годину тому</item>
-        <item quantity="few">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> години тому</item>
-        <item quantity="many">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> годин тому</item>
-        <item quantity="other">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> годин тому</item>
+        <item quantity="one">Дивилися <xliff:g id="count">%1$d</xliff:g> годину тому</item>
+        <item quantity="few">Дивилися <xliff:g id="count">%1$d</xliff:g> години тому</item>
+        <item quantity="many">Дивилися <xliff:g id="count">%1$d</xliff:g> годин тому</item>
+        <item quantity="other">Дивилися <xliff:g id="count">%1$d</xliff:g> годин тому</item>
     </plurals>
     <plurals name="home_last_watched_days">
-        <item quantity="one">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> день тому</item>
-        <item quantity="few">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> дні тому</item>
-        <item quantity="many">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> днів тому</item>
-        <item quantity="other">Останній перегляд: <xliff:g id="count">%1$d</xliff:g> днів тому</item>
+        <item quantity="one">Дивилися <xliff:g id="count">%1$d</xliff:g> день тому</item>
+        <item quantity="few">Дивилися <xliff:g id="count">%1$d</xliff:g> дні тому</item>
+        <item quantity="many">Дивилися <xliff:g id="count">%1$d</xliff:g> днів тому</item>
+        <item quantity="other">Дивилися <xliff:g id="count">%1$d</xliff:g> днів тому</item>
     </plurals>
     <string name="home_row_cards">Картки</string>
     <string name="home_row_keep_watching">Продовжити перегляд</string>

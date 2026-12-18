@@ -64,21 +64,21 @@
     <!-- Translators: Empty-state message for the continue-watching row when no history exists. -->
     <string name="home_continue_empty">Your continue-watching items will appear here once playback history is available.</string>
     <!-- Translators: Timestamp text for very recent activity (within the last minute). -->
-    <string name="home_last_watched_now">Last watched just now</string>
-    <!-- Translators: Plural "last watched" timestamp for minutes. "count" is the number of minutes. -->
+    <string name="home_last_watched_now">Watched just now</string>
+    <!-- Translators: Plural timestamp for minutes. Kept short: it sits under a card title. "count" is the number of minutes. -->
     <plurals name="home_last_watched_minutes">
-        <item quantity="one">Last watched <xliff:g id="count">%1$d</xliff:g> minute ago</item>
-        <item quantity="other">Last watched <xliff:g id="count">%1$d</xliff:g> minutes ago</item>
+        <item quantity="one">Watched <xliff:g id="count">%1$d</xliff:g> minute ago</item>
+        <item quantity="other">Watched <xliff:g id="count">%1$d</xliff:g> minutes ago</item>
     </plurals>
-    <!-- Translators: Plural "last watched" timestamp for hours. "count" is the number of hours. -->
+    <!-- Translators: Plural timestamp for hours. Kept short: it sits under a card title. "count" is the number of hours. -->
     <plurals name="home_last_watched_hours">
-        <item quantity="one">Last watched <xliff:g id="count">%1$d</xliff:g> hour ago</item>
-        <item quantity="other">Last watched <xliff:g id="count">%1$d</xliff:g> hours ago</item>
+        <item quantity="one">Watched <xliff:g id="count">%1$d</xliff:g> hour ago</item>
+        <item quantity="other">Watched <xliff:g id="count">%1$d</xliff:g> hours ago</item>
     </plurals>
-    <!-- Translators: Plural "last watched" timestamp for days. "count" is the number of days. -->
+    <!-- Translators: Plural timestamp for days. Kept short: it sits under a card title. "count" is the number of days. -->
     <plurals name="home_last_watched_days">
-        <item quantity="one">Last watched <xliff:g id="count">%1$d</xliff:g> day ago</item>
-        <item quantity="other">Last watched <xliff:g id="count">%1$d</xliff:g> days ago</item>
+        <item quantity="one">Watched <xliff:g id="count">%1$d</xliff:g> day ago</item>
+        <item quantity="other">Watched <xliff:g id="count">%1$d</xliff:g> days ago</item>
     </plurals>
     <!-- Translators: Home row type label for the card-style row. -->
     <string name="home_row_cards">Cards</string>

@@ -215,6 +215,23 @@
     <string name="content_key_page">Page</string>
     <!-- Translators: Line under "Recently watched" in the history list shown over the playing video. -->
     <string name="content_history_overlay_hint">The channels you watched last, newest first</string>
+    <!-- Translators: Right-aligned timestamp in the history overlay beside a channel name. No prefix: the row is a list of recently watched channels. -->
+    <string name="content_history_watched_now">just now</string>
+    <!-- Translators: Right-aligned timestamp in the history overlay, e.g. "5 minutes ago". "count" is the number of minutes. -->
+    <plurals name="content_history_watched_minutes">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> minute ago</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> minutes ago</item>
+    </plurals>
+    <!-- Translators: Right-aligned timestamp in the history overlay, e.g. "2 hours ago". "count" is the number of hours. -->
+    <plurals name="content_history_watched_hours">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> hour ago</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> hours ago</item>
+    </plurals>
+    <!-- Translators: Right-aligned timestamp in the history overlay, e.g. "3 days ago". "count" is the number of days. -->
+    <plurals name="content_history_watched_days">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> day ago</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> days ago</item>
+    </plurals>
     <!-- Translators: Group label in a menu above what the list shows, e.g. the TV Guide order menu. Shown in capitals by the style. -->
     <string name="content_menu_group_show">Show</string>
     <!-- Translators: TV Guide order menu: also list the channels that have no guide data (On / Off), so they can be matched. -->

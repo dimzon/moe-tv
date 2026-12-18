@@ -44,7 +44,7 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.i18n.HorizontalDirection
 import tv.own.owntv.core.i18n.horizontalDirection
 import tv.own.owntv.core.parser.XtEpgEntry
-import tv.own.myowntv.features.home.relativeLastWatchedLabel
+import tv.own.myowntv.features.home.relativeWatchedAgoLabel
 import tv.own.myowntv.features.live.LiveStageRow
 import tv.own.myowntv.features.live.liveNumberWidth
 import tv.own.owntv.core.live.ProviderTags
@@ -282,7 +282,7 @@ internal fun ChannelListPanel(
                         {
                             Text(
                                 if (isPlaying) stringResource(R.string.shell_now_playing)
-                                else times[ch.id]?.let { relativeLastWatchedLabel(it, nowMs) }.orEmpty(),
+                                else times[ch.id]?.let { relativeWatchedAgoLabel(it, nowMs) }.orEmpty(),
                                 style = stageText(15, if (isPlaying) 700 else 500),
                                 color = if (isPlaying) accent else StageColors.Dim,
                                 maxLines = 1,

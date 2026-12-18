@@ -121,6 +121,25 @@
     <string name="content_key_unselect">Зняць выбар</string>
     <string name="content_key_page">Старонка</string>
     <string name="content_history_overlay_hint">Нядаўна прагледжаныя каналы, спачатку новыя</string>
+    <string name="content_history_watched_now">толькі што</string>
+    <plurals name="content_history_watched_minutes">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> хвіліну таму</item>
+        <item quantity="few"><xliff:g id="count">%1$d</xliff:g> хвіліны таму</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> хвілін таму</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> хвілін таму</item>
+    </plurals>
+    <plurals name="content_history_watched_hours">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> гадзіну таму</item>
+        <item quantity="few"><xliff:g id="count">%1$d</xliff:g> гадзіны таму</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> гадзін таму</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> гадзін таму</item>
+    </plurals>
+    <plurals name="content_history_watched_days">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> дзень таму</item>
+        <item quantity="few"><xliff:g id="count">%1$d</xliff:g> дні таму</item>
+        <item quantity="many"><xliff:g id="count">%1$d</xliff:g> дзён таму</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> дзён таму</item>
+    </plurals>
     <string name="content_menu_group_show">Паказваць</string>
     <string name="content_epg_show_empty">Каналы без тэлепрограмы</string>
     <string name="content_epg_show_preview">Папярэдні прагляд відэа</string>

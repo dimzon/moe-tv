@@ -36,24 +36,24 @@
     <string name="home_enable_rows">Уключыце рады ў раздзеле «Налады» → «Галоўны экран».</string>
     <string name="home_start_watching">Пачніце глядзець, і тут з\'явіцца ваша актыўнасць.</string>
     <string name="home_continue_empty">Кантэнт для працягу прагляду з\'явіцца тут, калі будзе даступная гісторыя прайгравання.</string>
-    <string name="home_last_watched_now">Апошні прагляд: толькі што</string>
+    <string name="home_last_watched_now">Глядзелі толькі што</string>
     <plurals name="home_last_watched_minutes">
-        <item quantity="one">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> хвіліну таму</item>
-        <item quantity="few">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> хвіліны таму</item>
-        <item quantity="many">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> хвілін таму</item>
-        <item quantity="other">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> хвілін таму</item>
+        <item quantity="one">Глядзелі <xliff:g id="count">%1$d</xliff:g> хвіліну таму</item>
+        <item quantity="few">Глядзелі <xliff:g id="count">%1$d</xliff:g> хвіліны таму</item>
+        <item quantity="many">Глядзелі <xliff:g id="count">%1$d</xliff:g> хвілін таму</item>
+        <item quantity="other">Глядзелі <xliff:g id="count">%1$d</xliff:g> хвілін таму</item>
     </plurals>
     <plurals name="home_last_watched_hours">
-        <item quantity="one">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> гадзіну таму</item>
-        <item quantity="few">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> гадзіны таму</item>
-        <item quantity="many">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> гадзін таму</item>
-        <item quantity="other">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> гадзін таму</item>
+        <item quantity="one">Глядзелі <xliff:g id="count">%1$d</xliff:g> гадзіну таму</item>
+        <item quantity="few">Глядзелі <xliff:g id="count">%1$d</xliff:g> гадзіны таму</item>
+        <item quantity="many">Глядзелі <xliff:g id="count">%1$d</xliff:g> гадзін таму</item>
+        <item quantity="other">Глядзелі <xliff:g id="count">%1$d</xliff:g> гадзін таму</item>
     </plurals>
     <plurals name="home_last_watched_days">
-        <item quantity="one">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> дзень таму</item>
-        <item quantity="few">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> дні таму</item>
-        <item quantity="many">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> дзён таму</item>
-        <item quantity="other">Апошні прагляд: <xliff:g id="count">%1$d</xliff:g> дзён таму</item>
+        <item quantity="one">Глядзелі <xliff:g id="count">%1$d</xliff:g> дзень таму</item>
+        <item quantity="few">Глядзелі <xliff:g id="count">%1$d</xliff:g> дні таму</item>
+        <item quantity="many">Глядзелі <xliff:g id="count">%1$d</xliff:g> дзён таму</item>
+        <item quantity="other">Глядзелі <xliff:g id="count">%1$d</xliff:g> дзён таму</item>
     </plurals>
     <string name="home_row_cards">Карткі</string>
     <string name="home_row_keep_watching">Працягнуць прагляд</string>
