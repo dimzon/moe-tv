@@ -74,6 +74,7 @@
 - **A live channel whose playlist came back malformed mid-stream is reconnected and re-fetched instead of being written off**
 - **A link or remote key that names an app this device does not have shows a message instead of crashing the app**
 - **A channel refused once with HTTP 403 before its first frame gets one more try with a freshly minted URL**
+- **A channel that buffers fully but shows no picture is reopened once before it is written off**
 - **D-pad channel switching in the player follows the channel list, and the swap setting no longer moves the CH+/CH− keys**
 - **Popup buttons retry their initial focus request instead of losing it on some Android TV 14 builds**
 - **A platform crash while an activity pauses no longer kills the app**

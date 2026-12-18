@@ -2424,7 +2424,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	avc
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	buffer
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	buffer stopped growing at ${buffered}ms
-1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	buffered but never started playing ($detail)
+2	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	buffered but never started playing ($detail)
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	buffering stalled
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	building tunneled player (N19)
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	cap=${heapCapBytes shr 20}MiB target=${targetBufferBytes shr 20}MiB
@@ -2496,6 +2496,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	no response from ${HttpClient.redactHost(host)} within ${RESPONSE_DEADLINE_MS}ms — request abandoned ($misses in a row)
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	not built
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	open stalled
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	open stalled with no stall proven ($detail) - reopening once
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	open stalled — $detail
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	open stalled: $detail — the stream is buffered but unplayable here
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	output audio delay: $ms ms, engine total ${_audioDelayMs.value + ms} ms

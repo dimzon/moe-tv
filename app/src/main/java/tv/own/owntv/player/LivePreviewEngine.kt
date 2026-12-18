@@ -1080,6 +1080,20 @@ class LivePreviewEngine(
                         rebuildDecoderAndRetry("rebuilt decoder never started, video=false")
                         return
                     }
+                    // Neither stall was proven (every reported renderer is ready, or no audio renderer
+                    // reported at all) and the buffer is full: this used to be a terminal verdict on the
+                    // grounds that the stream itself is unplayable. Forum reports say otherwise - on
+                    // random channels it happens, and tuning one channel forward and back plays it - so
+                    // the wedged state is per-load, not per-stream. Spend one reopen of the same URL
+                    // before writing the channel off; the second verdict is terminal exactly as before.
+                    if (!tune.stalledOpenReopened) {
+                        tune.stalledOpenReopened = true
+                        LiveDiagnosticsLog.event("open stalled with no stall proven ($detail) - reopening once")
+                        runCatching { reprepare(p, url) }.onFailure {
+                            failLoad("buffered but never started playing ($detail)")
+                        }
+                        return
+                    }
                     failLoad("buffered but never started playing ($detail)")
                     return
                 }
@@ -4307,6 +4321,9 @@ internal data class TuneState(
     var contentFailures: Int = 0,
     /** Set once [contentFailures] reaches its limit: reconnecting cannot help, the other engine might. */
     var contentBroken: Boolean = false,
+    /** The stalled-open verdict already spent its one reopen on this tune (see the open watchdog):
+     *  the next verdict is terminal, as every one used to be. */
+    var stalledOpenReopened: Boolean = false,
     /** When the current run of reconnects began (0 = none); see [LivePreviewEngine]'s RECONNECT_GIVE_UP_MS. */
     var failingSinceMs: Long = 0L,
     /** Decoder rebuilds started on this load — see [LivePreviewEngine.rebuildDecoderAndRetry]. */
