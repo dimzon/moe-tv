@@ -53,6 +53,7 @@ import tv.own.owntv.core.i18n.LocaleStore
 import tv.own.owntv.core.launcher.LauncherDeepLink
 import tv.own.owntv.core.live.LiveKey
 import tv.own.owntv.core.live.isChannelVisible
+import tv.own.owntv.core.live.serialize
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.settings.SettingsRepository
 import java.nio.ByteBuffer
@@ -349,6 +350,7 @@ class TvHomePublisher(
                 label = state.cust.displayName(channel),
                 description = channel.name.takeIf { it != state.cust.displayName(channel) }.orEmpty(),
                 weight = favorites.size - index,
+                zapContext = LiveKey.Favorites,
             )
         }
         logD("syncFavorites channelId=$channelId cards=${favorites.size}")
@@ -429,6 +431,7 @@ class TvHomePublisher(
                     label = state.cust.displayName(channel),
                     description = channel.name.takeIf { it != state.cust.displayName(channel) }.orEmpty(),
                     weight = channels.size - index,
+                    zapContext = listKey,
                 )
             }
         }
@@ -563,6 +566,8 @@ class TvHomePublisher(
         label: String,
         description: String,
         weight: Int,
+        /** The launcher row this card sits under, handed to the player so CH±/D-pad zap inside it. */
+        zapContext: LiveKey? = null,
     ) {
         val program = PreviewProgram.Builder()
             .setChannelId(channelRow.providerProgramId!!)
@@ -571,7 +576,7 @@ class TvHomePublisher(
             .setDescription(description)
             .setInternalProviderId("owntv:${surface.name.lowercase()}:${hex(programGroupId)}")
             .setIntent(
-                Intent(Intent.ACTION_VIEW, LauncherDeepLink.Live(remoteId = channel.id).toUri())
+                Intent(Intent.ACTION_VIEW, LauncherDeepLink.Live(remoteId = channel.id, context = zapContext?.serialize()).toUri())
                     .setPackage(context.packageName),
             )
             .setWeight(weight)

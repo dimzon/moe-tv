@@ -1210,6 +1210,29 @@ class LiveViewModel(
         recordLiveHistory(channel, immediate = true)
     }
 
+    /**
+     * Open a channel from a launcher tile. The tile carries the launcher row it was published
+     * under ([contextKey]): Favourites or a category, and CH±/D-pad must zap inside that row. A
+     * pinned tile carries none, and opens on All channels. The channel's own provider category is
+     * deliberately not used here: a channel airs in many, so the "primary" one is arbitrary.
+     */
+    fun watchFromLauncher(channel: ChannelEntity, contextKey: LiveKey?): Boolean {
+        deferredTune.cancel()
+        if (rejectSubscription(channel)) return false
+        when (contextKey) {
+            null, LiveKey.All -> zapList.armForKey(LiveKey.All, null, { channelsInRail(LiveKey.All) }) {}
+            is LiveKey.Folder -> zapList.armForCategory(contextKey.id) {}
+            is LiveKey.Custom -> zapList.armForKey(
+                contextKey,
+                browserCategories.value.firstOrNull { it.first == contextKey }?.second,
+                { channelsInCustom(contextKey) },
+            ) {}
+            LiveKey.Favorites, LiveKey.History -> zapList.armForKey(contextKey, null, { channelsInRail(contextKey) }) {}
+        }
+        ensurePlaying(channel)
+        return true
+    }
+
     private var fallbackZapJob: Job? = null
 
     /** Zap to the neighbouring channel ([delta] = +1 down / -1 up) — see [LiveZapList.next] for how

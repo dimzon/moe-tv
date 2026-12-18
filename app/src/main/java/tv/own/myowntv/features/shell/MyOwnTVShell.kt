@@ -76,6 +76,7 @@ import tv.own.myowntv.ui.components.RemoteShortcutEnvironment
 import tv.own.myowntv.ui.theme.LocalGlass
 import tv.own.owntv.core.theme.ThemeMode
 import tv.own.owntv.core.live.LiveKey
+import tv.own.owntv.core.live.parseLiveKey
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -702,12 +703,13 @@ fun MyOwnTVShell(
             else -> {
                 // Live links resolve through the live view model; old movie/episode/show links
                 // predate the live-only app and are consumed silently.
-                val channel = (deepLink as? LauncherDeepLink.Live)?.let { liveVm.resolveLauncherChannel(it) }
+                val link = deepLink as? LauncherDeepLink.Live
+                val channel = link?.let { liveVm.resolveLauncherChannel(it) }
                 if (channel != null) {
                     onSelectSection(MainSection.LIVE_TV)
-                    // A launcher tile has no browse rail, so arm the channel's provider context before
-                    // opening the player. A bare ensurePlaying() leaves CH+/CH- with no list to step through.
-                    if (liveVm.watchFullscreen(channel, emptyList())) openFullscreen()
+                    // The tile carries the launcher row it was published under (Favorites, a
+                    // category); a pinned tile carries none and opens on All channels.
+                    if (liveVm.watchFromLauncher(channel, link.context?.let(::parseLiveKey))) openFullscreen()
                 }
                 onDeepLinkConsumed()
             }
