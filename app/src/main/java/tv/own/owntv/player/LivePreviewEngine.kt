@@ -1637,7 +1637,7 @@ class LivePreviewEngine(
             _state.value = State.ERROR
             _isPlaying.value = false
             _buffering.value = false
-            val raw = tune.lastCodecError ?: diagnostics.recentError()
+            val raw = tune.lastCodecError ?: tune.manifestHead ?: diagnostics.recentError()
                 ?: error.errorCodeName + ((error.cause?.message ?: error.message)?.let { ": $it" } ?: "")
             _error.value = PlayerErrors.visibleFailure(raw, currentUrl, PlaybackFailure.Channel)
             _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), raw)
@@ -2347,7 +2347,7 @@ class LivePreviewEngine(
             // failingSinceMs restarts on every resumed READY, so a stream that flaps can spend its whole
             // reconnect ladder inside one second and report "no data for 0s" — which reads like a bug.
             // Say what is true instead: the ladder gave up after N reconnects.
-            val raw = tune.lastCodecError ?: diagnostics.recentError()
+            val raw = tune.lastCodecError ?: tune.manifestHead ?: diagnostics.recentError()
                 ?: if (failingSecs > 0L) {
                     "no data for ${failingSecs}s; gave up after ${tune.retryCount} reconnects"
                 } else {
@@ -3698,7 +3698,7 @@ class LivePreviewEngine(
             // names no body, and "HTML stub / JSON refusal / truncated playlist" decides what to do.
             val httpFactory = cachedHttpDataSource!!
             val probedFactory = androidx.media3.datasource.DataSource.Factory {
-                ManifestHeadProbe(httpFactory.createDataSource())
+                ManifestHeadProbe(httpFactory.createDataSource()) { line -> tune.manifestHead = line }
             }
             cachedHlsCcFactory = HlsMediaSource.Factory(probedFactory)
                 .setDrmSessionManagerProvider(tv.own.owntv.core.drm.InlineClearKeyDrmProvider)
@@ -4310,6 +4310,9 @@ internal data class TuneState(
      *  Android 14+ own-logcat lockdown). `MediaCodec.CodecException.diagnosticInfo` carries the exact
      *  code (e.g. 0x80001000); AudioSink errors name the audio failure. Preferred when present. */
     @field:Volatile var lastCodecError: String? = null,
+    /** Head of the last playlist body that was not an HLS manifest (see ManifestHeadProbe). Kept in
+     *  the tune so the persisted failure event names the body even when the ring has rotated. */
+    var manifestHead: String? = null,
     /** e.g. "OMX.realtek.video.decoder", for the spec line. */
     @field:Volatile var lastVideoDecoder: String? = null,
     /** Whether that decoder is hardware, per `DecoderNames` — null until one initialises, or when the

@@ -20,7 +20,12 @@ import java.io.IOException
  *
  * Pass-through only: the bytes the parser sees are exactly the upstream's, unchanged.
  */
-internal class ManifestHeadProbe(private val upstream: DataSource) : DataSource {
+internal class ManifestHeadProbe(
+    private val upstream: DataSource,
+    /** Carries the line into the tune state, so it survives in a persisted event even after the
+     *  diagnostics ring has rotated it out (a report exported days later). */
+    private val onNotHls: (String) -> Unit = {},
+) : DataSource {
 
     private val head = ByteArrayOutputStream(HEAD_LIMIT)
     private var capturing = false
@@ -60,6 +65,7 @@ internal class ManifestHeadProbe(private val upstream: DataSource) : DataSource 
         reported = true
         manifestHeadDiagnostic(head.toByteArray())?.let {
             LiveDiagnosticsLog.event(it)
+            onNotHls(it)
         }
     }
 
