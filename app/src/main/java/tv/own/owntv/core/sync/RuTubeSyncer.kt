@@ -291,6 +291,8 @@ class RutubePlaybackResolver(private val rutube: RutubeApi) {
  *     The first day is one provider day *before* today (see [UtcDates.providerSyncAnchor]) so the
  *     03:00–07:00 MSK hole is covered. A 404 = "no upstream schedule" for that day — empty, not an
  *     error, and it never triggers the heavy mobile fallback; the remaining days are still fetched.
+ *     Channels listed in [RutubeEpgAliases] are requested by their guide source id while the rows
+ *     stay keyed by the catalogue channel id.
  *  3. Mobile all-days fallback ONLY for real fetch errors (not 404).
  *  4. Room upserts + age pruning only for channels that completed without a fetch/write failure.
  */
@@ -299,12 +301,15 @@ class RuTubeEpgSyncer internal constructor(
     private val fetchBrief: suspend () -> Map<String, List<RutubeProgramme>>,
     private val fetchDay: suspend (videoId: String, date: String) -> List<RutubeProgramme>,
     private val fetchAllDays: suspend (videoId: String) -> List<RutubeProgramme>,
+    /** Catalogue channel id → the id RuTube serves its guide under (see [RutubeEpgAliases]). */
+    private val aliases: Map<String, String> = emptyMap(),
 ) {
     constructor(rutube: RutubeApi, epgDao: tv.own.owntv.core.database.dao.EpgDao) : this(
         epgDao,
         rutube::briefSchedules,
         rutube::scheduleDay,
         rutube::scheduleAllDays,
+        RutubeEpgAliases.map,
     )
 
     /** How far out the full grid is fetched, in days. */
@@ -356,6 +361,7 @@ class RuTubeEpgSyncer internal constructor(
             ids.map { videoId ->
                 async {
                     semaphore.withPermit {
+                        val sourceId = aliases[videoId] ?: videoId
                         var failed = false
                         var writesFailed = 0
                         var written = 0
@@ -364,14 +370,14 @@ class RuTubeEpgSyncer internal constructor(
                             currentCoroutineContext().ensureActive()
                             val date = UtcDates.iso(anchor + offset)
                             val programmes = try {
-                                fetchDay(videoId, date)
+                                fetchDay(sourceId, date)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
                                 // Real fetch error → mobile all-days fallback, once. A successful
                                 // fallback recovers the channel; only an unrecovered error fails it.
                                 try {
-                                    fetchAllDays(videoId)
+                                    fetchAllDays(sourceId)
                                 } catch (fallback: CancellationException) {
                                     throw fallback
                                 } catch (fallback: Exception) {
@@ -401,12 +407,12 @@ class RuTubeEpgSyncer internal constructor(
                         if (!coversNow && days > 1) {
                             currentCoroutineContext().ensureActive()
                             val extra = try {
-                                fetchDay(videoId, UtcDates.iso(anchor - 1))
+                                fetchDay(sourceId, UtcDates.iso(anchor - 1))
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
                                 try {
-                                    fetchAllDays(videoId)
+                                    fetchAllDays(sourceId)
                                 } catch (fallback: CancellationException) {
                                     throw fallback
                                 } catch (fallback: Exception) {
@@ -450,10 +456,13 @@ class RuTubeEpgSyncer internal constructor(
     }
 
     private suspend fun writeBrief(brief: Map<String, List<RutubeProgramme>>): Int {
+        // A brief row keyed by an alias source belongs to the aliased catalogue channel.
+        val sourceToChannel = aliases.entries.associate { (channel, source) -> source to channel }
         val programmes = brief.flatMap { (videoId, programmes) ->
+            val channelId = sourceToChannel[videoId] ?: videoId
             programmes.map { p ->
                 tv.own.owntv.core.database.entity.EpgProgrammeEntity(
-                    epgChannelId = videoId,
+                    epgChannelId = channelId,
                     startMs = p.startUtcMillis,
                     stopMs = p.endUtcMillis,
                     title = p.title,

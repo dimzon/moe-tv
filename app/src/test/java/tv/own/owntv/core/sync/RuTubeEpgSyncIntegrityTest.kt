@@ -116,6 +116,65 @@ class RuTubeEpgSyncIntegrityTest {
     }
 
     @Test
+    fun `aliased channel fetches the grid by the source id and stores it under the channel id`() = runTest {
+        val dao = FakeEpgDao()
+        val fetched = mutableListOf<String>()
+        val syncer = syncer(
+            dao,
+            fetchDay = { id, _ ->
+                fetched += id
+                listOf(programme("source"))
+            },
+            aliases = mapOf("channel" to "source"),
+        )
+
+        val summary = syncer.sync(listOf("channel"))
+
+        assertEquals(1, summary.channelsWithGuide)
+        assertEquals(1, summary.programmesWritten)
+        assertFalse(summary.hasFailures)
+        assertEquals(setOf("source"), fetched.toSet())
+        assertEquals(setOf("channel"), dao.upserted.map { it.epgChannelId }.toSet())
+        assertEquals(listOf(listOf("channel")), dao.prunedChannels)
+    }
+
+    @Test
+    fun `aliased channel mobile fallback also uses the source id`() = runTest {
+        val dao = FakeEpgDao()
+        val fetchedAll = mutableListOf<String>()
+        val syncer = syncer(
+            dao,
+            fetchDay = { _, _ -> throw IOException("day failed") },
+            fetchAllDays = { id ->
+                fetchedAll += id
+                listOf(programme(id))
+            },
+            aliases = mapOf("channel" to "source"),
+        )
+
+        val summary = syncer.sync(listOf("channel"))
+
+        assertEquals(1, summary.channelsWithGuide)
+        assertFalse(summary.hasFailures)
+        assertEquals(listOf("source"), fetchedAll)
+        assertEquals(setOf("channel"), dao.upserted.map { it.epgChannelId }.toSet())
+    }
+
+    @Test
+    fun `brief rows keyed by the guide source id are stored under the channel id`() = runTest {
+        val dao = FakeEpgDao()
+        val syncer = syncer(
+            dao,
+            fetchBrief = { mapOf("source" to listOf(programme("source"))) },
+            aliases = mapOf("channel" to "source"),
+        )
+
+        syncer.sync(listOf("other"))
+
+        assertEquals(setOf("channel"), dao.upserted.map { it.epgChannelId }.toSet())
+    }
+
+    @Test
     fun `empty first day does not stop the current provider day`() = runTest {
         val dao = FakeEpgDao()
         val dates = mutableListOf<String>()
@@ -142,7 +201,8 @@ class RuTubeEpgSyncIntegrityTest {
         fetchDay: suspend (String, String) -> List<RutubeProgramme> = { _, _ -> emptyList() },
         fetchAllDays: suspend (String) -> List<RutubeProgramme> = { emptyList() },
         guideDays: Int = 1,
-    ) = RuTubeEpgSyncer(dao, fetchBrief, fetchDay, fetchAllDays).apply { this.guideDays = guideDays }
+        aliases: Map<String, String> = emptyMap(),
+    ) = RuTubeEpgSyncer(dao, fetchBrief, fetchDay, fetchAllDays, aliases).apply { this.guideDays = guideDays }
 
     private fun programme(id: String) = RutubeProgramme(
         title = "Programme $id",
@@ -155,10 +215,12 @@ class RuTubeEpgSyncIntegrityTest {
         private val failAllWrites: Boolean = false,
     ) : EpgDao {
         val prunedChannels = mutableListOf<List<String>>()
+        val upserted = mutableListOf<EpgProgrammeEntity>()
         private val count = MutableStateFlow(0)
 
         override suspend fun upsertProgrammes(programmes: List<EpgProgrammeEntity>) {
             if (failAllWrites || programmes.any { it.epgChannelId in failWritesFor }) throw IOException("disk full")
+            upserted += programmes
             count.value += programmes.size
         }
         override suspend fun prune(before: Long) = Unit

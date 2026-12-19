@@ -1649,6 +1649,11 @@
 1	url	app/src/main/java/tv/own/owntv/core/sync/RutubeApi.kt	client=tv
 1	technical	app/src/main/java/tv/own/owntv/core/sync/RutubeApi.kt	com.rutube.mobile/31.18.0 (Android 13)
 1	url	app/src/main/java/tv/own/owntv/core/sync/RutubeApi.kt	https://rutube.ru
+1	log	app/src/main/java/tv/own/owntv/core/sync/RutubeEpgAliases.kt	$RESOURCE malformed — guide is requested by the channel id only
+1	log	app/src/main/java/tv/own/owntv/core/sync/RutubeEpgAliases.kt	$RESOURCE unreadable — guide is requested by the channel id only
+1	file-path	app/src/main/java/tv/own/owntv/core/sync/RutubeEpgAliases.kt	/$RESOURCE
+1	log	app/src/main/java/tv/own/owntv/core/sync/RutubeEpgAliases.kt	RutubeEpgAliases
+1	file-path	app/src/main/java/tv/own/owntv/core/sync/RutubeEpgAliases.kt	rutube_epg_channel_aliases.json
 1	log	app/src/main/java/tv/own/owntv/core/sync/RutubeLiveGroups.kt	$RESOURCE malformed — feed rows add no genres
 1	log	app/src/main/java/tv/own/owntv/core/sync/RutubeLiveGroups.kt	$RESOURCE unreadable — feed rows add no genres
 1	file-path	app/src/main/java/tv/own/owntv/core/sync/RutubeLiveGroups.kt	/$RESOURCE
