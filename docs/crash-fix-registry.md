@@ -49,7 +49,8 @@
 | D-pad по умолчанию листал как список (−1 вверх) | 1.24 | направление обращено относительно CH+/CH− | `89dfcbf` (откат `9a0d00f`) | исправлено |
 | `finish()` в RESUMED при выходе ронял Allwinner H616 | ≤1.19 | краш при выходе из приложения | `2fc1608`, `5367c29` (HOME + finish в `onStop`) | исправлено |
 | `a7994295` (1.25, UGOOS X4Q) | 1.25 | NPE `getClass()` внутри Media3 `HlsSampleQueue`, фреймов приложения нет | — | мониторинг |
-| `600212bb` (1.18, Realtek) | 1.18 | `SQLiteCantOpenDatabaseException` code 14 при `PRAGMA journal_mode` | — | среда (хранилище) |
+| `600212bb` (1.18, Realtek), `272f7b3f` (1.12, Hartens, Android 9 lowRam) | 1.12, 1.18 | SQLite не открыл БД на `PRAGMA journal_mode`: code 14 (`CantOpen`) и `SQLITE_IOERR_SHMSIZE` (disk I/O error 4874) | — | среда (хранилище/файловая система) |
+| `1b29ae20` (1.32/272, Google W2) | 1.32 | `IllegalStateException: attempt to re-open an already-closed object: SQLiteDatabase` в Room invalidation tracker; отчёт помечен `survived` — фильтр `isRecoverableRoomConnectionCrash` пережил его, приложение продолжило работу | `89b7bd8` (семья) | уже было (фильтр отработал) |
 | `98db7c69` (1.28/255, Xiaomi MIBOX4, Android 12) ×2 | 1.28 | `ClassCastException` при рекомпозиции `MyOwnTVShell` (retrace по 1.28_255: `MyOwnTVShell.kt:224`, слот `remember { mutableStateOf(false) }`); явных кастов в файле нет — рассинхрон слотов Compose; у устройства 342 MiB свободной RAM | — | мониторинг (нужен репро) |
 | Кластеры 404 у Xiaomi (Лахта Центр, ГТРК Самара, ТОЛК и др.) | 1.24 | свежий resolve тоже 404 — мёртвые livestream-id в каталоге | `cee454a`/`e895e95` уже отработали | среда (каталог провайдера) |
 | Tanix W2: variant-фронт `salam-mkl-cps-38` недоступен | 1.24 | `status=-1` на всех вариантах после свежего resolve | — | среда (CDN-edge сети пользователя) |
