@@ -1259,6 +1259,10 @@ class LivePreviewEngine(
      *  whatever the tune's opening budget says. */
     val contentBroken: Boolean get() = tune.contentBroken
 
+    /** Whether this tune has reached playback at least once. False means an opening failure, which
+     *  is the only kind the one automatic fresh re-tune covers (see [TuneAutoRetry]). */
+    val playedThisTune: Boolean get() = tune.hasPlayed
+
     /**
      * An error that is about what the stream *contains*, not about the connection to it: an extractor
      * that crashed on the data (`UnexpectedLoaderException` — measured: Media3's AC-3 reader throwing
