@@ -52,11 +52,9 @@ data class HomeHeroCard(
 /** Resolve a hero's stored marker without ever turning cancellation into a poster request. */
 internal suspend fun resolveHeroPreviewUrl(
     storedUrl: String,
-    source: tv.own.owntv.core.database.entity.SourceEntity,
-    needsResolve: (tv.own.owntv.core.database.entity.SourceEntity) -> Boolean,
     resolve: suspend (String) -> String,
 ): String? = try {
-    if (needsResolve(source)) resolve(storedUrl) else storedUrl
+    resolve(storedUrl)
 } catch (e: CancellationException) {
     throw e
 } catch (_: Exception) {
@@ -208,9 +206,7 @@ class HomeViewModel(
         val source = tv.own.owntv.core.repository.BuiltInSource.current
         val url = resolveHeroPreviewUrl(
             storedUrl = hero.channel.streamUrl,
-            source = source,
-            needsResolve = streamUrlResolver::needsResolve,
-            resolve = { streamUrlResolver.resolve(source, it) },
+            resolve = { streamUrlResolver.resolve(it) },
         ) ?: run {
             // A failed replacement must not leave the previous hero playing under the new artwork.
             heroPreviewEngine.stop()

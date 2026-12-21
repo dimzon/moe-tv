@@ -60,25 +60,10 @@ data class ChannelEntity(
     /** Single-source world: every channel belongs to the one built-in source (see [SingleSource]). */
     val sourceId: Long get() = SingleSource.id
 
-    val catchup: Boolean get() = false
-    val catchupDays: Int get() = 0
-    val catchupSource: String? get() = null
-    val catchupType: String? get() = null
-    val catchupCorrectionMin: Int get() = 0
     val httpHeaders: String? get() = null
     val drmConfig: String? get() = null
     val manifestType: String? get() = null
     val directSource: String? get() = null
-    val providerName: String? get() = null
     val isPaid: Boolean get() = false
 }
-
-/** Return the stream URL to tune; the single built-in source needs no source-specific rewrite. */
-fun ChannelEntity.playStreamUrl(source: SourceEntity?): String =
-    resolveStreamUrl(streamUrl, source)
-
-/** Return the URL unchanged for the single built-in source. */
-fun resolveStreamUrl(url: String, source: SourceEntity?): String = url
-
-
 

@@ -8,54 +8,38 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.sync.RutubeApi
 
 /**
- * StreamUrlResolver unit tests, RuTube-only: the routing decision ([StreamUrlResolver.needsResolve]),
- * the fresh `play/options` resolve, and the "every resolve is fresh" contract — all against a canned
- * answer served by an OkHttp interceptor, no network.
+ * StreamUrlResolver unit tests, RuTube-only: the fresh `play/options` resolve and the "every resolve
+ * is fresh" contract — all against a canned answer served by an OkHttp interceptor, no network.
  */
 class StreamUrlResolverTest {
-
-    private val source = SourceEntity(name = "rutube", type = SourceType.RUTUBE, url = "https://rutube.test")
-
-    // --- needsResolve gating ---
-
-    @Test
-    fun needsResolve_isTrueForRutubeOnly() {
-        val r = StreamUrlResolver(null)
-        // RuTube stores a rutube:// marker and asks play/options at tune time.
-        assertTrue(r.needsResolve(source))
-        assertFalse("no source: nothing to resolve", r.needsResolve(null))
-    }
 
     // --- resolve ---
 
     @Test
     fun resolve_withoutAnApiRefusesRatherThanGuessing() = runBlocking {
         val r = StreamUrlResolver(null)
-        val e = runCatching { r.resolve(source, "rutube://7/abc123") }.exceptionOrNull()
+        val e = runCatching { r.resolve("rutube://7/abc123") }.exceptionOrNull()
         assertTrue("expected a refusal", e is java.io.IOException && e.message!!.contains("not configured"))
     }
 
     @Test
     fun resolve_mintsTheFreshPlayUrl() = runBlocking {
         val r = StreamUrlResolver(canned().api)
-        assertEquals("https://cdn.example.test/live.m3u8", r.resolve(source, "rutube://7/abc123"))
+        assertEquals("https://cdn.example.test/live.m3u8", r.resolve("rutube://7/abc123"))
     }
 
     @Test
     fun resolvePlayback_returnsUrlAndCaptionsFromOneRequest() = runBlocking {
         val canned = canned()
         val r = StreamUrlResolver(canned.api)
-        val playback = r.resolvePlayback(source, "rutube://7/abc123")
+        val playback = r.resolvePlayback("rutube://7/abc123")
 
         assertEquals("https://cdn.example.test/live.m3u8", playback.url)
         assertEquals(listOf("https://pic.example.test/1.vtt"), playback.captions.map { it.file })
@@ -66,7 +50,7 @@ class StreamUrlResolverTest {
     fun resolvePlayback_everyCallHitsPlayOptionsAgain() = runBlocking {
         val canned = canned()
         val r = StreamUrlResolver(canned.api)
-        repeat(2) { r.resolvePlayback(source, "rutube://7/abc123") }
+        repeat(2) { r.resolvePlayback("rutube://7/abc123") }
 
         assertEquals(2, canned.calls.get())
     }
@@ -74,7 +58,7 @@ class StreamUrlResolverTest {
     @Test
     fun resolvePlayback_aSubscriptionChannelStillRefusesWithItsReason() = runBlocking {
         val r = StreamUrlResolver(canned(code = 404, playJson = "{}").api)
-        val e = runCatching { r.resolvePlayback(source, "rutube://7/abc123") }.exceptionOrNull()
+        val e = runCatching { r.resolvePlayback("rutube://7/abc123") }.exceptionOrNull()
 
         assertTrue(e is java.io.IOException && e.message!!.contains("LOGIN_REQUIRED"))
     }
@@ -83,7 +67,7 @@ class StreamUrlResolverTest {
     fun resolvePlayback_blockingRuleKeepsItsStructuredPayload() = runBlocking {
         val canned = canned(code = 244, playJson = BLOCKING_RULE_JSON)
         val r = StreamUrlResolver(canned.api)
-        val error = runCatching { r.resolvePlayback(source, "rutube://7/abc123") }.exceptionOrNull()
+        val error = runCatching { r.resolvePlayback("rutube://7/abc123") }.exceptionOrNull()
 
         assertTrue(error is RuTubeUnavailableException)
         val unavailable = (error as RuTubeUnavailableException).unavailable
@@ -96,7 +80,7 @@ class StreamUrlResolverTest {
     @Test
     fun resolve_alsoPreservesTheTypedBlockingFailure() = runBlocking {
         val r = StreamUrlResolver(canned(code = 244, playJson = BLOCKING_RULE_JSON).api)
-        val error = runCatching { r.resolve(source, "rutube://7/abc123") }.exceptionOrNull()
+        val error = runCatching { r.resolve("rutube://7/abc123") }.exceptionOrNull()
 
         assertTrue(error is RuTubeUnavailableException)
         assertEquals(tv.own.owntv.core.sync.UnavailableReason.BLOCKING_RULE, (error as RuTubeUnavailableException).unavailable.reason)
@@ -105,13 +89,13 @@ class StreamUrlResolverTest {
     @Test
     fun resolve_acceptsTheOneSegmentMarkerStoredByChannelEntity() = runBlocking {
         val r = StreamUrlResolver(canned().api)
-        assertEquals("https://cdn.example.test/live.m3u8", r.resolve(source, "rutube://abc123"))
+        assertEquals("https://cdn.example.test/live.m3u8", r.resolve("rutube://abc123"))
     }
 
     @Test
     fun resolve_aMarkerWithoutAVideoIdIsRefused() = runBlocking {
         val r = StreamUrlResolver(canned().api)
-        val e = runCatching { r.resolve(source, "rutube://7/") }.exceptionOrNull()
+        val e = runCatching { r.resolve("rutube://7/") }.exceptionOrNull()
         assertTrue("expected a refusal", e is java.io.IOException && e.message!!.contains("no video id"))
     }
 
@@ -122,7 +106,7 @@ class StreamUrlResolverTest {
         val canned = canned()
         val r = StreamUrlResolver(canned.api)
         repeat(3) {
-            assertEquals("https://cdn.example.test/live.m3u8", r.resolve(source, "rutube://7/abc123"))
+            assertEquals("https://cdn.example.test/live.m3u8", r.resolve("rutube://7/abc123"))
         }
         assertEquals("reconnect must re-resolve a fresh URL each time", 3, canned.calls.get())
     }
@@ -130,7 +114,7 @@ class StreamUrlResolverTest {
     @Test
     fun resolve_aSubscriptionChannelRefusesWithItsReason() = runBlocking {
         val r = StreamUrlResolver(canned(code = 404, playJson = "{}").api)
-        val e = runCatching { r.resolve(source, "rutube://7/abc123") }.exceptionOrNull()
+        val e = runCatching { r.resolve("rutube://7/abc123") }.exceptionOrNull()
         assertTrue("expected a refusal", e is java.io.IOException && e.message!!.contains("LOGIN_REQUIRED"))
     }
 
@@ -142,7 +126,7 @@ class StreamUrlResolverTest {
         val r = StreamUrlResolver(canned.api)
         assertEquals(
             listOf("https://pic.example.test/1.vtt"),
-            r.resolveCaptions(source, "rutube://7/abc123").map { it.file },
+            r.resolveCaptions("rutube://7/abc123").map { it.file },
         )
         assertEquals(1, canned.calls.get())
     }
@@ -150,7 +134,7 @@ class StreamUrlResolverTest {
     @Test
     fun captions_withoutAnApiAreEmpty() = runBlocking {
         val r = StreamUrlResolver(null)
-        assertTrue(r.resolveCaptions(source, "rutube://7/abc123").isEmpty())
+        assertTrue(r.resolveCaptions("rutube://7/abc123").isEmpty())
     }
 
     // --- ReconnectUrlProvider contract (C-3) ---
@@ -169,7 +153,7 @@ class StreamUrlResolverTest {
         val r = StreamUrlResolver(canned().api)
         // The provider the VM installs resolves the current marker via the resolver.
         val provider = ReconnectUrlProvider {
-            runCatching { r.resolve(source, "rutube://7/abc123") }.getOrNull()
+            runCatching { r.resolve("rutube://7/abc123") }.getOrNull()
         }
         assertEquals("https://cdn.example.test/live.m3u8", provider.freshUrl())
     }

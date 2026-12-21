@@ -50,7 +50,4 @@ data class SourceEntity(
     val httpReferer: String? = null,
     /** Whether this channel list is subscription-only. Always false for the free RuTube catalogue. */
     val isPaid: Boolean = false,
-) {
-    /** The built-in source's identity does not depend on any stored number. */
-    val isBuiltIn: Boolean get() = type == SourceType.RUTUBE
-}
+)

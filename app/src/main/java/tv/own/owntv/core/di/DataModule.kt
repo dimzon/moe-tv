@@ -120,8 +120,7 @@ val dataModule = module {
     // Which locked category a file the player is on belongs to, for the relock.
     single { tv.own.owntv.core.categorylock.PlayingFileCategory() }
     single { CustomizationStore(androidContext(), get()) }
-    // RuTube's stream resolver: it alone decides whether a playback URL needs a playback session
-    // (needsResolve = RuTube) and how captions resolve.
+    // RuTube's stream resolver: mints the playable HLS URL and the sidecar captions from play/options.
     single { tv.own.owntv.core.stalker.StreamUrlResolver(get()) }
     // Per-channel "watched without a picture" memory, for the mobile audio-only mode.
     single { tv.own.owntv.core.player.AudioOnlyStore(get()) }

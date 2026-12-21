@@ -1,8 +1,6 @@
 package tv.own.owntv.core.stalker
 
 import java.io.IOException
-import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.sync.RutubeCaption
 
 /** A playable URL and the sidecars advertised by the same provider response. */
@@ -32,27 +30,19 @@ class StreamUrlResolver(
     private val rutube: tv.own.owntv.core.sync.RutubeApi? = null,
 ) {
     /**
-     * True when this source needs play-time resolution (so callers can skip the work entirely).
-     * RuTube stores a `rutube://{sourceId}/{videoId}` marker.
-     */
-    fun needsResolve(source: SourceEntity?): Boolean = source?.type == SourceType.RUTUBE
-
-    /**
-     * Resolve [storedUrl] to a playable URL. For RuTube this is a fresh `play/options` URL; for
-     * anything else it returns [storedUrl] untouched. Throws on a resolution failure so the caller
-     * can show an error instead of handing a dead URL to the engine.
+     * Resolve [storedUrl] to a playable URL: a fresh `play/options` URL. Throws on a resolution
+     * failure so the caller can show an error instead of handing a dead URL to the engine.
      *
      * Every call is a FRESH resolve (never cached) — this is what the reconnect paths call
      * ("resolve fresh").
      */
-    suspend fun resolve(source: SourceEntity, storedUrl: String): String =
-        resolvePlayback(source, storedUrl).url
+    suspend fun resolve(storedUrl: String): String =
+        resolvePlayback(storedUrl).url
 
     /** Resolve the URL and its captions from one provider answer. RuTube's `play/options` carries
      *  both; calling it twice made every tune wait for two sequential network requests and opened a
      *  cancellation window between recording the new channel and actually playing it. */
-    suspend fun resolvePlayback(source: SourceEntity, storedUrl: String): ResolvedPlayback {
-        if (source.type != SourceType.RUTUBE) return ResolvedPlayback(storedUrl)
+    suspend fun resolvePlayback(storedUrl: String): ResolvedPlayback {
         val api = rutube ?: throw java.io.IOException("RuTube playback resolver is not configured")
         val videoId = rutubeVideoId(storedUrl)
             ?: throw java.io.IOException("RuTube channel has no video id: $storedUrl")
@@ -69,15 +59,11 @@ class StreamUrlResolver(
 
     /**
      * Sidecar subtitles advertised beside a RuTube stream (`play/options` `captions[]` → SRT/VTT URLs,
-     * the same sidecars the reference client merges under the video). Empty for non-RuTube sources, an
-     * unconfigured client and feeds that advertise nothing — and best-effort throughout: subtitles
-     * must never cost the stream, so a missing/failed lookup is simply "no subtitles".
+     * the same sidecars the reference client merges under the video). Empty for an unconfigured
+     * client and feeds that advertise nothing — best-effort: subtitles must never cost the stream, so
+     * a missing/failed lookup is simply "no subtitles".
      */
-    suspend fun resolveCaptions(
-        source: SourceEntity?,
-        storedUrl: String,
-    ): List<tv.own.owntv.core.sync.RutubeCaption> {
-        if (source?.type != SourceType.RUTUBE) return emptyList()
+    suspend fun resolveCaptions(storedUrl: String): List<tv.own.owntv.core.sync.RutubeCaption> {
         val api = rutube ?: return emptyList()
         val id = rutubeVideoId(storedUrl) ?: return emptyList()
         return when (val result = api.playUrl(id)) {

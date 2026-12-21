@@ -1484,15 +1484,11 @@ class LiveViewModel(
         viewModelScope.launch {
             if (tv.own.owntv.core.database.ChannelMembership.allExcluded(channel, customize.sealedCategoryIds(MediaType.LIVE).first())) return@launch
             val source = tv.own.owntv.core.repository.BuiltInSource.current
-            val url = if (streamUrlResolver.needsResolve(source)) {
-                withContext(Dispatchers.IO) {
-                    runCatching { streamUrlResolver.resolve(source, channel.streamUrl) }
-                        .onFailure { Log.w(TAG, "play-link resolve failed channelId=${channel.id}", it) }
-                        .getOrNull()
-                } ?: return@launch
-            } else {
-                channel.streamUrl
-            }
+            val url = withContext(Dispatchers.IO) {
+                runCatching { streamUrlResolver.resolve(channel.streamUrl) }
+                    .onFailure { Log.w(TAG, "play-link resolve failed channelId=${channel.id}", it) }
+                    .getOrNull()
+            } ?: return@launch
             externalPlayerLauncher.launch(
                 url = url,
                 title = channel.name,
@@ -1552,7 +1548,7 @@ class LiveViewModel(
         live.launch { playChannel(channel) }
     }
 
-    private suspend fun getSource(sourceId: Long): tv.own.owntv.core.database.entity.SourceEntity? =
+    private fun getSource(sourceId: Long): tv.own.owntv.core.database.entity.SourceEntity =
         sourceById[sourceId] ?: tv.own.owntv.core.repository.BuiltInSource.current
 
     /** Internal playback: the canonical ExoPlayer / history side-effects for a
