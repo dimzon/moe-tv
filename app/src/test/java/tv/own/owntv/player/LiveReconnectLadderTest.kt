@@ -2,15 +2,13 @@ package tv.own.owntv.player
 
 import androidx.media3.common.C
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * The decisions that keep a live channel alive through a provider hiccup: how long we wait
- * between reconnects, which loads ride an outage forever, and how a provider back-off countdown
- * is read off the response.
+ * between reconnects and how a provider back-off countdown is read off the response.
  */
 class LiveReconnectLadderTest {
 
@@ -64,16 +62,6 @@ class LiveReconnectLadderTest {
         assertEquals(1_500L, LivePreviewEngine.hlsHttpReconnectDelayMs(1))
         assertEquals(1_500L, LivePreviewEngine.hlsHttpReconnectDelayMs(5))
         assertEquals(1_500L, LivePreviewEngine.hlsHttpReconnectDelayMs(8))
-    }
-
-    @Test
-    fun `a played channel rides out an outage on segments and the stream, like raw TS`() {
-        assertTrue(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_MEDIA))
-        assertTrue(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_MEDIA_PROGRESSIVE_LIVE))
-        // Licence loads and manifests keep the stock count; HLS has its own policy.
-        assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_DRM))
-        assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_MANIFEST))
-        assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.HLS, C.DATA_TYPE_MEDIA))
     }
 
     @Test

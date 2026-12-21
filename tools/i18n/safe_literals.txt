@@ -2410,7 +2410,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	load_error status=${code ?: -1} type=${error.javaClass.simpleName}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media server not answering
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source captions=${subs.size}
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source inferred=${route.logName}
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source route=hls
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	min=${lc.minBufferMs}ms max=${lc.maxBufferMs}ms latency=${liveBufferSecs ?: -1}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	minted URL failed before the first frame (refusal or connection) — re-resolving a fresh one and retrying once
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	mp4v-es
@@ -2456,7 +2456,6 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	progressWatchdog: no-progress detected for ${noProgressMs}ms (pos=$pos, state=READY, frameHook=${tune.everRendered})
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	progressWatchdog: over 20% of frames dropped for 30 s (frames=$frames dropped=$dropped) — hinting the other engine
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	progressWatchdog: picture frozen, frames stuck at $frames for ${tune.frozenChecks} polls (pos still advancing)
-1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	progressive
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	provider asked for ${secs}s (HTTP $HTTP_TOO_MANY_REQUESTS Retry-After) — waiting, then retrying the
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	provider back-off elapsed — retrying the same URL on the same engine
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	provider refused $status on ${refusedSegments.size} signed segment URLs
@@ -2748,31 +2747,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/SdrVariants.kt	HLG
 1	technical	app/src/main/java/tv/own/owntv/player/SdrVariants.kt	PQ
 1	technical	app/src/main/java/tv/own/owntv/player/SdrVariants.kt	VIDEO-RANGE="?([A-Za-z]+)
-1	empty	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	\0
-1	protocol	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	DASH
 1	protocol	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	HLS
-1	protocol	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	MKV
-1	protocol	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	MP4
-1	protocol	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	MPEG-TS
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	dash
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	hls
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	m2ts
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	m3u
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	m3u8
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	m4a
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	m4v
-1	mime	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	matroska
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mkv
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mov
-1	mime	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mp2t
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mp4
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mpd
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mpegts
-1	mime	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mpegurl
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	mts
-1	mime	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	quicktime
-1	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	ts
-2	technical	app/src/main/java/tv/own/owntv/player/StreamFormatLabels.kt	webm
 1	technical	app/src/main/java/tv/own/owntv/player/StreamInfo.kt	$width×$height
 1	technical	app/src/main/java/tv/own/owntv/player/StreamInfo.kt	5.1
 1	technical	app/src/main/java/tv/own/owntv/player/StreamInfo.kt	7.1
