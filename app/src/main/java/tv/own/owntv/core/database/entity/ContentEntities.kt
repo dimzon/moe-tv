@@ -64,6 +64,5 @@ data class ChannelEntity(
     val drmConfig: String? get() = null
     val manifestType: String? get() = null
     val directSource: String? get() = null
-    val isPaid: Boolean get() = false
 }
 

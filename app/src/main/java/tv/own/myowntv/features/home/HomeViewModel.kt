@@ -213,10 +213,7 @@ class HomeViewModel(
             return
         }
         currentCoroutineContext().ensureActive()
-        heroPreviewEngine.play(
-            url, 0L, source.userAgent,
-            tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(hero.channel.httpHeaders, source),
-        )
+        heroPreviewEngine.play(url, 0L, source.userAgent)
     }
 
     /** Rebuild the rails (debounced through [reloadRequests]). */

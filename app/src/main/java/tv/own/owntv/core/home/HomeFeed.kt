@@ -24,31 +24,10 @@ import tv.own.owntv.core.settings.SettingsRepository
 
 /** The item behind the big card at the top of Home — the last thing worth carrying on with. */
 sealed interface HeroItem {
-    val streamUrl: String
-    val seekToMs: Long
-    val positionMs: Long
-    val durationMs: Long
-    val lastEngagementAt: Long
-
-    /** Source this item came from — used to give the preview the same source-wide User-Agent the
-     *  player uses. */
-    val sourceId: Long
-
-    /** This item's own `Key: Value` request headers, or null. Same reason as [sourceId]. */
-    val httpHeaders: String?
-
     data class LiveHero(
         val channel: ChannelEntity,
         val watchedAt: Long,
-    ) : HeroItem {
-        override val sourceId: Long = channel.sourceId
-        override val httpHeaders: String? = channel.httpHeaders
-        override val streamUrl: String = channel.streamUrl
-        override val seekToMs: Long = 0L
-        override val positionMs: Long = 0L
-        override val durationMs: Long = 0L
-        override val lastEngagementAt: Long = watchedAt
-    }
+    ) : HeroItem
 }
 
 /** Identity of a hero item across reloads — what an artwork cache is keyed by. */

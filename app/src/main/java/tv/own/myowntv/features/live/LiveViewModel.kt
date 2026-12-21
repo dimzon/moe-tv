@@ -846,7 +846,6 @@ class LiveViewModel(
         // Recorded even when it cannot play (a hidden folder, a one-stream panel): a second OK on it
         // must still open full screen.
         _paneChannel.value = channel
-        if (channel.isPaid) return // no stream without the package; don't spend a request per focus step
         if (!tv.own.owntv.core.database.ChannelMembership.visible(channel, hiddenCategoryIds.value)) return
         // Core keeps the preview off a promoted full-screen stream, re-mutes on a re-focus instead of
         // reloading, mints a fresh play link, and holds back on a one-session panel while full screen
@@ -1166,7 +1165,6 @@ class LiveViewModel(
      */
     suspend fun watchFullscreenInContext(channel: ChannelEntity, key: LiveKey?): Boolean {
         deferredTune.cancel()
-        if (rejectSubscription(channel)) return false
         if (key != null) {
             val list = when (key) {
                 is LiveKey.Folder -> channelsInCategory(key.id)
@@ -1210,7 +1208,6 @@ class LiveViewModel(
      *  History, All, a custom category, or the provider folder the user is actually browsing. */
     fun watchFullscreen(channel: ChannelEntity, list: List<ChannelEntity>): Boolean {
         deferredTune.cancel()
-        if (rejectSubscription(channel)) return false
         // Opened with no browse list behind it — the programme-detail "Watch" button does exactly this. Without
         // a zap list, CH+/CH− and the channel-list button are dead for the rest of the session, so rebuild
         // the channel's own category the way the Guide/Search path does.
@@ -1254,7 +1251,6 @@ class LiveViewModel(
      */
     fun watchFromLauncher(channel: ChannelEntity, contextKey: LiveKey?): Boolean {
         deferredTune.cancel()
-        if (rejectSubscription(channel)) return false
         when (contextKey) {
             null, LiveKey.All -> zapList.armForKey(LiveKey.All, null, { channelsInRail(LiveKey.All) }) {}
             is LiveKey.Folder -> zapList.armForCategory(contextKey.id) {}
@@ -1292,7 +1288,7 @@ class LiveViewModel(
             val all = runCatching {
                 val sealed = customize.sealedCategoryIds(MediaType.LIVE).first()
                 channelsInRail(LiveKey.All).filterNot { ch ->
-                    ch.isPaid || tv.own.owntv.core.database.ChannelMembership.allExcluded(ch, sealed)
+                    tv.own.owntv.core.database.ChannelMembership.allExcluded(ch, sealed)
                 }
             }.getOrNull() ?: return@launch
             val target = fallbackZapTarget(all, playingChannel?.id, delta) ?: return@launch
@@ -1480,7 +1476,6 @@ class LiveViewModel(
      *  when the source requires it. */
     fun playExternal(channel: ChannelEntity) {
         deferredTune.cancel()
-        if (rejectSubscription(channel)) return
         viewModelScope.launch {
             if (tv.own.owntv.core.database.ChannelMembership.allExcluded(channel, customize.sealedCategoryIds(MediaType.LIVE).first())) return@launch
             val source = tv.own.owntv.core.repository.BuiltInSource.current
@@ -1507,7 +1502,6 @@ class LiveViewModel(
     fun ensurePlaying(channel: ChannelEntity) {
         // Even a rejected deliberate pick supersedes a deferred CH+/- tune.
         deferredTune.cancel()
-        if (rejectSubscription(channel)) return
         // A deliberate pick, not a CH+/- step: an unclaimed zap press must not be timed against it.
         tv.own.owntv.player.ZapTiming.shared.clear()
         startTune(channel)
@@ -1517,21 +1511,6 @@ class LiveViewModel(
      *  happen before [tv.own.owntv.player.LivePreviewEngine.currentUrl] exists, so engine-only retry cannot recover them. */
     fun retryPlayback() {
         playingChannel?.let(::ensurePlaying)
-    }
-
-    /**
-     * A RuTube subscription channel cannot play without the package: `play/options` answers 244
-     * `common_subscription`, and the tune would otherwise sit on a black screen until the 30 s
-     * "no picture" watchdog fires. Say so at once and do not touch the engine.
-     */
-    private fun rejectSubscription(channel: ChannelEntity): Boolean {
-        if (!channel.isPaid) return false
-        android.widget.Toast.makeText(
-            appContext,
-            appContext.getString(tv.own.myowntv.R.string.live_subscription_required, channel.name),
-            android.widget.Toast.LENGTH_LONG,
-        ).show()
-        return true
     }
 
     /** [ensurePlaying] without forgetting the zap press: the tune a CH+/- step opens, timed from that press. */
@@ -1555,7 +1534,6 @@ class LiveViewModel(
      *  channel. Direct-tune's background rebuild path calls this without cancelling the rebuild
      *  so the in-flight rebuild it owns isn't killed by its own play. */
     private suspend fun playChannel(channel: ChannelEntity) {
-        if (rejectSubscription(channel)) return
         if (tv.own.owntv.core.database.ChannelMembership.allExcluded(channel, customize.sealedCategoryIds(MediaType.LIVE).first())) return
         // Live TV set to play externally: hand the channel over instead of tuning an in-app engine.
         // History is still recorded, so the channel shows up in History/Recently watched either way.
@@ -1599,7 +1577,6 @@ class LiveViewModel(
         val channel = channelDao.getById(channelId)
             ?.takeUnless { tv.own.owntv.core.database.ChannelMembership.allExcluded(it, customize.sealedCategoryIds(MediaType.LIVE).first()) }
             ?: return false
-        if (rejectSubscription(channel)) return false
         if (zapChannels.isEmpty()) {
             // A single Home "continue watching" tile has no browse rail of its own.
             zapList.armFor(channel)
