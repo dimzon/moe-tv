@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import tv.own.owntv.core.network.StreamHeaders
 import java.io.File
 import tv.own.owntv.core.i18n.AppLocale
 import tv.own.owntv.core.i18n.LocaleStore
@@ -20,24 +19,22 @@ import tv.own.owntv.core.i18n.LocaleStore
 // URI or a plain file) are shared through the app FileProvider or passed through with a read
 // permission grant.
 //
-// A source's User-Agent and any per-channel request headers are passed as intent extras. ACTION_VIEW
-// has no standard slot for these, but VLC and MX Player both read the de-facto keys used below, so a
-// stream behind a UA check or per-channel auth headers now has a chance of playing instead of a
-// guaranteed 403. Players that ignore the extras are unaffected — they see the same intent as before.
+// A source's User-Agent is passed as an intent extra. ACTION_VIEW has no standard slot for it, but
+// VLC and MX Player both read the de-facto key used below, so a stream behind a UA check has a chance
+// of playing instead of a guaranteed 403. Players that ignore the extra are unaffected — they see the
+// same intent as before.
 //
 // Limitations: extras are best-effort (an unknown player may still ignore them); where the user
 // stopped is not read back (that needs an Activity result), and there is no prev/next queue.
 class ExternalPlayerLauncher(private val context: Context) {
 
     // Open url externally. Returns true if an external app was actually launched.
-    // [userAgent] is the source's UA; [httpHeaders] is the stored `Key: Value` per-line block from
-    // [httpHeaders] is the stored `Key: Value` per-line block. Both extras are optional.
+    // [userAgent] is the source's UA; the extra is optional.
     fun launch(
         url: String,
         title: String? = null,
         subtitle: String? = null,
         userAgent: String? = null,
-        httpHeaders: String? = null,
     ): Boolean {
         val uri = uriFor(url)
         if (uri == null) {
@@ -52,7 +49,7 @@ class ExternalPlayerLauncher(private val context: Context) {
             val intent = Intent(Intent.ACTION_VIEW)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (mime != null) intent.setDataAndType(uri, mime) else intent.data = uri
-            applyHeaders(intent, url, userAgent, httpHeaders)
+            applyHeaders(intent, url, userAgent)
             // VLC and MX Player show this as the name of what is playing, instead of the URL.
             (if (title != null && subtitle != null) "$title · $subtitle" else title)?.let { intent.putExtra("title", it) }
 
@@ -77,29 +74,24 @@ class ExternalPlayerLauncher(private val context: Context) {
             .onFailure { toast(localizedContext().getString(tv.own.myowntv.R.string.player_external_not_found)) }
             .isSuccess
 
-    // Attach the source User-Agent and per-channel headers to the intent, using the keys the common
-    // Android players read. Local files need none of this, and an empty header set adds no extras.
+    // Attach the source User-Agent to the intent, using the keys the common Android players read.
+    // Local files need none of this, and a blank UA adds no extras.
     //
     // Keys, all de-facto rather than platform API:
     //  - "headers": String[] of alternating name/value — MX Player, and VLC for Android since 3.x.
     //  - "User-Agent": read by several players (incl. older VLC builds) as a standalone override.
     //  - "android.media.intent.extra.HTTP_HEADERS": the Bundle form some ExoPlayer-based players use.
     // A player that knows none of them ignores the extras entirely, which is the behaviour we had.
-    private fun applyHeaders(intent: Intent, url: String, userAgent: String?, httpHeaders: String?) {
+    private fun applyHeaders(intent: Intent, url: String, userAgent: String?) {
         if (url.toUri().scheme?.lowercase() !in NETWORK_SCHEMES) return
-        val headers = LinkedHashMap<String, String>(4)
-        userAgent?.takeIf { it.isNotBlank() }?.let { headers["User-Agent"] = it }
-        // Per-channel headers win over the source UA: a playlist that sets its own User-Agent set it
-        // for this specific stream, which is the more specific instruction (same order the in-app
-        // player applies them in).
-        headers.putAll(StreamHeaders.decode(httpHeaders))
-        if (headers.isEmpty()) return
+        val ua = userAgent?.takeIf { it.isNotBlank() } ?: return
+        val headers = mapOf("User-Agent" to ua)
 
         intent.putExtra("headers", headers.flatMap { listOf(it.key, it.value) }.toTypedArray())
-        headers["User-Agent"]?.let { intent.putExtra("User-Agent", it) }
+        intent.putExtra("User-Agent", ua)
         intent.putExtra(
             "android.media.intent.extra.HTTP_HEADERS",
-            Bundle().apply { headers.forEach { (k, v) -> putString(k, v) } },
+            Bundle().apply { putString("User-Agent", ua) },
         )
     }
 

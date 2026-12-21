@@ -27,12 +27,7 @@ internal fun zapTuneDelayMs(lastPressMs: Long?, nowMs: Long): Long {
     return if (isolated) 0L else ZAP_TUNE_DELAY_MS
 }
 
-/**
- * Why a CH+/- step waited (or didn't), for the diagnostics log next to the [zapTuneDelayMs] decision.
- * [singleConnection]: the host was flagged one-session.
- */
-internal fun zapWaitReason(lastPressMs: Long?, nowMs: Long, singleConnection: Boolean): String {
-    val panel = " (single-connection)".takeIf { singleConnection }.orEmpty()
-    return if (zapTuneDelayMs(lastPressMs, nowMs) == 0L) "isolated$panel"
-    else "rapid (previous press ${nowMs - (lastPressMs ?: nowMs)}ms ago)$panel"
-}
+/** Why a CH+/- step waited (or didn't), for the diagnostics log next to the [zapTuneDelayMs] decision. */
+internal fun zapWaitReason(lastPressMs: Long?, nowMs: Long): String =
+    if (zapTuneDelayMs(lastPressMs, nowMs) == 0L) "isolated"
+    else "rapid (previous press ${nowMs - (lastPressMs ?: nowMs)}ms ago)"

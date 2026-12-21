@@ -162,8 +162,7 @@ fun EpgScreen(
     restoreFocus: Boolean = false,
     onRestored: () -> Unit = {},
     /** Required: every live tune in the app goes through the one shared path in LiveViewModel, so a
-     *  channel gets the same Prefer HLS handling, fallback ladder, learned stream quirks and
-     *  external-player routing however the user reached it. */
+     *  channel gets the same stream quirks and external-player routing however the user reached it. */
     onPlayChannel: (channel: ChannelEntity, channels: List<ChannelEntity>) -> Unit,
     /** False while the full-screen or mini player owns the video surface. */
     previewEnabled: Boolean = true,

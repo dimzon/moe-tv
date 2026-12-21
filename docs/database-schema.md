@@ -189,9 +189,6 @@ CREATE INDEX IF NOT EXISTS `index_channels_number` ON `channels` (`number`);
 | `epgChannelId` | `remoteId` — hex сам служит guide-id: при одном источнике отдельного EPG-клю­ча нет |
 | `streamUrl` | `"rutube://$remoteId"` |
 | `sourceId` | `SingleSource.id` (константа 1) |
-| `catchup`, `catchupDays`, `catchupSource`, `catchupType`, `catchupCorrectionMin` | `false` / `0` / `null` (live-only) |
-| `httpHeaders`, `drmConfig`, `manifestType`, `directSource`, `providerName` | `null` |
-| `isPaid` | `false` (платные каналы отфильтрованы на синке) |
 
 Пишут: `SyncSupport.upsertChannels()` — `upsertAll` (REPLACE по PK) чанками;
 `ChannelRenameDao.applyToChannels()` — UPDATE имён; `SyncSupport.pruneChannels()` — удаление

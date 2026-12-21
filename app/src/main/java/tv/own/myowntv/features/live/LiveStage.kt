@@ -249,7 +249,6 @@ internal fun LiveStagePane(
     nowNext: EpgNowNext?,
     previewEngine: tv.own.owntv.player.LivePreviewEngine,
     showVideo: Boolean,
-    singleSessionBlocked: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val previewState by previewEngine.state.collectAsStateWithLifecycle()
@@ -309,13 +308,6 @@ internal fun LiveStagePane(
                         Text(channelName.orEmpty(), style = stageText(22, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            }
-            if (singleSessionBlocked && !playing) {
-                Text(
-                    stringResource(R.string.content_preview_single_stream),
-                    style = stageText(15, 700), color = Color.White,
-                    modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.mpx)).padding(horizontal = 12.mpx, vertical = 6.mpx),
-                )
             }
             LivePreviewFailureOverlay(
                 engine = previewEngine,

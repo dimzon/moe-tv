@@ -67,21 +67,11 @@ class LiveReconnectLadderTest {
     }
 
     @Test
-    fun `redirected playlist is recognized from final URL or response content type`() {
-        assertTrue(LivePreviewEngine.isHlsResponse("http://cdn.test/live/7.m3u8?token=x", "application/octet-stream"))
-        assertTrue(LivePreviewEngine.isHlsResponse("http://cdn.test/live/7", "application/x-mpegURL; charset=UTF-8"))
-        assertTrue(LivePreviewEngine.isHlsResponse("http://cdn.test/live/7", "application/vnd.apple.mpegurl"))
-        assertFalse(LivePreviewEngine.isHlsResponse("http://cdn.test/live/7.ts", "video/MP2T"))
-    }
-
-    @Test
-    fun `a played DASH channel rides out an outage on segments and the MPD, like raw TS`() {
-        assertTrue(LivePreviewEngine.retriesOutageForever(StreamRoute.DASH, C.DATA_TYPE_MEDIA))
-        assertTrue(LivePreviewEngine.retriesOutageForever(StreamRoute.DASH, C.DATA_TYPE_MANIFEST))
+    fun `a played channel rides out an outage on segments and the stream, like raw TS`() {
         assertTrue(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_MEDIA))
         assertTrue(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_MEDIA_PROGRESSIVE_LIVE))
-        // Licence and init loads keep the stock count; HLS has its own policy.
-        assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.DASH, C.DATA_TYPE_DRM))
+        // Licence loads and manifests keep the stock count; HLS has its own policy.
+        assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_DRM))
         assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.PROGRESSIVE, C.DATA_TYPE_MANIFEST))
         assertFalse(LivePreviewEngine.retriesOutageForever(StreamRoute.HLS, C.DATA_TYPE_MEDIA))
     }

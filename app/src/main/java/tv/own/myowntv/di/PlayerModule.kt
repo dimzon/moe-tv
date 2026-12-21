@@ -17,10 +17,9 @@ val playerModule = module {
     // behind the Live preview pane and promoted fullscreen playback. The pool builds its own, one per
     // tile, and is the only thing that owns more than one at a time.
     single { tv.own.owntv.player.LiveEnginePool { livePreviewEngine() } }
-    // Muted ExoPlayer engine for the Home hero preview. The last argument lets it ask whether the Live
-    // preview already holds a stream, so a one-session provider isn't locked out by the hero preview.
-    // Resolved lazily inside the lambda to keep this free of a construction-order dependency.
-    single { HeroPreviewEngine(androidContext(), get(), get(), streamInUse = { get<LivePreviewEngine>().currentUrl != null }) }
+    // Muted ExoPlayer engine for the Home hero preview. Resolved lazily inside the lambda to keep
+    // this free of a construction-order dependency.
+    single { HeroPreviewEngine(androidContext(), get(), get()) }
     // Every engine above, so Home / the screensaver / memory pressure reach all of them in one call —
     // the Multiview pool included, which the hand-kept list in MainActivity used to miss.
     single {

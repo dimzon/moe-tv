@@ -134,7 +134,6 @@ fun LiveScreen(
     val stageChannel by vm.stageChannel.collectAsStateWithLifecycle()
     val previewCategoryName by vm.previewCategoryName.collectAsStateWithLifecycle()
     val previewArmed by vm.previewArmed.collectAsStateWithLifecycle()
-    val previewBlockedSingleSession by vm.previewBlockedSingleSession.collectAsStateWithLifecycle()
     val previewBlockedByMemory by vm.previewBlockedByMemory.collectAsStateWithLifecycle()
     val keyedNowNext by vm.keyedNowNext.collectAsStateWithLifecycle()
     val searchQuery by vm.searchQuery.collectAsStateWithLifecycle()
@@ -866,7 +865,6 @@ fun LiveScreen(
                 nowNext = nowNextForChannel(keyedNowNext, stageChannel?.id, System.currentTimeMillis()),
                 previewEngine = vm.previewEngine,
                 showVideo = effectivePreview && (!previewOnOk || paneChannel != null),
-                singleSessionBlocked = previewBlockedSingleSession,
                 modifier = Modifier
                     .padding(start = screenW - margin - stageW, top = 120.mpx)
                     .width(stageW),

@@ -134,8 +134,6 @@ sealed interface PlaybackFailure {
     data object CastUnsupported : PlaybackFailure
     /** HTTP 458: the account is already streaming elsewhere — said plainly, so nobody blames the stream. */
     data object AccountInUse : PlaybackFailure
-    /** The playlist marks the stream as Apple FairPlay protected, which no Android device can decrypt. */
-    data object FairPlay : PlaybackFailure
     /** Genuine unknown engine/provider text; intentionally not translated. */
     data class Raw(val message: String) : PlaybackFailure
     /** A definitive RuTube `play/options` refusal, including a structured blocking rule when present. */
@@ -174,7 +172,6 @@ fun PlaybackFailure.describe(resolve: (Int, List<Any>) -> String): String {
         is PlaybackFailure.HardwareFormat -> str(R.string.player_error_hardware_format, resolution, codec)
         PlaybackFailure.CastUnsupported -> str(R.string.player_error_cast_unsupported)
         PlaybackFailure.AccountInUse -> str(R.string.player_error_account_in_use)
-        PlaybackFailure.FairPlay -> str(R.string.player_error_fairplay)
         is PlaybackFailure.Raw -> message
         is PlaybackFailure.RuTubeUnavailable -> str(R.string.player_error_channel)
     }

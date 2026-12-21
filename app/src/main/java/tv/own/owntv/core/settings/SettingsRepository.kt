@@ -2213,12 +2213,11 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     /**
      * "Give up after": how long a live channel may take to produce a picture before OwnTV stops trying
-     * and shows the error, however many formats the fallback ladder has left.
+     * and shows the error.
      *
-     * 0 = Never, the behaviour before this setting existed: each rung keeps its own timeout and nothing
-     * bounds their sum, which on a removed channel is about a minute and a half of black screen. Kept as
-     * an escape hatch for a genuinely slow panel. A provider's own `Retry-After` countdown is never
-     * charged against this.
+     * 0 = Never, the unbounded behaviour that shipped before this setting existed. Kept as an escape
+     * hatch for a genuinely slow stream. A provider's own `Retry-After` countdown is never charged
+     * against this.
      */
     val liveTuneTimeoutSecs: Flow<Int> = prefsFlow { prefs ->
         (prefs[Keys.LIVE_TUNE_TIMEOUT_SECS] ?: tv.own.owntv.core.player.PlaybackDefaults.LIVE_TUNE_BUDGET_SECS)

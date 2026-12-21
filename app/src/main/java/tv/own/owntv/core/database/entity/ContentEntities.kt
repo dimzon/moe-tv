@@ -59,10 +59,5 @@ data class ChannelEntity(
 
     /** Single-source world: every channel belongs to the one built-in source (see [SingleSource]). */
     val sourceId: Long get() = SingleSource.id
-
-    val httpHeaders: String? get() = null
-    val drmConfig: String? get() = null
-    val manifestType: String? get() = null
-    val directSource: String? get() = null
 }
 

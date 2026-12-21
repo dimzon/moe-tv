@@ -141,7 +141,6 @@
     <string name="content_epg_bits_separator">" · "</string>
     <!-- Translators: Context-menu option in the EPG to tune to a live channel. -->
     <string name="content_epg_watch_channel">Watch channel</string>
-    <string name="content_preview_single_stream">Preview off — your provider allows one stream at a time</string>
     <!-- Translators: Placeholder of a search field that searches inside one category. "name" is the category name, e.g. Search Sky Cinema. -->
     <string name="content_search_in">Search <xliff:g id="name">%1$s</xliff:g></string>
     <!-- Translators: Live TV button that shows the channels as a TV guide grid. -->

@@ -139,7 +139,6 @@ fun SearchScreen(
     val keyedNowNext by liveVm.keyedNowNext.collectAsStateWithLifecycle()
     val stageChannel by liveVm.stageChannel.collectAsStateWithLifecycle()
     val livePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val singleSessionBlocked by liveVm.previewBlockedSingleSession.collectAsStateWithLifecycle()
 
     val fieldFocus = remember { FocusRequester() }
     val filterFocus = remember { searchableKinds.associateWith { FocusRequester() } }
@@ -403,7 +402,6 @@ fun SearchScreen(
                     nowNext = nowNextForChannel(keyedNowNext, activeCh.id, System.currentTimeMillis()),
                     previewEngine = liveVm.previewEngine,
                     showVideo = previewOn,
-                    singleSessionBlocked = singleSessionBlocked,
                     modifier = panelModifier,
                 )
             }

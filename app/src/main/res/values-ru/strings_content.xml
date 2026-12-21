@@ -80,7 +80,6 @@
     <string name="content_epg_sort_provider">Исходная</string>
     <string name="content_epg_bits_separator">" · "</string>
     <string name="content_epg_watch_channel">Смотреть канал</string>
-    <string name="content_preview_single_stream">Предпросмотр отключён — ваш провайдер позволяет одновременно только один поток.</string>
     <string name="content_search_in">Поиск: <xliff:g id="name">%1$s</xliff:g></string>
     <string name="content_live_guide_view">Вид телегида</string>
     <string name="content_key_watch">Смотреть</string>

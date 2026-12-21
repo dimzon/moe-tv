@@ -1,82 +1,40 @@
 package tv.own.owntv.player
 
+import androidx.media3.common.PlaybackException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import androidx.media3.common.PlaybackException
 import tv.own.owntv.core.player.PlaybackDefaults
 import tv.own.owntv.player.LiveStartRungs.Rung
 
 class LiveStartRungsTest {
 
     private val none = LiveStartRungs.Input(
-        containerUnsupported = false, formatFailure = false, httpStatus = null, decoderFailure = false, decoderExhausted = false,
-        identityRefusal = false, activeIsHls = false, activeIsDash = false, responseWasHls = false,
-        responseWasDash = false, hlsFromHostLesson = false, redirectedHlsRetryDone = false,
-        redirectedDashRetryDone = false, sessionLimitSeen = false, sessionLimitRetryDone = false,
-        fallbackUserAgentAvailable = true, decoderRebuildsDone = 0, altFormatRetryDone = false,
-        directSourceUseful = false,
+        httpStatus = null,
+        decoderFailure = false,
+        decoderExhausted = false,
+        identityRefusal = false,
+        fallbackUserAgentAvailable = true,
+        decoderRebuildsDone = 0,
     )
-
-    @Test
-    fun `a ts endpoint that answered HLS reopens as HLS, once`() {
-        val i = none.copy(responseWasHls = true, containerUnsupported = true, formatFailure = true)
-        assertEquals(Rung.REDIRECT_HLS, LiveStartRungs.before(i))
-        assertNull(LiveStartRungs.before(i.copy(redirectedHlsRetryDone = true)))
-        assertNull(LiveStartRungs.before(i.copy(activeIsHls = true)))
-    }
-
-    @Test
-    fun `a wrong HLS lesson, DASH and the session wait`() {
-        assertEquals(Rung.DROP_HOST_HLS_LESSON, LiveStartRungs.before(none.copy(hlsFromHostLesson = true, formatFailure = true)))
-        // An offline channel 404s on its manifest whatever the panel serves: not proof the lesson is wrong.
-        assertNull(LiveStartRungs.before(none.copy(hlsFromHostLesson = true, formatFailure = true, httpStatus = 404)))
-        // Any status, and any failure that is not about the format, leaves the lesson for the ladder.
-        for (status in listOf(410, 500)) {
-            assertNull(LiveStartRungs.before(none.copy(hlsFromHostLesson = true, formatFailure = true, httpStatus = status)))
-        }
-        assertNull(LiveStartRungs.before(none.copy(hlsFromHostLesson = true)))
-        // A lesson-free load never drops it, whatever failed.
-        assertNull(LiveStartRungs.before(none.copy(formatFailure = true)))
-        assertEquals(Rung.REDIRECT_DASH, LiveStartRungs.before(none.copy(responseWasDash = true, containerUnsupported = true)))
-        assertNull(LiveStartRungs.before(none.copy(responseWasDash = true, containerUnsupported = true, activeIsDash = true)))
-        assertEquals(Rung.SESSION_WAIT, LiveStartRungs.before(none.copy(sessionLimitSeen = true)))
-        assertNull(LiveStartRungs.before(none.copy(sessionLimitSeen = true, sessionLimitRetryDone = true)))
-    }
 
     @Test
     fun `after the back-off, in order`() {
         assertEquals(Rung.FALLBACK_USER_AGENT, LiveStartRungs.after(none.copy(identityRefusal = true, decoderFailure = true)))
         assertEquals(Rung.DECODER_EXHAUSTED, LiveStartRungs.after(none.copy(decoderExhausted = true, decoderFailure = true)))
-        assertEquals(Rung.REBUILD_DECODER, LiveStartRungs.after(none.copy(decoderFailure = true, formatFailure = true)))
-        assertEquals(Rung.ALT_FORMAT, LiveStartRungs.after(none.copy(decoderFailure = true, decoderRebuildsDone = 3, formatFailure = true)))
-        assertEquals(Rung.DIRECT_SOURCE, LiveStartRungs.after(none.copy(formatFailure = true, altFormatRetryDone = true, directSourceUseful = true)))
+        assertEquals(Rung.REBUILD_DECODER, LiveStartRungs.after(none.copy(decoderFailure = true)))
         assertEquals(Rung.FAIL, LiveStartRungs.after(none))
-    }
-
-    @Test
-    fun `resolver URLs do not invent a sibling format but direct source still works`() {
-        val resolver = none.copy(formatFailure = true, httpStatus = 404, allowAlternateFormat = false)
-        assertEquals(Rung.FAIL, LiveStartRungs.after(resolver))
-        assertEquals(
-            Rung.DIRECT_SOURCE,
-            LiveStartRungs.after(resolver.copy(directSourceUseful = true)),
-        )
-        assertEquals(Rung.ALT_FORMAT, LiveStartRungs.after(resolver.copy(allowAlternateFormat = true)))
     }
 
     @Test
     fun `a refused minted URL is re-resolved once before the first frame`() {
         // Measured: a RuTube signed index.m3u8 answering 404 ~3.6 s into the tune ended it at once,
         // with the whole 30 s budget unspent — the fresh-resolve rung spends one resolve on it first.
-        val refused = none.copy(formatFailure = true, httpStatus = 404, allowAlternateFormat = false, freshResolveAvailable = true)
+        val refused = none.copy(httpStatus = 404, freshResolveAvailable = true)
         assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused))
         assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused.copy(httpStatus = 410)))
-        // A fresh mint beats the speculative addresses (alt format, direct source): it is the same
-        // channel, re-minted, not a guessed sibling.
-        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(refused.copy(allowAlternateFormat = true, directSourceUseful = true)))
         // Spent, unavailable, or a refusal that is not about the minted URL: no rung.
         assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(freshResolveAvailable = false)))
         assertEquals(Rung.FAIL, LiveStartRungs.after(refused.copy(httpStatus = 429)))
@@ -97,34 +55,29 @@ class LiveStartRungsTest {
         // the tune ended at once with 26 s of budget left — a fresh resolve re-mints the signed URL
         // and re-picks the edge node through the resolver's own HTTP path.
         val reset = none.copy(
-            httpStatus = null, allowAlternateFormat = false,
-            freshResolveAvailable = true, networkFailure = true,
+            httpStatus = null,
+            freshResolveAvailable = true,
+            networkFailure = true,
         )
         assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(reset))
-        // No provider (stable panel URL, Multiview tile) or the one fresh resolve already spent
-        // (the engine folds both into freshResolveAvailable): the failure stands as before.
+        // No provider (Multiview tile) or the one fresh resolve already spent: the failure stands as before.
         assertEquals(Rung.FAIL, LiveStartRungs.after(reset.copy(freshResolveAvailable = false)))
-        // A network failure is not a format verdict: nothing is learned about sibling endpoints.
-        assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(reset.copy(allowAlternateFormat = true)))
     }
 
     @Test
     fun `a malformed manifest from the minted URL is also re-resolved once`() {
         // Measured (SaluteTV): the minted index.m3u8 answered 200 with a body that is not an
         // HLS manifest at all (555 ms into the tune, whole budget unspent). No HTTP status and
-        // no connection failure, so neither the 404 rule nor the network rule fired, and the
-        // alternate-format rung is disallowed for resolver URLs — the tune died at once. A
-        // fresh mint is the same one-shot rescue as for a refusal.
+        // no connection failure, so the fresh mint is the same one-shot rescue as for a refusal.
         val malformed = none.copy(
-            formatFailure = true, httpStatus = null, allowAlternateFormat = false,
-            freshResolveAvailable = true, manifestMalformed = true,
+            httpStatus = null,
+            freshResolveAvailable = true,
+            manifestMalformed = true,
         )
         assertEquals(Rung.RESOLVE_FRESH, LiveStartRungs.after(malformed))
         // Spent/unavailable: the failure stands. A dead decoder still wins precedence.
         assertEquals(Rung.FAIL, LiveStartRungs.after(malformed.copy(freshResolveAvailable = false)))
         assertEquals(Rung.REBUILD_DECODER, LiveStartRungs.after(malformed.copy(decoderFailure = true)))
-        // Without the malformed flag the same input stays a plain format failure (no rung).
-        assertEquals(Rung.FAIL, LiveStartRungs.after(malformed.copy(manifestMalformed = false)))
     }
 
     @Test

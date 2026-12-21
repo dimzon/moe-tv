@@ -308,11 +308,6 @@
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	no more instances
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	provider refused the default User-Agent — retrying as ${HttpClient.FALLBACK_USER_AGENT}
 1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	reclaim
-1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	stream didn't open — trying the ${alt.substringBefore('?').substringAfterLast('.')} form of this channel
-1	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	trying alternate format: ${HttpClient.redactUrl(alt)}
-3	app/src/main/java/tv/own/owntv/player/LiveStreamQuirks.kt	.m3u8
-2	app/src/main/java/tv/own/owntv/player/LiveStreamQuirks.kt	.ts
-1	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — its ExoPlayer preview had already failed; trying the next rung
 1	app/src/main/java/tv/own/owntv/player/LiveTuneController.kt	tune '${channel.name}' -> ExoPlayer
 1	app/src/main/java/tv/own/owntv/player/PlaybackErrorLog.kt	[${stamp.format(java.util.Date(e.atMs))}] ${e.kind} · ${e.engine}
 1	app/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	429

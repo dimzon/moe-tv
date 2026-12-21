@@ -1,64 +1,40 @@
 package tv.own.owntv.player
 
 /**
- * Which rung the live ExoPlayer engine takes when a channel fails before its first picture — the order of
- * [LivePreviewEngine]'s `onPlayerError` ladder as a pure decision. The provider back-off sits between
- * [before] and [after] and stays in the engine: it acts as it decides (it starts the countdown).
+ * Which rung the live ExoPlayer engine takes when a RuTube channel fails before its first picture.
+ * Pure decision, pinned by tests: the engine performs the chosen action.
+ *
+ * RuTube channels have a single resolver-minted HLS URL — no alternate format, direct-source URL,
+ * DASH route or one-session panel logic — so only the rungs that still apply to that stream live here.
  */
 internal object LiveStartRungs {
 
     enum class Rung {
-        /** A `.ts` endpoint answered with an HLS manifest: reopen the same URL as HLS. */
-        REDIRECT_HLS,
-        /** The panel was learned as HLS, but this channel is plain TS: drop the lesson, reopen as TS. */
-        DROP_HOST_HLS_LESSON,
-        /** The response was a DASH manifest: reopen the same URL as DASH. */
-        REDIRECT_DASH,
-        /** Refused while the previous engine still holds the one session: wait it out once. */
-        SESSION_WAIT,
         /** Refused on the User-Agent: once more under the neutral one. */
         FALLBACK_USER_AGENT,
         /** Every hardware decoder is taken: say so and stop. */
         DECODER_EXHAUSTED,
         /** The decoder died before the first frame: again on a fresh one, see [decoderRebuildDelayMs]. */
         REBUILD_DECODER,
-        /** The minted (signed, short-lived) URL was refused (404/410), its connection died, or its
+        /** The minted (signed, short-lived) URL was refused (404/410/403), its connection died, or its
          *  manifest came back malformed before the first frame: ask the resolver for a fresh one
          *  and open that, once. */
         RESOLVE_FRESH,
-        /** The endpoint is the wrong shape: its `.ts` / `.m3u8` sibling. */
-        ALT_FORMAT,
-        /** The panel's own address for the channel — the last rung. */
-        DIRECT_SOURCE,
         /** Nothing left: the error, which ends the tune. */
         FAIL,
     }
 
     data class Input(
-        val containerUnsupported: Boolean,
-        val formatFailure: Boolean,
         /** The HTTP status the failure carried, or null when no response status was involved. */
         val httpStatus: Int?,
         val decoderFailure: Boolean,
         val decoderExhausted: Boolean,
         /** The HTTP status is an identity refusal (the User-Agent, not the request). */
         val identityRefusal: Boolean,
-        val activeIsHls: Boolean,
-        val activeIsDash: Boolean,
-        val responseWasHls: Boolean,
-        val responseWasDash: Boolean,
-        val hlsFromHostLesson: Boolean,
-        val redirectedHlsRetryDone: Boolean,
-        val redirectedDashRetryDone: Boolean,
-        val sessionLimitSeen: Boolean,
-        val sessionLimitRetryDone: Boolean,
         /** No UA retry yet, the source sets no UA of its own, and the fallback is not already in use. */
         val fallbackUserAgentAvailable: Boolean,
         /** Decoder rebuilds this load has already spent. */
         val decoderRebuildsDone: Int,
-        val altFormatRetryDone: Boolean,
-        /** Resolver-minted URLs must not be rewritten into a speculative sibling endpoint. */
-        val allowAlternateFormat: Boolean = true,
         /** A reconnect URL provider exists and its one fresh resolve has not been spent yet. */
         val freshResolveAvailable: Boolean = false,
         /** The connection itself failed (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`): reset, refused,
@@ -67,21 +43,7 @@ internal object LiveStartRungs {
         /** The manifest body did not parse (`ERROR_CODE_PARSING_MANIFEST_MALFORMED`): the edge
          *  answered 200 with something that is not an HLS manifest (an HTML stub, an empty body). */
         val manifestMalformed: Boolean = false,
-        /** [LivePreviewEngine.shouldTryDirectSource] for this failure. */
-        val directSourceUseful: Boolean,
     )
-
-    /** The rungs before the provider back-off, or null to go on to it. */
-    fun before(i: Input): Rung? = when {
-        // Some endpoints answer a `.ts` request with an `.m3u8` manifest; content-type selection
-        // happened before the redirect, so the progressive extractor sees `#EXTM3U`.
-        !i.redirectedHlsRetryDone && !i.activeIsHls && i.responseWasHls && i.containerUnsupported -> Rung.REDIRECT_HLS
-        i.hlsFromHostLesson && LiveStreamQuirks.disprovesHlsLesson(i.formatFailure, i.httpStatus) ->
-            Rung.DROP_HOST_HLS_LESSON
-        !i.redirectedDashRetryDone && !i.activeIsDash && i.responseWasDash && i.containerUnsupported -> Rung.REDIRECT_DASH
-        i.sessionLimitSeen && !i.sessionLimitRetryDone -> Rung.SESSION_WAIT
-        else -> null
-    }
 
     /** The rungs after the provider back-off; [Rung.FAIL] when every one is spent. */
     fun after(i: Input): Rung = when {
@@ -89,14 +51,13 @@ internal object LiveStartRungs {
         // Checked before the rebuild, which is for a decoder that *died*, not for one that was never free.
         i.decoderExhausted -> Rung.DECODER_EXHAUSTED
         i.decoderFailure && decoderRebuildDelayMs(i.decoderRebuildsDone) != null -> Rung.REBUILD_DECODER
-        // The signed URL a resolver minted was refused outright (404/410), or the connection to the
-        // edge died before any answer (reset/refused/timeout), or answered 200 with a body that is
-        // not a manifest at all: the stream may have rotated under the
-        // minted URL, or the edge node behind it is the bad one — a fresh resolve re-mints the URL
-        // (and re-picks the edge through the resolver's own HTTP path). This is the reconnect
-        // provider's whole purpose, spent here before the first frame, where the reconnect ladder
-        // never gets to run. Measured: a RuTube livestream reset by bl.rutube.ru four times in 3.9 s
-        // ended the tune with 26 s of budget unspent.
+        // The signed URL a resolver minted was refused outright (404/410/403), or the connection to the
+        // edge died before any answer (reset/refused/timeout), or answered 200 with a body that is not
+        // a manifest at all: the stream may have rotated under the minted URL, or the edge node behind
+        // it is the bad one — a fresh resolve re-mints the URL (and re-picks the edge through the
+        // resolver's own HTTP path). This is the reconnect provider's whole purpose, spent here before
+        // the first frame, where the reconnect ladder never gets to run. Measured: a RuTube livestream
+        // reset by bl.rutube.ru four times in 3.9 s ended the tune with 26 s of budget unspent.
         //
         // 403 belongs here too, for one bounded attempt. It is the identity-refusal status, but on a
         // CDN entry URL it is often transient rather than about the requester: measured on TCL
@@ -107,8 +68,6 @@ internal object LiveStartRungs {
         // challenge is answered identically at every URL.
         i.freshResolveAvailable &&
             (i.httpStatus == 404 || i.httpStatus == 410 || i.httpStatus == 403 || i.networkFailure || i.manifestMalformed) -> Rung.RESOLVE_FRESH
-        !i.altFormatRetryDone && i.allowAlternateFormat && i.formatFailure -> Rung.ALT_FORMAT
-        i.directSourceUseful -> Rung.DIRECT_SOURCE
         else -> Rung.FAIL
     }
 

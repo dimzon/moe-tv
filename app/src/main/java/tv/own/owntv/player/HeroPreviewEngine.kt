@@ -33,8 +33,6 @@ class HeroPreviewEngine(
     private val context: Context,
     private val streamingHttp: tv.own.owntv.core.network.StreamingHttpClient,
     settings: tv.own.owntv.core.settings.SettingsRepository? = null,
-    /** True while the Live preview engine already holds a stream — used for the one-session guard. */
-    private val streamInUse: () -> Boolean = { false },
 ) {
     /** Mirrors Settings → Picture → Hardware decoding, like every other engine. Read at [build]
      *  time; a change rebuilds on the next preview (see the decode-path check in [play]). */
@@ -105,9 +103,6 @@ class HeroPreviewEngine(
 
         override fun onPlayerError(error: PlaybackException) {
             android.util.Log.w(TAG, "Hero preview error: ${error.errorCodeName}", error)
-            // HTTP 458 = "account session in use": the provider allows one stream at a time. Remember it
-            // so every engine (Live preview included) stops competing for that single session.
-            currentUrl?.let { url -> if (httpStatusOf(error) == 458) LiveStreamQuirks.rememberSessionLimit(url) }
             noFrameWatchdog.disarm()
             hasStarted = false
             currentUrl = null
@@ -119,36 +114,17 @@ class HeroPreviewEngine(
         }
     }
 
-    /** The HTTP status behind a load failure — shared with the other ExoPlayer engines. */
-    private fun httpStatusOf(error: Throwable?): Int? = PlayerErrors.httpStatusOf(error)
-
     fun setSurface(s: Surface?) {
         surface = s
         if (s != null) player?.setVideoSurface(s) else player?.clearVideoSurface()
     }
 
     private var builtForUa: String = HttpClient.DEFAULT_USER_AGENT
-    private var builtForHeaders: Map<String, String> = emptyMap()
     private var builtForSoftware = false
 
-    /** [httpHeaders] = this item's own `Key: Value` request headers, or null for none.
-     *  A stream that needs a Referer to open needs it here too, or the hero preview is
-     *  the one place in the app that gets a 403 while the player itself plays the item fine. */
-    fun play(url: String, seekToMs: Long = 0L, userAgent: String? = null, httpHeaders: String? = null) {
-        // One-session provider with its single stream already in use: previewing here would knock the
-        // user's own playback off the air (or just fail with a 458). Stay on the poster instead —
-        // the same rule the Live preview pane follows.
-        if (streamInUse() && LiveStreamQuirks.isSingleSession(url)) {
-            stop()
-            return
-        }
-        val headers = tv.own.owntv.core.network.StreamHeaders.decode(httpHeaders)
-        // An item's own User-Agent is more specific than the source-wide one, so it wins — same rule as
-        // the live engine.
-        val effectiveUa = tv.own.owntv.core.network.StreamHeaders.userAgentOf(headers)
-            ?: userAgent?.takeIf { it.isNotBlank() }
-            ?: HttpClient.DEFAULT_USER_AGENT
-        val requestHeaders = headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+    fun play(url: String, seekToMs: Long = 0L, userAgent: String? = null) {
+        // A source's User-Agent is an explicit setting, so it wins over the default.
+        val effectiveUa = userAgent?.takeIf { it.isNotBlank() } ?: HttpClient.DEFAULT_USER_AGENT
         currentUrl = url
         val startPositionMs = seekToMs.coerceAtLeast(0L)
         hasStarted = false
@@ -157,13 +133,12 @@ class HeroPreviewEngine(
             // Rebuild when the request identity or the decode path no longer matches what this player was
             // built with: the data-source factory and the renderer factory are both fixed at construction.
             val wantSoftware = !hwDecodingEnabled
-            if (effectiveUa != builtForUa || requestHeaders != builtForHeaders || wantSoftware != builtForSoftware) {
+            if (effectiveUa != builtForUa || wantSoftware != builtForSoftware) {
                 player?.release(); player = null
             }
-            val p = player ?: build(effectiveUa, requestHeaders).also {
+            val p = player ?: build(effectiveUa).also {
                 player = it
                 builtForUa = effectiveUa
-                builtForHeaders = requestHeaders
                 builtForSoftware = wantSoftware
             }
             surface?.let { p.setVideoSurface(it) }
@@ -209,13 +184,9 @@ class HeroPreviewEngine(
         _state.value = State.IDLE
     }
 
-    private fun build(
-        ua: String = HttpClient.DEFAULT_USER_AGENT,
-        headers: Map<String, String> = emptyMap(),
-    ): ExoPlayer {
+    private fun build(ua: String = HttpClient.DEFAULT_USER_AGENT): ExoPlayer {
         val dataSource = OkHttpDataSource.Factory(streamingHttp.client)
             .setUserAgent(ua)
-            .setDefaultRequestProperties(headers)
         // The preview buffers on the Java heap too. Media3's default target (64 MB) would let a silent
         // home-screen preview take a small TV's whole heap; a few seconds of preview never needs that.
         val loadControl = DefaultLoadControl.Builder()

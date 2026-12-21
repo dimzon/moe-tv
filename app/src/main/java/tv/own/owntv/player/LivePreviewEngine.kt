@@ -41,8 +41,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tv.own.owntv.core.network.HttpClient
 import java.util.Locale
-import tv.own.owntv.core.drm.toMediaDrmConfiguration
-import tv.own.owntv.core.network.StreamHeaders
 
 /**
  * ExoPlayer (Media3) that drives the muted **in-pane Live preview**. It starts HLS fast — no
@@ -235,8 +233,7 @@ class LivePreviewEngine(
     private val _subtitleOn = MutableStateFlow(false)
     val subtitleOn: StateFlow<Boolean> = _subtitleOn.asStateFlow()
     // True when the stream HAS audio but ExoPlayer can decode NONE of it (e.g. AC3/E-AC3/DTS on a device
-    // without that decoder) — the tune controller hands such a stream to the ladder's next rung, and the
-    // watchdog reports it, so the user is never left watching a silent picture.
+    // without that decoder) — the watchdog reports it, so the user is never left watching a silent picture.
     private val _audioUnsupported = MutableStateFlow(false)
     val audioUnsupported: StateFlow<Boolean> = _audioUnsupported.asStateFlow()
     // One-shot per load: audio/position is progressing normally and a video track exists, but ExoPlayer has
@@ -455,7 +452,7 @@ class LivePreviewEngine(
             tune.lastCodecError = "audio: ${audioSinkError.message ?: audioSinkError.javaClass.simpleName}"
         }
         // "Software decoding above 1080p" is off: a 4K channel on a software decoder stutters on TV silicon, so
-        // the load fails and the ladder tries its next rung or says so honestly, instead of
+        // the load fails honestly instead of
         // a slideshow nobody asked for. Checked here, not at decoder init: Media3 reports the decoder before the
         // format it was opened for, so the height is not known yet there.
         override fun onVideoInputFormatChanged(
@@ -546,9 +543,6 @@ class LivePreviewEngine(
                     "uri=${HttpClient.redactUrl(loadEventInfo.uri.toString())}",
             )
             if (code == null || wasCanceled) return
-            // Checked before the segment filter: the session limit is refused at the *manifest*, because
-            // the panel never lets the request through to a stream at all.
-            if (LiveStreamQuirks.isSessionLimit(code)) { noteSessionLimit(loadEventInfo.uri.toString()); return }
             if (mediaLoadData.dataType != C.DATA_TYPE_MEDIA) return // a bad manifest is a different failure
             if (!activeIsHls || !LiveStreamQuirks.isEdgeRefusal(code)) return
             noteSegmentRefusal(loadEventInfo.uri.toString(), code)
@@ -617,17 +611,8 @@ class LivePreviewEngine(
     @Volatile private var tunedUserAgent: String? = null
     @Volatile private var tunedPrerollSecs: Int? = null
     @Volatile private var tunedLiveBufferOverride: LiveBuffer.Override? = null
-    @Volatile private var tunedHttpHeaders: String? = null
-    /** This channel's DRM licence details, decoded once per tune; null for a plain stream. */
-    @Volatile private var currentDrm: tv.own.owntv.core.drm.DrmConfig? = null
-    @Volatile private var tunedDrmConfig: String? = null
-    /** The container this channel DECLARED, decoded once per tune (v43); null = infer from the URL. */
-    @Volatile private var currentManifestType: tv.own.owntv.core.player.ManifestType? = null
-    @Volatile private var tunedManifestType: String? = null
-    /** The panel's own URL for this channel, kept for the last-resort rung only (v43). */
-    @Volatile private var tunedDirectSource: String? = null
     /** Sidecar subtitles the current feed advertises (`play/options` `captions[]`, RuTube); kept like
-     *  the other [tuned*] fields so every reopen — retry, reconnect, alt-format, background restore —
+     *  the other [tuned*] fields so every reopen — retry, reconnect, background restore —
      *  goes through the same construction. Empty = the feed advertises none. */
     @Volatile private var tunedCaptions: List<tv.own.owntv.core.sync.RutubeCaption> = emptyList()
 
@@ -1314,12 +1299,9 @@ class LivePreviewEngine(
         get() = android.os.SystemClock.elapsedRealtime() - throughputTracker.lastBytesAtMs < RECENT_BYTES_MS
 
     /** Terminal failure of the current load that is NOT worth another reconnect: stand the watchdogs down
-     *  and surface an error so the tune controller can climb the ladder (TS variant / next rung) or give
-     *  up immediately. */
+     *  and surface an error so the tune controller can retry once or give up immediately. */
     private fun failLoad(reason: String) {
-        val failure = if (currentDrm?.scheme == tv.own.owntv.core.drm.DrmConfig.Scheme.FAIRPLAY) PlaybackFailure.FairPlay
-            else PlayerErrors.visibleFailure(reason, currentUrl, PlaybackFailure.Channel)
-        terminalFailure(failure, ErrorInfo(PlayerErrors.reasonFor(reason), exoSpec(), reason))
+        terminalFailure(PlayerErrors.visibleFailure(reason, currentUrl, PlaybackFailure.Channel), ErrorInfo(PlayerErrors.reasonFor(reason), exoSpec(), reason))
     }
 
     /** Publish a provider-resolution failure before a URL exists. The previous channel must stop, and the
@@ -1477,18 +1459,6 @@ class LivePreviewEngine(
                 tune.firstFrameAtMs = android.os.SystemClock.elapsedRealtime()
             }
             tune.firstFrameRendered = true
-            // The plain-TS retry played: this channel is TS on a panel that redirects others, so the
-            // panel-wide HLS lesson is wrong there. Proved once, then never re-learned this session.
-            val url = currentUrl
-            if (url != null && LiveStreamQuirks.firstFrameProvesMixed(
-                    lessonIgnored = tune.hlsLessonIgnored,
-                    progressiveRoute = activeRoute == StreamRoute.PROGRESSIVE,
-                )
-            ) {
-                tune.hlsLessonIgnored = false
-                LiveStreamQuirks.forgetHlsRedirect(url)
-                LiveDiagnosticsLog.event("panel serves both HLS and plain TS — dropped the HLS lesson")
-            }
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -1523,7 +1493,7 @@ class LivePreviewEngine(
             // The stream's content, not the connection: a second one in a row means ExoPlayer cannot play
             // this channel, and reconnecting only fetches the same data again. Measured: corrupt AC-3 frames
             // crashed Media3's reader on every reconnect, one frame then a freeze, for the whole 2-minute
-            // ladder. Fail the load so the tune controller can move the channel to the other format.
+            // ladder. Fail the load so the tune controller can abandon the tune.
             if (tune.hasPlayed && !tune.gaveUp && isContentFailure(error) && ++tune.contentFailures >= CONTENT_FAILURE_LIMIT) {
                 tune.contentBroken = true
                 LiveDiagnosticsLog.event("${error.errorCodeName} again after playing — this stream's content is unplayable on ExoPlayer")
@@ -1564,50 +1534,16 @@ class LivePreviewEngine(
             if (tune.hasPlayed) return
             val http = httpStatusOf(error)
             val rungInput = LiveStartRungs.Input(
-                containerUnsupported = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-                formatFailure = isFormatFailure(error),
                 httpStatus = http,
                 decoderFailure = isDecoderFailure(error),
                 decoderExhausted = isDecoderExhausted(error),
                 identityRefusal = http?.let { LiveStreamQuirks.isIdentityRefusal(it) } == true,
-                activeIsHls = activeIsHls,
-                activeIsDash = activeRoute == StreamRoute.DASH,
-                responseWasHls = tune.responseWasHls,
-                responseWasDash = tune.responseWasDash,
-                hlsFromHostLesson = tune.hlsFromHostLesson,
-                redirectedHlsRetryDone = tune.redirectedHlsRetryDone,
-                redirectedDashRetryDone = tune.redirectedDashRetryDone,
-                sessionLimitSeen = tune.sessionLimitSeen,
-                sessionLimitRetryDone = tune.sessionLimitRetryDone,
                 fallbackUserAgentAvailable = !tune.uaRetryDone && !uaIsCustom && currentUa != HttpClient.FALLBACK_USER_AGENT,
                 decoderRebuildsDone = tune.decoderRebuilds,
-                altFormatRetryDone = tune.altFormatRetryDone,
-                allowAlternateFormat = tune.allowAlternateFormat,
                 freshResolveAvailable = reconnectUrlProvider != null && !tune.freshResolveRetryDone,
                 networkFailure = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                 manifestMalformed = error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
-                directSourceUseful = shouldTryDirectSource(
-                    directSource = tunedDirectSource,
-                    currentUrl = currentUrl,
-                    alreadyTried = tune.directSourceRetryDone,
-                    httpStatus = http,
-                ),
             )
-            when (LiveStartRungs.before(rungInput)) {
-                // OkHttp follows the redirect again, now with the correct manifest/segment parser.
-                LiveStartRungs.Rung.REDIRECT_HLS -> { retryRedirectedStreamAsHls(); return }
-                // Bug 8 — the panel was learned as HLS from another channel, but the manifest parser choked
-                // on THIS one, so it may be plain TS. Reopen the same URL as TS, instead of trying an `.m3u8`
-                // sibling and letting the ladder take the failure; the panel is marked mixed only if that
-                // shows a picture.
-                LiveStartRungs.Rung.DROP_HOST_HLS_LESSON -> { retryWithoutHostHlsLesson(); return }
-                // The response was a DASH manifest: reopen the same URL with the DASH extractor.
-                LiveStartRungs.Rung.REDIRECT_DASH -> { retryRedirectedStreamAsDash(); return }
-                // Refused only because the previous engine's session hasn't been released yet — wait it out
-                // once instead of failing the channel or bouncing it to the ladder (see [noteSessionLimit]).
-                LiveStartRungs.Rung.SESSION_WAIT -> { retryAfterSessionRelease(); return }
-                else -> Unit
-            }
             // Refused with a deadline rather than a verdict: the panel answered 429 and said how many
             // seconds until this channel is free again. Sit out its own countdown and ask again for the
             // identical stream (see [maybeBackOffForProvider]).
@@ -1617,7 +1553,7 @@ class LivePreviewEngine(
                 // User-Agents by name; a neutral one may get through where the player's never will.
                 LiveStartRungs.Rung.FALLBACK_USER_AGENT -> { retryWithFallbackUserAgent(); return }
                 // Every hardware decoder on the device is taken (Multiview's real ceiling). A rebuild cannot
-                // conjure one and the other formats need the same codecs, so this one says what it is and stops.
+                // conjure one, so this one says what it is and stops.
                 LiveStartRungs.Rung.DECODER_EXHAUSTED -> {
                     LiveDiagnosticsLog.event("decoder exhausted — no MediaCodec instance available")
                     _error.value = PlaybackFailure.DecoderExhausted
@@ -1630,10 +1566,6 @@ class LivePreviewEngine(
                 // The resolver-minted signed URL was refused (404/410), or its connection died,
                 // before any frame: mint a fresh one and open that, once (see [retryWithFreshResolvedUrl]).
                 LiveStartRungs.Rung.RESOLVE_FRESH -> { retryWithFreshResolvedUrl(error); return }
-                // The endpoint we were given is the wrong shape for this channel (see [retryAlternateFormat]).
-                LiveStartRungs.Rung.ALT_FORMAT -> { retryAlternateFormat(); return }
-                // THE last rung: the panel's own address for this channel (see [retryDirectSource]).
-                LiveStartRungs.Rung.DIRECT_SOURCE -> { retryDirectSource(); return }
                 else -> Unit
             }
             // Never opened → the engine is done; the tune controller's ladder decides what "next" means
@@ -1778,22 +1710,10 @@ class LivePreviewEngine(
         prerollSecsOverride: Int? = null,
         /** This source's Live latency override; null follows the global setting. */
         liveBufferOverride: LiveBuffer.Override? = null,
-        /** Per-channel HTTP headers serialized as `Key: Value` per line; null for none. */
-        httpHeaders: String? = null,
-        /** Widevine/ClearKey licence details for this channel; null for an unprotected stream. */
-        drmConfig: String? = null,
-        /** The container declared for this stream, as [tv.own.owntv.core.player.ManifestType.key];
-         *  null means "infer from the URL". */
-        manifestType: String? = null,
-        /** An alternate provider URL for this channel; a LAST-RESORT retry only, never the URL
-         *  tuned first. */
-        directSource: String? = null,
         /** Sidecar SRT/VTT text the feed advertises beside the stream (`play/options` `captions[]`
          *  for RuTube); merged under the video as single-sample text tracks. Empty = none
          *  advertised, which is every broadcast the scans found so far. */
         captions: List<tv.own.owntv.core.sync.RutubeCaption> = emptyList(),
-        /** Whether a pre-first-frame format failure may try the URL's `.ts`/`.m3u8` sibling. */
-        allowAlternateFormat: Boolean = true,
     ) {
         if (released) return
         // Which tune a failure belongs to. A retry on an engine that still holds the previous ERROR is
@@ -1810,7 +1730,6 @@ class LivePreviewEngine(
         // [TuneState], so forgetting it is one assignment that cannot be partially done.
         tune = TuneState(
             playStartedMs = android.os.SystemClock.elapsedRealtime(),
-            allowAlternateFormat = allowAlternateFormat,
         )
         // The CH+/− press that caused this tune (if any) is claimed now, so only this tune is timed from it.
         firstFrameGate.arm(tune.playStartedMs, ZapTiming.shared.claim(tune.playStartedMs))
@@ -1822,17 +1741,11 @@ class LivePreviewEngine(
         prerollOverrideSecs = prerollSecsOverride
         this.liveBufferOverride = liveBufferOverride
         // Remember the request identity for the recovery paths (see [tunedUserAgent]).
-        tunedUserAgent = userAgent; tunedPrerollSecs = prerollSecsOverride; tunedHttpHeaders = httpHeaders
+        tunedUserAgent = userAgent; tunedPrerollSecs = prerollSecsOverride
         tunedLiveBufferOverride = liveBufferOverride
-        tunedDrmConfig = drmConfig
-        tunedManifestType = manifestType
-        tunedDirectSource = directSource
         tunedCaptions = captions
-        currentDrm = tv.own.owntv.core.drm.DrmConfig.decode(drmConfig)
-        currentManifestType = tv.own.owntv.core.player.ManifestType.decode(manifestType)
-        currentHeaders = StreamHeaders.decode(httpHeaders)
-        // A channel's own User-Agent is more specific than the playlist-wide one, so it wins.
-        val configuredUa = StreamHeaders.userAgentOf(currentHeaders) ?: userAgent?.takeIf { it.isNotBlank() }
+        // A source's User-Agent is an explicit setting, so it wins over the defaults.
+        val configuredUa = userAgent?.takeIf { it.isNotBlank() }
         uaIsCustom = configuredUa != null
         // A panel already caught refusing the default identity starts on the fallback one, so only the
         // channel that discovered the block ever pays for the retry (see [LiveStreamQuirks], quirk 3).
@@ -1883,13 +1796,6 @@ class LivePreviewEngine(
         _videoQualities.value = emptyList()
         applyRememberedPrefs(meta.contentKey ?: url)
         recallTracks(meta.contentKey ?: url)
-        // Apple FairPlay: no Android device can decrypt it, so opening it would only end in a licence
-        // failure. Say so at once (failLoad also stops the previous channel).
-        if (currentDrm?.scheme == tv.own.owntv.core.drm.DrmConfig.Scheme.FAIRPLAY) {
-            LiveDiagnosticsLog.event("FairPlay-protected channel — not playable on Android")
-            failLoad(FAIRPLAY_REASON)
-            return
-        }
         _state.value = State.LOADING
         _buffering.value = true
         runCatching {
@@ -1948,9 +1854,6 @@ class LivePreviewEngine(
         val ua = currentUa
         val wasMuted = muted
         val preroll = prerollOverrideSecs
-        // Re-encoded rather than kept as a map so the reopened channel goes down exactly the same path
-        // as a fresh tune (including the per-channel UA precedence).
-        val headers = StreamHeaders.encode(currentHeaders)
         audioWatchdog.reset()
         mainHandler.removeCallbacks(stallWatchdog)
         mainHandler.removeCallbacks(progressWatchdog)
@@ -1959,8 +1862,7 @@ class LivePreviewEngine(
         player = null
         videoRenderer = null
         play(
-            url, wasMuted, meta, ua, preroll, tunedLiveBufferOverride, headers, tunedDrmConfig,
-            tunedManifestType, tunedDirectSource,
+            url, wasMuted, meta, ua, preroll, tunedLiveBufferOverride,
         )
     }
 
@@ -2109,11 +2011,10 @@ class LivePreviewEngine(
     // Snapshot of the live channel taken when the app backgrounds (screensaver / Home), so it can be restored
     // on return — otherwise onStop frees the stream and a paused live channel never resumes (even on Play).
     /**
-     * A URL alone is not a channel. The tune carries a User-Agent, per-channel request headers and the
-     * playlist's pre-buffer override, and a channel that needs a Referer or a custom UA to open needs
-     * them on the way back too — restoring with the URL only 403s a channel that had just been playing.
-     * The values are the ones the tune came in with (see [tunedUserAgent]), so the restore goes down
-     * exactly the same path as a fresh tune, including the per-channel UA precedence. HUD Retry replays
+     * A URL alone is not a channel. The tune carries a User-Agent and the playlist's pre-buffer override,
+     * and a channel tuned with a custom UA needs it on the way back too — restoring with the URL only can
+     * 403 a channel that had just been playing. The values are the ones the tune came in with (see
+     * [tunedUserAgent]), so the restore goes down exactly the same path as a fresh tune. HUD Retry replays
      * the same value, so a field added to [play] is added here once and both paths carry it.
      */
     private data class TunedRequest(
@@ -2123,27 +2024,19 @@ class LivePreviewEngine(
         val userAgent: String?,
         val prerollSecs: Int?,
         val liveBufferOverride: LiveBuffer.Override?,
-        val httpHeaders: String?,
-        val drmConfig: String?,
-        val manifestType: String?,
-        val directSource: String?,
         val captions: List<tv.own.owntv.core.sync.RutubeCaption> = emptyList(),
-        val allowAlternateFormat: Boolean = true,
     )
     @Volatile private var backgroundRestore: TunedRequest? = null
 
     /** The current channel as it was tuned, at [url]. */
     private fun tunedRequest(url: String) = TunedRequest(
         url, muted, _currentMeta.value, tunedUserAgent, tunedPrerollSecs, tunedLiveBufferOverride,
-        tunedHttpHeaders, tunedDrmConfig, tunedManifestType, tunedDirectSource, tunedCaptions,
-        tune.allowAlternateFormat,
+        tunedCaptions,
     )
 
     private fun play(r: TunedRequest) = play(
         r.url, muted = r.muted, meta = r.meta, userAgent = r.userAgent, prerollSecsOverride = r.prerollSecs,
-        liveBufferOverride = r.liveBufferOverride, httpHeaders = r.httpHeaders, drmConfig = r.drmConfig,
-        manifestType = r.manifestType, directSource = r.directSource, captions = r.captions,
-        allowAlternateFormat = r.allowAlternateFormat,
+        liveBufferOverride = r.liveBufferOverride, captions = r.captions,
     )
 
     /** Backgrounded (screensaver / Home): remember what's playing, then free the stream. Paired with
@@ -2274,12 +2167,10 @@ class LivePreviewEngine(
      * Drop the playback pool's now-idle sockets instead of letting OkHttp hold them for its default
      * 5 idle minutes.
      *
-     * A panel that allows one session per account (see [LiveStreamQuirks.isSessionLimit]) refuses the
-     * *second* client, so after a handoff between engines (preview ⇄ Multiview tile, pool ⇄ full screen)
-     * a pooled keep-alive socket from the old one counts as that second client and locks the new engine
-     * out of the channel the user just asked for — each ExoPlayer has its own HTTP stack and cannot
-     * reuse another's connection. Eviction only closes connections no call is using; anything in flight
-     * is untouched.
+     * A pooled keep-alive socket from a stopped engine must not outlive a handoff between engines
+     * (preview ⇄ Multiview tile, pool ⇄ full screen): each ExoPlayer has its own HTTP stack and cannot
+     * reuse another's connection, while the CDN can count the old socket as a live client. Eviction only
+     * closes connections no call is using; anything in flight is untouched.
      *
      * This clears [StreamingHttpClient]'s own pool, not the app-wide one, so EPG/metadata/image
      * connections keep their keep-alive across a zap.
@@ -2550,59 +2441,11 @@ class LivePreviewEngine(
     }
 
     /**
-     * The panel refused us because its one allowed session is still held — almost always by the engine
-     * this one just took over from (a preview promoted to fullscreen, another Multiview tile, a player
-     * that was just replaced).
-     *
-     * The stream is fine and the URL is right; we are simply the second client. The socket the other
-     * engine held has to finish closing and the panel has to notice, which takes longer than the handoff
-     * delay, so the answer is to wait and ask again once rather than to fail the channel or bounce it
-     * back to the ladder (whose next attempt would hit the same lockout).
-     */
-    private fun noteSessionLimit(uri: String) {
-        val url = currentUrl ?: return
-        LiveStreamQuirks.rememberSessionLimit(url)
-        if (tune.sessionLimitSeen) return // one log line per load is enough; the retry is already armed
-        tune.sessionLimitSeen = true
-        LiveDiagnosticsLog.event(
-            "provider refused with HTTP 458 (account session still in use) uri=${HttpClient.redactUrl(uri)}",
-        )
-        PlaybackErrorLog.event(
-            context, "ExoPlayer", reason = PlayerFailureReason.ONE_SESSION_PROVIDER,
-            detail = "HTTP 458 while the previous engine's session was still open — waiting and retrying once",
-        )
-    }
-
-    /**
-     * Give the previous engine's session time to actually die, then try the same channel once more.
-     * Only for [noteSessionLimit] — a retry helps nothing when the URL or the stream is the problem.
-     */
-    private fun retryAfterSessionRelease() {
-        val p = player ?: return
-        val url = currentUrl ?: return
-        tune.sessionLimitRetryDone = true
-        _state.value = State.LOADING; _buffering.value = true
-        _error.value = null; _errorInfo.value = null
-        LiveDiagnosticsLog.event("waiting ${SESSION_RELEASE_MS}ms for the provider to free the account session, then retrying")
-        mainHandler.postDelayed({
-            if (currentUrl != url) return@postDelayed
-            runCatching {
-                reprepare(p, url)
-            }.onFailure {
-                _state.value = State.ERROR
-                _buffering.value = false
-                _error.value = PlaybackFailure.Channel
-                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(it.message.orEmpty()), exoSpec(), it.message)
-            }
-        }, SESSION_RELEASE_MS)
-    }
-
-    /**
      * The panel refused this tune with `429` **and told us when to come back** (`Retry-After: 13`).
      *
      * That is not a verdict on the channel: it is the account still holding the stream the user just left,
      * counted down in seconds. Nothing about the request is wrong, so nothing about it changes — same
-     * engine, same format, same URL, same identity, same headers. The channel keeps its spinner, shows the
+     * engine, same URL, same identity. The channel keeps its spinner, shows the
      * panel's own words with a live countdown, and re-asks the instant the panel said to; a further 429
      * simply restarts the countdown with the newer value. Pressing Retry twice by hand — which is what the
      * user had to do — is exactly this, done manually and with worse timing.
@@ -2735,68 +2578,6 @@ class LivePreviewEngine(
     }
 
     /**
-     * Whether this failure is about the *shape* of the stream, i.e. the only kind a `.ts`⇄`.m3u8` swap
-     * could possibly fix.
-     *
-     * The guard matters more than the retry. A refusal — 403, 429, a session limit — is the provider
-     * answering the *account*, and the identical answer waits at every other URL on it, so swapping the
-     * extension there just invents a URL that may not exist.
-     */
-    private fun isFormatFailure(error: PlaybackException): Boolean {
-        val http = httpStatusOf(error)
-        if (http != null && LiveStreamQuirks.isRequestRefusal(http)) return false
-        return when (error.errorCode) {
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
-            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
-            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
-            -> true
-            // The endpoint simply isn't there / isn't served in this form at this address.
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> http == 404 || http == 415
-            else -> false
-        }
-    }
-
-    /**
-     * Try the channel's other endpoint form once: `…/ch.m3u8` ⇄ `…/ch.ts`, query kept intact.
-     *
-     * Without this rung a panel that publishes one form in the playlist and serves the other could only
-     * be rescued by giving up the whole channel — for what is one character of URL. Once per load, and only for a genuine
-     * format failure ([isFormatFailure]); if the sibling fails too, the normal ERROR path runs and the
-     * fallback ladder continues exactly as before.
-     */
-    private fun retryAlternateFormat() {
-        val p = player ?: return
-        val url = currentUrl ?: return
-        tune.altFormatRetryDone = true
-        val alt = LiveStreamQuirks.alternateFormatUrl(url)?.takeIf { it != url } ?: return
-        // A channel already known to have no HLS sibling shouldn't be asked for one again this session.
-        if (LiveStreamQuirks.isExplicitHlsUrl(alt) && LiveStreamQuirks.lacksHlsVariant(url)) return
-        currentUrl = alt
-        tune.forceHlsForCurrentLoad = false
-        tune.responseWasHls = false
-        tune.forceDashForCurrentLoad = false
-        tune.responseWasDash = false
-        _state.value = State.LOADING; _buffering.value = true
-        _error.value = null; _errorInfo.value = null
-        LiveDiagnosticsLog.event("stream didn't open — trying the ${alt.substringBefore('?').substringAfterLast('.')} form of this channel")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "trying alternate format: ${HttpClient.redactUrl(alt)}")
-        mainHandler.post {
-            if (currentUrl != alt) return@post
-            runCatching {
-                reprepare(p, alt)
-            }.onFailure {
-                _state.value = State.ERROR
-                _buffering.value = false
-                val raw = it.message.orEmpty()
-                _error.value = PlayerErrors.visibleFailure(raw, alt, PlaybackFailure.Channel)
-                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), it.message)
-            }
-        }
-    }
-
-    /**
      * Try the same channel once more under [HttpClient.FALLBACK_USER_AGENT].
      *
      * For the WAF that refuses the default player identity outright (quirk 3 in [LiveStreamQuirks]).
@@ -2881,126 +2662,6 @@ class LivePreviewEngine(
                 val failRaw = it.message.orEmpty()
                 _error.value = PlayerErrors.visibleFailure(failRaw, fresh, PlaybackFailure.Channel)
                 _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(failRaw), exoSpec(), it.message)
-            }
-        }
-    }
-
-    /**
-     * The learned HLS route could not parse this channel: reopen it as plain TS for this tune only. The
-     * lesson itself is not touched here — a dead channel or an HTML stub fails both ways and proves nothing
-     * about the panel. It is dropped in [onRenderedFirstFrame] once the TS open actually shows a picture.
-     */
-    private fun retryWithoutHostHlsLesson() {
-        val p = player ?: return
-        val url = currentUrl ?: return
-        tune.hlsFromHostLesson = false
-        tune.hlsLessonIgnored = true
-        _state.value = State.LOADING; _buffering.value = true
-        _error.value = null; _errorInfo.value = null
-        LiveDiagnosticsLog.event("learned HLS route could not parse this channel — retrying it as TS")
-        mainHandler.post {
-            if (currentUrl != url) return@post
-            runCatching {
-                reprepare(p, url)
-            }.onFailure {
-                _state.value = State.ERROR
-                _buffering.value = false
-                val raw = it.message.orEmpty()
-                _error.value = PlayerErrors.visibleFailure(raw, url, PlaybackFailure.Channel)
-                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), it.message)
-            }
-        }
-    }
-
-    private fun retryRedirectedStreamAsHls() {
-        val p = player ?: return
-        val url = currentUrl ?: return
-        tune.redirectedHlsRetryDone = true
-        tune.forceHlsForCurrentLoad = true
-        // Panel-wide lesson, not a per-channel one: every other channel here now starts as HLS instead
-        // of repeating this failure.
-        LiveStreamQuirks.rememberHlsRedirect(url)
-        _state.value = State.LOADING; _buffering.value = true
-        _error.value = null; _errorInfo.value = null
-        LiveDiagnosticsLog.event("redirected .ts response is HLS — retrying with HlsMediaSource")
-        mainHandler.post {
-            if (currentUrl != url) return@post
-            runCatching {
-                reprepare(p, url)
-            }.onFailure {
-                _state.value = State.ERROR
-                _buffering.value = false
-                val raw = it.message.orEmpty()
-                _error.value = PlayerErrors.visibleFailure(raw, url, PlaybackFailure.Channel)
-                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), it.message)
-            }
-        }
-    }
-
-    /**
-     * The last rung: re-open this channel at the panel's own `direct_source` address.
-     *
-     * Unlike every other rung this changes the URL, so the container lessons learned about the old one
-     * are cleared — the new address may well be a different shape, and carrying `forceHls` across would
-     * route it on evidence that no longer applies. Exactly what [retryAlternateFormat] does, and for
-     * the same reason.
-     */
-    private fun retryDirectSource() {
-        val p = player ?: return
-        val previous = currentUrl ?: return
-        val target = tunedDirectSource?.trim()?.takeIf { it.isNotEmpty() } ?: return
-        tune.directSourceRetryDone = true
-        currentUrl = target
-        tune.forceHlsForCurrentLoad = false
-        tune.responseWasHls = false
-        tune.forceDashForCurrentLoad = false
-        tune.responseWasDash = false
-        _state.value = State.LOADING; _buffering.value = true
-        _error.value = null; _errorInfo.value = null
-        LiveDiagnosticsLog.event("every rung spent — retrying at the panel's direct_source address")
-        android.util.Log.w(LiveDiagnosticsLog.TAG, "trying direct_source: ${HttpClient.redactUrl(target)}")
-        mainHandler.post {
-            if (currentUrl != target) return@post
-            runCatching {
-                reprepare(p, target)
-            }.onFailure {
-                _state.value = State.ERROR
-                _buffering.value = false
-                val raw = it.message.orEmpty()
-                _error.value = PlayerErrors.visibleFailure(raw, previous, PlaybackFailure.Channel)
-                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), it.message)
-            }
-        }
-    }
-
-    /**
-     * The DASH twin of [retryRedirectedStreamAsHls]: the response was an MPD but the load was opened
-     * with the progressive extractor, which cannot parse XML. Re-open the SAME URL as DASH.
-     *
-     * This rung closes the gap an explicit declaration cannot reach: a stream URL that carries no
-     * declaration can still reveal a DASH manifest through its response, and reopening the same URL
-     * with the DASH extractor is the only route that does not invent another address.
-     */
-    private fun retryRedirectedStreamAsDash() {
-        val p = player ?: return
-        val url = currentUrl ?: return
-        tune.redirectedDashRetryDone = true
-        tune.forceDashForCurrentLoad = true
-        // Panel-wide lesson, not a per-channel one — same reasoning as the HLS rung above.
-        LiveStreamQuirks.rememberDashRedirect(url)
-        _state.value = State.LOADING; _buffering.value = true
-        _error.value = null; _errorInfo.value = null
-        LiveDiagnosticsLog.event("response is a DASH manifest — retrying with DashMediaSource")
-        mainHandler.post {
-            if (currentUrl != url) return@post
-            runCatching {
-                reprepare(p, url)
-            }.onFailure {
-                _state.value = State.ERROR
-                _buffering.value = false
-                val raw = it.message.orEmpty()
-                _error.value = PlayerErrors.visibleFailure(raw, url, PlaybackFailure.Channel)
-                _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), it.message)
             }
         }
     }
@@ -3233,7 +2894,7 @@ class LivePreviewEngine(
     override fun retry() {
         val url = currentUrl ?: return
         // Replay the identity this channel was tuned with — HUD Retry used to re-open with the URL only,
-        // so a channel needing a Referer/UA played on first open and 403'd the moment you pressed Retry.
+        // so a channel needing a specific UA played on first open and 403'd the moment you pressed Retry.
         // Captured now: play() below resets the tuned fields, and URL resolution runs first.
         val request = tunedRequest(url)
         val provider = reconnectUrlProvider
@@ -3452,11 +3113,7 @@ class LivePreviewEngine(
     // Effective User-Agent for the current stream; updated per play() call.
     // null = no source UA configured, use DEFAULT_USER_AGENT.
     private var currentUa: String = HttpClient.DEFAULT_USER_AGENT
-    /** Per-channel HTTP headers for the tuned channel, serialized as `Key: Value` per line.
-     *  Empty when the channel carries none. */
-    private var currentHeaders: Map<String, String> = emptyMap()
     private var dataSourceForUa: String = ""
-    private var dataSourceForHeaders: Map<String, String> = emptyMap()
     private var cachedHttpDataSource: OkHttpDataSource.Factory? = null
     private var cachedDefaultFactory: DefaultMediaSourceFactory? = null
     private var cachedHlsCcFactory: HlsMediaSource.Factory? = null
@@ -3484,26 +3141,6 @@ class LivePreviewEngine(
                 try {
                     val response = chain.proceed(request)
                     val finalUrl = response.request.url.toString()
-                    if (isHlsResponse(finalUrl, response.header("Content-Type"))) {
-                        tune.responseWasHls = true
-                        // The panel — not just this URL — serves HLS behind a `.ts` endpoint. Every later
-                        // tune here needs to know that too, or it repeats the same mismatch. Learned only
-                        // from the channel's own address: this client also fetches variant playlists, and
-                        // one of those with no `.m3u8` in its path says nothing about the `.ts` endpoint.
-                        val channelUrl = currentUrl
-                        if (channelUrl != null && request.url == channelUrl.toHttpUrlOrNull() &&
-                            !LiveStreamQuirks.isExplicitHlsUrl(channelUrl)
-                        ) {
-                            LiveStreamQuirks.rememberHlsRedirect(channelUrl)
-                        }
-                    } else if (isDashResponse(finalUrl, response.header("Content-Type"))) {
-                        tune.responseWasDash = true
-                        // Panel-wide, exactly as for HLS: every other channel here starts as DASH
-                        // instead of repeating this failure and its retry.
-                        if (!request.url.toString().substringBefore('?').endsWith(".mpd", ignoreCase = true)) {
-                            LiveStreamQuirks.rememberDashRedirect(request.url.toString())
-                        }
-                    }
                     // A failed body is peeked even with diagnostics off — it carries the one sentence the
                     // error screen can actually show the user ("Channel limit has been reached…"), and a
                     // user hitting that wall has no reason to have turned logging on first.
@@ -3574,9 +3211,9 @@ class LivePreviewEngine(
      * identical segment URL, and the traced panel answers 403 to it for as long as the playlist snapshot
      * lives — the default ladder therefore spends ~8 s hammering a URL that will never succeed, drains
      * the buffer and turns a recoverable hiccup into a dead channel. One short retry (a genuine blip),
-     * then fatal so [maybeBackOffFromLiveEdge]/the reconnect ladder can act.
+     * then fatal so the reconnect ladder can act.
      *
-     * A live channel that has played and then loses its connection. As for raw TS and DASH
+     * A live channel that has played and then loses its connection. As for the progressive policy
      * ([playedLivePolicy]): Media3's stock count turns a connection failure fatal after three
      * retries, which drops the player to IDLE — measured on a 4K HLS channel, a ~97 s upstream outage
      * blanked the picture 28 s into the stall. Instead, segment and playlist connection failures retry a
@@ -3616,8 +3253,8 @@ class LivePreviewEngine(
         }
 
     /**
-     * Raw TS (progressive live) and DASH once the channel has played — the two routes the default
-     * factory builds. Media3's stock policy turns a connection failure fatal after three retries (six once
+     * Raw TS (progressive live, the fallback route) once the channel has played. Media3's stock policy
+     * turns a connection failure fatal after three retries (six once
      * it has classed a raw TS stream as live), which drops the player to IDLE: a black screen between
      * reconnects (measured on raw TS: an upstream outage of ~3 min blanked the picture at ~50 s, with
      * retries 1–5 s apart). Instead, keep retrying connection-level failures a second apart: the last frame
@@ -3625,8 +3262,8 @@ class LivePreviewEngine(
      * engine's ladder still owns the verdict ([stallWatchdog] → [reconnect] → RECONNECT_GIVE_UP_MS).
      *
      * An HTTP status from the server is an answer, not an outage, and keeps the stock count. Before the
-     * first frame everything keeps the stock behaviour, so a channel that never opens still fails fast to
-     * the next rung.
+     * first frame everything keeps the stock behaviour, so a channel that never opens fails fast rather
+     * than waiting out the retry count.
      */
     private val playedLivePolicy =
         object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
@@ -3638,8 +3275,7 @@ class LivePreviewEngine(
                 }
 
             private val playedLive: Boolean
-                get() = (activeRoute == StreamRoute.PROGRESSIVE || activeRoute == StreamRoute.DASH) &&
-                    tune.hasPlayed && !tune.gaveUp
+                get() = activeRoute == StreamRoute.PROGRESSIVE && tune.hasPlayed && !tune.gaveUp
 
             override fun getRetryDelayMsFor(
                 loadErrorInfo: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo,
@@ -3648,12 +3284,7 @@ class LivePreviewEngine(
                 if (stock == C.TIME_UNSET || !playedLive) return stock
                 return if (httpStatusOf(loadErrorInfo.exception) != null) {
                     // Answered with a status: the stock count, then fatal so the ladder can act.
-                    val stockCount = if (activeRoute == StreamRoute.DASH) {
-                        DEFAULT_MIN_LOADABLE_RETRY_COUNT
-                    } else {
-                        DEFAULT_MIN_LOADABLE_RETRY_COUNT_PROGRESSIVE_LIVE
-                    }
-                    if (loadErrorInfo.errorCount > stockCount) C.TIME_UNSET else stock
+                    if (loadErrorInfo.errorCount > DEFAULT_MIN_LOADABLE_RETRY_COUNT_PROGRESSIVE_LIVE) C.TIME_UNSET else stock
                 } else {
                     minOf(stock, PROGRESSIVE_LIVE_RETRY_MS)
                 }
@@ -3661,14 +3292,9 @@ class LivePreviewEngine(
         }
 
     private fun httpDataSourceFor(ua: String): OkHttpDataSource.Factory {
-        // Keyed on the headers as well as the UA: the three cached factories bake the data source in,
-        // so a channel with its own Referer must not reuse the previous channel's factory.
-        if (ua != dataSourceForUa || currentHeaders != dataSourceForHeaders || cachedHttpDataSource == null) {
+        if (ua != dataSourceForUa || cachedHttpDataSource == null) {
             cachedHttpDataSource = OkHttpDataSource.Factory(diagnosticHttpClient).setUserAgent(ua)
                 .setTransferListener(throughputTracker)
-                .setDefaultRequestProperties(
-                    currentHeaders.filterKeys { !it.equals("User-Agent", ignoreCase = true) },
-                )
             // Raw MPEG-TS streams rarely declare caption descriptors in
             // the PMT, so the stock TS extractor never exposes the embedded CEA-608 track.
             // FLAG_OVERRIDE_CAPTION_DESCRIPTORS makes it expose the standard CC1 track regardless; the
@@ -3696,7 +3322,6 @@ class LivePreviewEngine(
                     )
                     .setTsSubtitleFormats(listOf(cc1)),
             ).setLoadErrorHandlingPolicy(playedLivePolicy)
-                .setDrmSessionManagerProvider(tv.own.owntv.core.drm.InlineClearKeyDrmProvider)
             // The playlist loads go through a pass-through probe that records the head of any body
             // that is not an HLS manifest (see ManifestHeadProbe): the malformed-manifest error
             // names no body, and "HTML stub / JSON refusal / truncated playlist" decides what to do.
@@ -3705,7 +3330,6 @@ class LivePreviewEngine(
                 ManifestHeadProbe(httpFactory.createDataSource()) { line -> tune.manifestHead = line }
             }
             cachedHlsCcFactory = HlsMediaSource.Factory(probedFactory)
-                .setDrmSessionManagerProvider(tv.own.owntv.core.drm.InlineClearKeyDrmProvider)
                 // Read per playlist load, so the setting needs no cache reset.
                 .setPlaylistParserFactory(SdrVariants.ParserFactory { preferSdr })
                 .setExtractorFactory(DefaultHlsExtractorFactory(tsFlags, true))
@@ -3713,11 +3337,10 @@ class LivePreviewEngine(
                 // whose chunk can't be timestamp-aligned with the primary one parks its loading thread in
                 // an unbounded wait(), so that track never produces a sample and the player sits in
                 // BUFFERING forever with no error to react to. Bound it — a TimeoutException surfaces as a
-                // normal load error, which the retry ladder (TS retry, then the next rung) can act on.
+                // normal load error, which the retry policy can act on.
                 .setTimestampAdjusterInitializationTimeoutMs(HLS_TIMESTAMP_ALIGN_TIMEOUT_MS)
                 .setLoadErrorHandlingPolicy(edgeRefusalPolicy)
             dataSourceForUa = ua
-            dataSourceForHeaders = currentHeaders
         }
         return cachedHttpDataSource!!
     }
@@ -3728,7 +3351,7 @@ class LivePreviewEngine(
         captions: List<tv.own.owntv.core.sync.RutubeCaption>,
     ): MediaSource {
         httpDataSourceFor(currentUa) // ensure factories match current UA
-        // Live latency: a target live-edge offset for live streams (HLS/DASH). Ignored by
+        // Live latency: a target live-edge offset for live HLS streams. Ignored by
         // progressive/raw-TS sources, so it can only help where it applies. Unset (Balanced) keeps
         // Media3's own default: nothing in the app overrides the user's live latency any more. An earlier
         // attempt to auto-widen it away from a 403-ing live edge was tested and did nothing — the traced
@@ -3758,44 +3381,21 @@ class LivePreviewEngine(
             targetOffsetSecs?.let {
                 setLiveConfiguration(MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(it * 1000L).build())
             }
-            // A protected channel. multiSession is mandatory here: a live stream rotates its
-            // content key, so a single session plays for a few minutes and then stops with a licence
-            // error. DefaultMediaSourceFactory builds the DrmSessionManager from this.
-            currentDrm?.let { setDrmConfiguration(it.toMediaDrmConfiguration(multiSession = true)) }
         }.build()
         val uri = item.localConfiguration?.uri ?: run {
             activeRoute = StreamRoute.PROGRESSIVE
             return cachedDefaultFactory!!.createMediaSource(item)
         }
-        // A channel or panel already caught redirecting `.ts` → manifest goes straight to the HLS factory:
-        // without this every channel on it repeats the container-unsupported failure + retry before
-        // recovering. Not once this tune has seen that route fail to parse the channel.
-        val knownHls = !tune.hlsLessonIgnored && LiveStreamQuirks.isKnownHls(url)
-        val knownDashHost = LiveStreamQuirks.isKnownDashHost(url)
-        val route = routeFor(
-            declared = currentManifestType,
-            forceHls = tune.forceHlsForCurrentLoad,
-            forceDash = tune.forceDashForCurrentLoad,
-            knownHlsHost = knownHls,
-            knownDashHost = knownDashHost,
-            inferredHls = Util.inferContentType(uri) == C.CONTENT_TYPE_HLS,
-        )
+        // RuTube's resolver hands out an HLS manifest URL; Media3's own guess from the URL is the route.
+        val route = routeFor(inferredHls = Util.inferContentType(uri) == C.CONTENT_TYPE_HLS)
         activeRoute = route
-        tune.hlsFromHostLesson = route == StreamRoute.HLS && knownHls && !tune.forceHlsForCurrentLoad &&
-            currentManifestType == null && Util.inferContentType(uri) != C.CONTENT_TYPE_HLS
         LiveDiagnosticsLog.event(
-            "media_source inferred=${route.logName} declared=${currentManifestType?.key ?: "-"} " +
-                "knownHlsHost=$knownHls knownDashHost=$knownDashHost " +
+            "media_source inferred=${route.logName} " +
                 "targetOffsetSec=${targetOffsetSecs ?: -1} " +
                 "url=${HttpClient.redactUrl(url)}",
         )
         val primary = when (route) {
             StreamRoute.HLS -> cachedHlsCcFactory!!.createMediaSource(item)
-            // DASH has no bespoke factory: DefaultMediaSourceFactory builds a DashMediaSource itself
-            // once the item names the MPD mime type, and takes the DRM configuration set above with it.
-            StreamRoute.DASH -> cachedDefaultFactory!!.createMediaSource(
-                item.buildUpon().setMimeType(androidx.media3.common.MimeTypes.APPLICATION_MPD).build(),
-            )
             StreamRoute.PROGRESSIVE -> cachedDefaultFactory!!.createMediaSource(item)
         }
         if (captions.isEmpty()) return primary
@@ -3874,7 +3474,7 @@ class LivePreviewEngine(
         //
         // Those numbers used to be hardcoded, which is why the **Live latency** setting did
         // nothing at all for raw-TS live — it only ever set a `MediaItem.LiveConfiguration` offset, and
-        // Media3 honours that for HLS/DASH only. The preset now drives the depth (keeping the 2 s idle
+        // Media3 honours that for manifest streams (HLS) only. The preset now drives the depth (keeping the 2 s idle
         // window at every setting), and the new "Pre-buffer" drives the start thresholds.
         // Balanced + Off reproduces the previous constants exactly.
         val lc = LiveBuffer.loadControlFor(effectiveLiveBufferSecs(), effectivePrerollSecs()).also { builtLoadControl = it }
@@ -4031,11 +3631,9 @@ class LivePreviewEngine(
          * one long request — not keyed on DATA_TYPE_MEDIA_PROGRESSIVE_LIVE alone, because Media3 only learns
          * a stream is live once it has parsed some of it, and a reconnect that cannot connect never gets
          * that far (measured: plain DATA_TYPE_MEDIA with the stock three retries still blanked the screen).
-         * DASH: its segments and the MPD it refreshes, whose fatal failure blanks a live channel the same way.
          */
         internal fun retriesOutageForever(route: StreamRoute, dataType: Int): Boolean = when (route) {
             StreamRoute.PROGRESSIVE -> dataType == C.DATA_TYPE_MEDIA || dataType == C.DATA_TYPE_MEDIA_PROGRESSIVE_LIVE
-            StreamRoute.DASH -> dataType == C.DATA_TYPE_MEDIA || dataType == C.DATA_TYPE_MANIFEST
             StreamRoute.HLS -> false
         }
         /** Playback must hold this long before the reconnect ladder is considered recovered. */
@@ -4062,88 +3660,11 @@ class LivePreviewEngine(
             reconnectDelayMs(attempt).coerceAtMost(HLS_HTTP_RECONNECT_MAX_MS)
 
         /**
-         * Which media source opens this load — the one decision, made in one place, from everything
-         * known about the stream.
-         *
-         * Precedence, most specific evidence first:
-         *
-         *  1. **[forceHls] / [forceDash]** — a discovery made by *this very load* failing. These
-         *     outrank everything, including a declaration, because they are the only inputs backed by
-         *     an observed failure of the alternative. They are mutually exclusive in practice: each is
-         *     set by its own one-shot rung, and the rung that sets one clears the other's evidence.
-         *  2. **[declared]** — what the playlist said about this channel. More specific than anything
-         *     inferred, and more specific than a lesson learned from a *different* channel on the same
-         *     panel. `ism` deliberately falls through: `media3-exoplayer-smoothstreaming` is not a
-         *     dependency, so routing it anywhere would only swap one failure for another.
-         *  3. **[knownDashHost] / [knownHlsHost]** — a panel-wide lesson from some other channel here.
-         *     DASH is tested first: a panel caught serving MPDs is the more specific finding, since the
-         *     HLS lesson is also set by any plain `.m3u8` URL on the same host.
-         *  4. **[inferredHls]** — Media3's own guess from the URL's extension.
-         *
-         * Everything else is progressive, preserving the raw-MPEG-TS route for streams whose URL
-         * carries no HLS or DASH signal.
+         * Which media source opens this load: HLS for an `.m3u8` URL (what the RuTube resolver mints),
+         * progressive otherwise.
          */
-        internal fun routeFor(
-            declared: tv.own.owntv.core.player.ManifestType?,
-            forceHls: Boolean,
-            forceDash: Boolean,
-            knownHlsHost: Boolean,
-            knownDashHost: Boolean,
-            inferredHls: Boolean,
-        ): StreamRoute = when {
-            forceHls -> StreamRoute.HLS
-            forceDash -> StreamRoute.DASH
-            declared == tv.own.owntv.core.player.ManifestType.MPD -> StreamRoute.DASH
-            declared == tv.own.owntv.core.player.ManifestType.HLS -> StreamRoute.HLS
-            knownDashHost -> StreamRoute.DASH
-            knownHlsHost || inferredHls -> StreamRoute.HLS
-            else -> StreamRoute.PROGRESSIVE
-        }
-
-        internal fun isHlsResponse(url: String, contentType: String?): Boolean {
-            val type = contentType.orEmpty().substringBefore(';').trim().lowercase()
-            return type == "application/x-mpegurl" || type == "application/vnd.apple.mpegurl" ||
-                url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
-        }
-
-        /**
-         * Whether an alternate provider URL is worth one final attempt.
-         *
-         * It is never tuned first and never replaces [ChannelEntity.streamUrl]: it is reached only
-         * after every other rung is spent. A request refusal is not an address failure, so a different
-         * URL cannot answer it and is not worth trying.
-         */
-        internal fun shouldTryDirectSource(
-            directSource: String?,
-            currentUrl: String?,
-            alreadyTried: Boolean,
-            httpStatus: Int?,
-        ): Boolean {
-            if (alreadyTried) return false
-            val candidate = directSource?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-            if (candidate == currentUrl) return false
-            if (!candidate.startsWith("http://", ignoreCase = true) &&
-                !candidate.startsWith("https://", ignoreCase = true)
-            ) {
-                return false
-            }
-            if (httpStatus != null && LiveStreamQuirks.isRequestRefusal(httpStatus)) return false
-            return true
-        }
-
-        /**
-         * The DASH twin of [isHlsResponse], read off the response the request actually ended at.
-         *
-         * This is the container signal available when a stream declares nothing: the request can
-         * redirect to an MPD without saying so in its original URL. The path is tested before the
-         * query deliberately, the same way [isHlsResponse] does it: a signed manifest URL carries its
-         * token as a parameter after the extension.
-         */
-        internal fun isDashResponse(url: String, contentType: String?): Boolean {
-            val type = contentType.orEmpty().substringBefore(';').trim().lowercase()
-            return type == "application/dash+xml" || type == "video/vnd.mpeg.dash.mpd" ||
-                url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
-        }
+        internal fun routeFor(inferredHls: Boolean): StreamRoute =
+            if (inferredHls) StreamRoute.HLS else StreamRoute.PROGRESSIVE
 
         /** A segment URL a live playlist has already refused does not become valid by asking again at
          *  the same URL — with a signed, expiring token it provably never can. One quick retry covers a
@@ -4183,9 +3704,6 @@ class LivePreviewEngine(
             "reclaim",
         )
 
-        /** The diagnostics line behind [PlaybackFailure.FairPlay]; never shown to the user. */
-        private const val FAIRPLAY_REASON = "FairPlay DRM: no Android CDM"
-
         /** The diagnostics line behind [PlaybackFailure.DecoderExhausted]; never shown to the user. */
         internal const val DECODER_EXHAUSTED_REASON = "decoder exhausted: no MediaCodec instance available"
 
@@ -4197,14 +3715,6 @@ class LivePreviewEngine(
          */
         internal fun retryAfterSecs(header: String?): Int? =
             header?.trim()?.toIntOrNull()?.takeIf { it in 0..MAX_RETRY_AFTER_SECS }?.coerceAtLeast(1)
-
-        /** How long to wait for a single-session panel to notice the other engine's socket is gone.
-         *
-         *  MEASURED on the traced panel: the handoff's own ~500 ms was never enough, and the refusal
-         *  persisted for as long as the old engine stayed connected — so this covers the release, not a poll.
-         *  Unlike the other handoff waits this one is not about local hardware at all; it is about how
-         *  long a *provider* takes to free a session, which is why it is four times the longest of them. */
-        internal const val SESSION_RELEASE_MS = 2_000L
 
         // --- LoadControl (see [build]) ----------------------------------------------------------
         /** Resume reading the socket once the buffer drains to this. */
@@ -4353,35 +3863,10 @@ internal data class TuneState(
     var flapWindowStartPos: Long = 0L,
     /** A no-pre-roll reopen is queued; ignore further flapping until it lands. */
     var prerollRetunePending: Boolean = false,
-    /** The top-level request ended at an HLS manifest even though the submitted URL looked like raw TS. */
-    @field:Volatile var responseWasHls: Boolean = false,
-    var forceHlsForCurrentLoad: Boolean = false,
-    var redirectedHlsRetryDone: Boolean = false,
-    /** This load went to the HLS parser only because the panel was learned as redirecting `.ts` to a
-     *  manifest — nothing about this channel said HLS (bug 8). */
-    var hlsFromHostLesson: Boolean = false,
-    /** The learned HLS route failed to parse this channel, so this tune opens it as plain TS. The panel is
-     *  marked mixed only if that then shows a picture ([LiveStreamQuirks.firstFrameProvesMixed]). */
-    var hlsLessonIgnored: Boolean = false,
-    /** The top-level request ended at a DASH manifest even though nothing about the submitted URL said
-     *  so — the only signal available for a stream that declares no `manifest_type` (v43). */
-    @field:Volatile var responseWasDash: Boolean = false,
-    var forceDashForCurrentLoad: Boolean = false,
-    var redirectedDashRetryDone: Boolean = false,
-    /** The alternate provider address has been spent for this tune. */
-    var directSourceRetryDone: Boolean = false,
     /** The playlist shape is logged once per prepare (and again whenever we back off). */
     var playlistLogged: Boolean = false,
-    /** This load was refused because the account's one session is still held (HTTP 458), and whether the
-     *  single wait-and-retry that answers it has already been spent. */
-    var sessionLimitSeen: Boolean = false,
-    var sessionLimitRetryDone: Boolean = false,
     /** Whether this load has already spent its one retry under `HttpClient.FALLBACK_USER_AGENT`. */
     var uaRetryDone: Boolean = false,
-    /** Whether this load has already tried the channel's `.ts`⇄`.m3u8` sibling. */
-    var altFormatRetryDone: Boolean = false,
-    /** Resolver-minted URLs are not panel-published sibling endpoints and must not be rewritten. */
-    var allowAlternateFormat: Boolean = true,
     /** Whether this load has already spent its one fresh resolve after a 404/410 or a dead connection (see [LiveStartRungs.Rung.RESOLVE_FRESH]). */
     var freshResolveRetryDone: Boolean = false,
     /** Automatic 429 waits already spent on this tune. */
@@ -4422,9 +3907,8 @@ internal data class TuneState(
 /**
  * Which Media3 media source opens a live load, decided by [LivePreviewEngine.routeFor].
  *
- * Only three exist because only three are reachable: `media3-exoplayer-hls` and
- * `media3-exoplayer-dash` are dependencies, and everything else falls to the progressive/extractor
- * path that raw MPEG-TS live has always used. Adding a fourth means adding its Media3 module first.
+ * Only two exist: `media3-exoplayer-hls` for the HLS manifest the RuTube resolver mints, and the
+ * progressive/extractor path as the extensionless fallback.
  */
 enum class StreamRoute(
     /** How this route appears in the live diagnostics log. */
@@ -4434,7 +3918,6 @@ enum class StreamRoute(
     internal val formatLabel: String,
 ) {
     HLS("hls", StreamFormatLabels.HLS),
-    DASH("dash", StreamFormatLabels.DASH),
 
     /** The extractor path: raw MPEG-TS and everything else without a manifest. */
     PROGRESSIVE("progressive", StreamFormatLabels.MPEG_TS),

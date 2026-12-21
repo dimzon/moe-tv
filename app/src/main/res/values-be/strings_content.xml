@@ -80,7 +80,6 @@
     <string name="content_epg_sort_provider">Зыходная</string>
     <string name="content_epg_bits_separator">" · "</string>
     <string name="content_epg_watch_channel">Глядзець канал</string>
-    <string name="content_preview_single_stream">Папярэдні прагляд адключаны — ваш пастаўшчык дазваляе адначасова толькі адзін паток.</string>
     <string name="content_search_in">Пошук: <xliff:g id="name">%1$s</xliff:g></string>
     <string name="content_live_guide_view">Выгляд тэлепрограмы</string>
     <string name="content_key_watch">Глядзець</string>

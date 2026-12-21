@@ -46,8 +46,4 @@ data class SourceEntity(
     val lastSyncAt: Long? = null,
     /** "Give up after" for a live tune, in seconds; `null` = follow the global setting. */
     val liveTuneTimeoutSecs: Int? = null,
-    /** An HTTP `Referer` this provider's streams require. RuTube needs none. */
-    val httpReferer: String? = null,
-    /** Whether this channel list is subscription-only. Always false for the free RuTube catalogue. */
-    val isPaid: Boolean = false,
 )

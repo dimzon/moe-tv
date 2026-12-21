@@ -73,7 +73,6 @@ import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.util.throttleLatest
 import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.core.repository.activeProfileSources
-import tv.own.owntv.core.settings.SourceOverrides
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.myowntv.ui.components.MyOwnTVIcon
 import tv.own.owntv.core.live.LiveKey
@@ -812,9 +811,9 @@ class LiveViewModel(
 
 
     /**
-     * Live routing, the fallback ladder, the re-login link for an expired session and the preview pane's engine —
-     * core's, the same code the phone runs. What stays here is the television's own: which channel is
-     * on screen, the zap list, history and the HUD state.
+     * Live routing, the re-login link for an expired session and the preview pane's engine — core's.
+     * What stays here is the television's own: which channel is on screen, the zap list, history and
+     * the HUD state.
      */
     private val live = tv.own.owntv.player.LiveTuneController(
         scope = viewModelScope,
@@ -829,11 +828,6 @@ class LiveViewModel(
         ),
     )
 
-    // True while the in-pane preview is suppressed because the provider allows one stream at a time and
-    // that stream is already in use (full-screen playback). The pane says so instead of sitting silently
-    // dead — otherwise "no preview" looks like a broken channel.
-    val previewBlockedSingleSession: StateFlow<Boolean> = live.previewBlockedSingleSession
-
     /** Critical pressure stopped every decoder; focus must not start another one for this process. */
     val previewBlockedByMemory: StateFlow<Boolean> = previewEngine.autoPreviewSuppressed
 
@@ -843,13 +837,11 @@ class LiveViewModel(
         // old stream before resolving the new one so the pane never shows the previous channel's
         // picture under the new channel's card. The same channel keeps playing (re-focus / retake).
         if (_paneChannel.value?.id != channel.id) stopPreviewStream()
-        // Recorded even when it cannot play (a hidden folder, a one-stream panel): a second OK on it
-        // must still open full screen.
+        // Recorded even when it cannot play (a hidden folder): a second OK on it must still open full screen.
         _paneChannel.value = channel
         if (!tv.own.owntv.core.database.ChannelMembership.visible(channel, hiddenCategoryIds.value)) return
         // Core keeps the preview off a promoted full-screen stream, re-mutes on a re-focus instead of
-        // reloading, mints a fresh play link, and holds back on a one-session panel while full screen
-        // holds the stream.
+        // reloading, and mints a fresh play link.
         live.preview(channel, muted = !livePreviewAudio.value)
     }
 
@@ -890,7 +882,7 @@ class LiveViewModel(
      *
      * Deliberately routed through here rather than built in the grid: which URL a channel actually
      * plays is not a property of the channel row. It is the source's pre-buffer override, its live
-     * latency, its User-Agent and the channel's own headers and DRM. All of that already lives here,
+     * latency and its User-Agent. All of that already lives here,
      * and a second copy in the grid would drift the first time one of them changed.
      */
     fun tuneTile(
@@ -1235,7 +1227,7 @@ class LiveViewModel(
      *  the history debounce exists to filter, and such a channel was not reliably landing in History.
      *
      *  Every live entry point funnels through here into [playChannel], so Prefer HLS, the
-     *  fallback ladder, learned stream quirks, the per-playlist pre-buffer and the
+     *  stream quirks, the per-playlist pre-buffer and the
      *  external-player toggle apply however the channel was found. */
     fun watchFromGuide(channel: ChannelEntity) {
         zapList.armFor(channel)
@@ -1307,7 +1299,7 @@ class LiveViewModel(
      *
      * Holding the channel key steps roughly every 170 ms, and every step used to open a stream —
      * thirteen opens in 3.6 s on a real remote. A provider can read that as abuse and rate-limit the
-     * requests. That is not a playback problem, and no fallback ladder can help, because the stream
+     * requests. That is not a playback problem, and no retry can help, because the stream
      * the user actually wants is refused too.
      *
      * So the *decision* stays instant — the channel changes on screen, history and the zap anchor move,
@@ -1327,10 +1319,8 @@ class LiveViewModel(
         tuned(channel)
         val now = android.os.SystemClock.elapsedRealtime()
         val delayMs = zapTuneDelayMs(lastZapPressMs, now)
-        // Logged only: hosts with a single-session limit follow the same rule (see ZAP_ISOLATED_PRESS_MS).
-        val singleConnection = tv.own.owntv.player.LiveStreamQuirks.isSingleSession(channel.streamUrl)
         tv.own.owntv.player.LiveDiagnosticsLog.event(
-            "zap: tune wait ${delayMs}ms — ${zapWaitReason(lastZapPressMs, now, singleConnection)}",
+            "zap: tune wait ${delayMs}ms — ${zapWaitReason(lastZapPressMs, now)}",
         )
         lastZapPressMs = now
         // Diagnostics only: the tune this press causes claims it and times its first frame from here.
@@ -1488,7 +1478,6 @@ class LiveViewModel(
                 url = url,
                 title = channel.name,
                 userAgent = source.userAgent,
-                httpHeaders = SourceOverrides.headersWithReferer(channel.httpHeaders, source),
             )
             recordLiveHistory(channel, immediate = true)
         }
@@ -1537,12 +1526,10 @@ class LiveViewModel(
         if (tv.own.owntv.core.database.ChannelMembership.allExcluded(channel, customize.sealedCategoryIds(MediaType.LIVE).first())) return
         // Live TV set to play externally: hand the channel over instead of tuning an in-app engine.
         // History is still recorded, so the channel shows up in History/Recently watched either way.
-        // A protected channel stays in-app whatever this setting says: no standard intent extra
-        // carries a licence URL, so the external player would open it and fail immediately.
-        if (externalPlayerOn.value && channel.drmConfig == null) { playExternal(channel); return }
+        if (externalPlayerOn.value) { playExternal(channel); return }
         tuned(channel)
-        // Core routes it (DRM, a learned panel refusal, the playlist, the setting), arms the
-        // ladder and starts the engine — the same code the phone runs.
+        // Core routes it (the learned panel refusal, the playlist, the setting), arms the
+        // ladder and starts the engine.
         live.start(channel, getSource(channel.sourceId))
         recordLiveHistory(channel)
     }

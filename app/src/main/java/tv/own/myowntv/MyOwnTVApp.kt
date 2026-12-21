@@ -150,8 +150,6 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
         // A crash from a previous run is mailed to the maintainer through FormSubmit (subject = name +
         // version), on a daemon thread so the launch path never waits on the network. Once per crash.
         tv.own.owntv.core.util.CrashUploader.uploadPending(this)
-        // Register the engine callback before Koin initializes the playback stack (see LiveSessionLimit).
-        tv.own.owntv.core.player.LiveSessionLimit.report = tv.own.owntv.player.LiveStreamQuirks::rememberSessionLimit
         startKoin {
             androidLogger(if (BuildConfig.DEBUG) Level.ERROR else Level.NONE)
             androidContext(this@MyOwnTVApp)

@@ -31,10 +31,6 @@ data class LiveRequest(
     val userAgent: String?,
     val prerollSecs: Int?,
     val liveBuffer: LiveBuffer.Override?,
-    val httpHeaders: String?,
-    val drmConfig: String?,
-    val manifestType: String?,
-    val directSource: String?,
     /** Sidecar subtitles the feed advertises beside this stream (RuTube `captions[]`); empty for
      *  feeds that carry none. */
     val captions: List<RutubeCaption> = emptyList(),
@@ -48,13 +44,7 @@ internal fun LivePreviewEngine.play(url: String, muted: Boolean, request: LiveRe
     userAgent = request.userAgent,
     prerollSecsOverride = request.prerollSecs,
     liveBufferOverride = request.liveBuffer,
-    httpHeaders = request.httpHeaders,
-    drmConfig = request.drmConfig,
-    manifestType = request.manifestType,
-    directSource = request.directSource,
     captions = request.captions,
-    // A resolver-minted RuTube URL is never rewritten into a speculative `.ts`/`.m3u8` sibling.
-    allowAlternateFormat = false,
 )
 
 private const val RU_TUBE_RESOLVE_ATTEMPTS = 2
@@ -86,13 +76,13 @@ internal suspend fun <T> withRuTubeNetworkRetry(
  * One live channel from "tune" to "playing" or "gave up".
  *
  * This is the orchestration the television's `LiveViewModel` and the phone's `LiveTuner` each carried
- * in their own ~600 lines, and which had drifted apart: the fallback [LiveLadder] and its "Give up
- * after" alarm, the HLS/TS rung choice and HLS-redirect learning. The app
+ * in their own ~600 lines, and which had drifted apart: the tune budget ([LiveLadder]) and its
+ * "Give up after" alarm, resolution, one automatic fresh retry and the watchdog. The app
  * keeps only presentation — which channel is on screen, the HUD, history.
  *
- * The app plays live on one engine, [LivePreviewEngine]; the ladder's rungs are the two stream formats
- * (HLS first when the channel offers it, then the plain `.ts` endpoint), and after them there is
- * nothing left to try: the failure goes on screen.
+ * The app plays live on one engine, [LivePreviewEngine]: each RuTube tune resolves one HLS URL,
+ * opens it once, retries the channel at most once automatically before a picture, and then shows the
+ * failure if nothing is left to try.
  *
  * **Every tune is one job, and a newer one cancels it** ([launch]). Two quick picks can no longer
  * finish in the wrong order.
@@ -109,23 +99,21 @@ class LiveTuneController(
     interface Host {
         /** The one built-in RuTube source. */
         suspend fun sourceOf(sourceId: Long): SourceEntity
-        suspend fun resolve(source: SourceEntity, cmd: String): String?
+        suspend fun resolve(cmd: String): String?
         /** URL and sidecars from one RuTube `play/options` answer. */
-        suspend fun resolvePlayback(source: SourceEntity, cmd: String): ResolvedPlayback? {
-            val url = resolve(source, cmd) ?: return null
-            return ResolvedPlayback(url, captions(source, cmd))
+        suspend fun resolvePlayback(cmd: String): ResolvedPlayback? {
+            val url = resolve(cmd) ?: return null
+            return ResolvedPlayback(url, captions(cmd))
         }
         /** Sidecar subtitles the feed advertises beside a resolved stream (RuTube `captions[]`);
          *  empty when the feed advertises none. */
-        suspend fun captions(source: SourceEntity, cmd: String): List<RutubeCaption> = emptyList()
+        suspend fun captions(cmd: String): List<RutubeCaption> = emptyList()
         /** Settings → "Give up on a channel after", in seconds; 0 is Never. */
         suspend fun globalBudgetSecs(): Int
         fun meta(channel: ChannelEntity): MediaMeta
         /** Mirror a ladder decision into the user-visible playback error log. */
         fun recordLadderEvent(reason: PlayerFailureReason, detail: String)
         fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
-        /** A download is using the only stream [sourceId] allows, so the preview pane must not take it. */
-        fun downloadHoldsOnlyStream(sourceId: Long): Boolean = false
     }
 
     private val _liveOnExo = MutableStateFlow(false)
@@ -136,12 +124,6 @@ class LiveTuneController(
      * preview pane's, or idle. The pane must not re-tune or re-mute the stream while this is true.
      */
     val liveOnExo: StateFlow<Boolean> = _liveOnExo.asStateFlow()
-
-    private val _previewBlocked = MutableStateFlow(false)
-
-    /** True while the preview pane is held back because the provider allows one stream at a time and
-     *  something outside the app — a download — already holds it. */
-    val previewBlockedSingleSession: StateFlow<Boolean> = _previewBlocked.asStateFlow()
 
     init {
         engine.onEngineStopped = ::handleEngineStopped
@@ -157,8 +139,7 @@ class LiveTuneController(
         previewRequest = previewRequest.invalidate()
         current = null
         _liveOnExo.value = false
-        _previewBlocked.value = false
-        setReconnect(null, null)
+        setReconnect(null)
     }
 
     private val recall = ChannelRecall()
@@ -205,32 +186,18 @@ class LiveTuneController(
     /**
      * Route [channel], arm its ladder and start the engine. Called from inside [launch].
      *
-     * [resolved] is a URL already resolved for this tune; the first rung reuses it instead of
+     * [resolved] is a URL already resolved for this tune; it is used directly instead of
      * resolving the same channel again.
      */
     suspend fun start(channel: ChannelEntity, source: SourceEntity, resolved: String? = null) {
-        val previewFailed = previewRequest.isCommitted(channel.id) && engineHasChannel(channel) && engineFailed
         previewJob?.cancel()
         previewRequest = previewRequest.invalidate()
         cancelLadderJobs()
         current = channel
         recall.onWatched(channel)
-        _previewBlocked.value = false
         engineLog("tune '${channel.name}' -> ExoPlayer")
         arm(channel, source)
-        if (previewFailed && ladder.hasNext()) {
-            // The preview already found the engine can't open this channel. Promoting it put the
-            // preview's error on screen for ~1 s while the ladder moved on to the next rung: go there
-            // directly.
-            engineLog("'${channel.name}' — its ExoPlayer preview had already failed; trying the next rung")
-            advance(channel, source, "the ExoPlayer preview had already failed", aboutFormat = false)
-        } else {
-            // With nothing left to climb to, giving up here would end the channel on the preview's
-            // failure alone: a resolver source (RuTube) has a single rung, and the muted preview has
-            // no watchdog to retry it. [startOnExo] replays the stream instead of promoting the
-            // error, and a second failure climbs the (now exhausted) ladder as usual.
-            startOnExo(channel, source, resolved)
-        }
+        startOnExo(channel, source, resolved)
     }
 
     /** The focus preview currently resolving, and whether it has reached the engine. */
@@ -251,9 +218,7 @@ class LiveTuneController(
     /**
      * The preview pane: play [channel] on the engine, muted or not, with no ladder.
      *
-     * Never while promoted to full-screen — a late preview would re-mute the full-screen stream. On a
-     * one-session panel a download holding the stream would lock the user's own playback out, so the
-     * pane stays silent and [previewBlockedSingleSession] says why.
+     * Never while promoted to full-screen — a late preview would re-mute the full-screen stream.
      */
     fun preview(channel: ChannelEntity, muted: Boolean) {
         if (_liveOnExo.value) {
@@ -281,17 +246,16 @@ class LiveTuneController(
                 return@launch
             }
             val resolved = try {
-                host.resolvePlayback(source, channel.streamUrl)
+                host.resolvePlayback(channel.streamUrl)
             } catch (e: RuTubeUnavailableException) {
                 if (previewRequest.isCurrent(generation, channel.id)) reportRuTubeUnavailable(channel, e)
                 return@launch
             } ?: return@launch
             currentCoroutineContext().ensureActive()
             if (!previewRequest.isCurrent(generation, channel.id) || _liveOnExo.value || engine.released) return@launch
-            if (blockedBySingleSession(channel)) return@launch
             // No suspension from here through engine.play: the recorded identity must describe the
             // channel actually handed to the player, never a cancelled resolve/caption lookup.
-            setReconnect(channel, source)
+            setReconnect(channel)
             engine.play(resolved.url, muted, request(channel, source, resolved.captions))
             notePlayResult(channel)
             previewRequest = previewRequest.commit()
@@ -316,7 +280,7 @@ class LiveTuneController(
         currentCoroutineContext().ensureActive()
         if (!isCurrent() || engine.released) return
         val playback = try {
-            host.resolvePlayback(source, channel.streamUrl) ?: return
+            host.resolvePlayback(channel.streamUrl) ?: return
         } catch (e: RuTubeUnavailableException) {
             if (isCurrent()) reportRuTubeUnavailable(channel, e, engine)
             return
@@ -353,7 +317,7 @@ class LiveTuneController(
         exoWatchJob?.cancel()
         current = null
         _liveOnExo.value = false
-        setReconnect(null, null)
+        setReconnect(null)
         engine.stop()
     }
 
@@ -371,7 +335,7 @@ class LiveTuneController(
         previewRequest = previewRequest.invalidate()
         if (!hadWork) return
         current = null
-        setReconnect(null, null)
+        setReconnect(null)
         engine.stop()
     }
 
@@ -387,9 +351,8 @@ class LiveTuneController(
         previewRequest = previewRequest.invalidate()
         cancelLadderJobs()
         current = null
-        _previewBlocked.value = false
         _liveOnExo.value = false
-        setReconnect(null, null)
+        setReconnect(null)
         engine.stop()
     }
 
@@ -422,7 +385,7 @@ class LiveTuneController(
         // URL, which is what a RuTube retry needs anyway.
         if (resolved == null && !forceFresh && engineHasChannel(channel) && !engineFailed) {
             engine.setMuted(false) // promote the preview that already holds this command
-            setReconnect(channel, source)
+            setReconnect(channel)
             watchExo(channel, source)
             return
         }
@@ -437,7 +400,7 @@ class LiveTuneController(
         resolveOutcome = "pending"
         if (resolved != null) {
             // Already minted by this tune: only the sidecars still need looking up.
-            val captions = host.captions(source, channel.streamUrl)
+            val captions = host.captions(channel.streamUrl)
             currentCoroutineContext().ensureActive()
             if (!isCurrent(channel)) return
             resolveOutcome = "ready"
@@ -459,7 +422,7 @@ class LiveTuneController(
                 onRetry = { attempt ->
                     engineLog("'${channel.name}' — RuTube play/options NETWORK; retry $attempt/$RU_TUBE_RESOLVE_ATTEMPTS")
                 },
-            ) { host.resolvePlayback(source, channel.streamUrl) }
+            ) { host.resolvePlayback(channel.streamUrl) }
         } catch (e: RuTubeUnavailableException) {
             if (!isCurrent(channel)) return
             resolveMs = (host.nowMs() - resolveStartedAtMs).coerceAtLeast(0L)
@@ -496,7 +459,7 @@ class LiveTuneController(
 
     private fun playExoStalker(channel: ChannelEntity, source: SourceEntity, url: String, captions: List<RutubeCaption>) {
         openingStage = null
-        setReconnect(channel, source)
+        setReconnect(channel)
         engine.play(url, muted = false, request(channel, source, captions))
         notePlayResult(channel)
         watchExo(channel, source)
@@ -512,8 +475,7 @@ class LiveTuneController(
                 // A watchdog outlives the tune that armed it; firing after that would stop a stream
                 // nobody complained about.
                 stillOurs = { isStillExo(channel) },
-                // Into the ladder rather than straight to the failure: the ladder decides what "next" means.
-                handOver = { reason -> advance(channel, source, reason) },
+                handOver = { reason -> handleTuneFailure(channel, source, reason) },
                 onOpened = ::standDownAlarm,
                 // A provider back-off is a wait OwnTV agreed to; it is not charged to the budget.
                 postponeDeadline = { ladder.postponeDeadline(it) },
@@ -533,8 +495,8 @@ class LiveTuneController(
         resolveOutcome = null
         val secs = SourceOverrides.liveTuneTimeoutSecsOf(source) ?: host.globalBudgetSecs()
         armedBudgetMs = if (secs <= 0) LiveLadder.NO_BUDGET else secs * 1000L
-        // A resolver URL (RuTube) has no second format to try: one ExoPlayer rung, the budget bound.
-        ladder.arm(channel.streamUrl, budgetMs = armedBudgetMs, nowMs = host.nowMs()) { false }
+        // A resolver URL (RuTube) has a single ExoPlayer attempt; only the budget and ownership remain.
+        ladder.arm(channel.streamUrl, budgetMs = armedBudgetMs, nowMs = host.nowMs())
         startAlarm(channel)
     }
 
@@ -570,62 +532,44 @@ class LiveTuneController(
     }
 
     /**
-     * Move to the next untried rung after a failure, or give up when there is nothing left. The only
-     * place the ladder is climbed, which is what makes "each rung at most once" hold — and that
-     * finiteness is what stops a channel re-tuning itself forever.
+     * The tune failed before the channel showed a picture. A channel that has not shown a picture yet
+     * earns one fresh re-tune — the same thing a viewer does by zapping to a neighbour and back: a new
+     * resolve (fresh signed URL) and a new engine.play. Bounded to once per tune and by the same
+     * "Give up after" budget; a channel that already played, or whose content was proven unplayable,
+     * is left alone.
      */
-    private suspend fun advance(
-        channel: ChannelEntity,
-        source: SourceEntity,
-        reason: String,
-        /** Whether the failure says anything about the stream's format; by default, unless it was a refusal. */
-        aboutFormat: Boolean = !isRequestRefusal(reason),
-    ) {
-        if (!ladder.owns(channel.streamUrl)) return // a newer tune owns the ladder now
+    private suspend fun handleTuneFailure(channel: ChannelEntity, source: SourceEntity, reason: String) {
+        if (!ladder.owns(channel.streamUrl)) return // a newer tune owns the channel now
         val nowMs = host.nowMs()
         // ExoPlayer played this channel, then found its content unplayable (not a connection problem).
-        // The opening budget is long spent by then, which would refuse the next rung: give it a fresh one.
+        // The opening budget is long spent by then: give the retry/abandon a fresh one.
         if (_liveOnExo.value && engine.contentBroken) ladder.restartDeadline(nowMs, armedBudgetMs)
         val outOfTime = ladder.expired(nowMs)
-        // A panel refusing the *request* (a busy 458, a 403, a rate limit) says nothing about the format,
-        // so nothing may be learned from it.
-        val next = ladder.advance(failureWasAboutFormat = aboutFormat, nowMs = nowMs) ?: run {
-            // A channel that has not shown a picture yet earns one fresh re-tune — the same thing a
-            // viewer does by zapping to a neighbour and back: a new resolve (fresh signed URL) and a
-            // new engine.play. Bounded to once per tune and by the same "Give up after" budget; a
-            // channel that already played, or whose content was proven unplayable, is left alone.
-            if (TuneAutoRetry.shouldRetry(
-                    trigger = TuneAutoRetry.Trigger.OPEN_FAILED,
-                    alreadyRetried = autoRetuned,
-                    budgetExpired = outOfTime || ladder.expired(nowMs),
-                    current = isStillExo(channel),
-                    playedThisTune = engine.playedThisTune,
-                    contentBroken = engine.contentBroken,
-                )
-            ) {
-                autoRetuned = true
-                engineLog("'${channel.name}' — $reason; retrying the channel once")
-                startOnExo(channel, source, forceFresh = true)
-                return
-            }
-            val detail = if (outOfTime) "$reason — gave up after ${armedBudgetMs / 1000}s" else reason
-            // Nowhere to go, but ExoPlayer is still reconnecting a channel that played. Abandoning here
-            // sets its gaveUp flag, which stops those reconnects: measured on an upstream outage of ~50s
-            // with the link still up (so no "network restored" to resume on), the next connect failure
-            // left a black screen until the user pressed Retry. The engine reports "Lost connection"
-            // itself once its own ladder is spent.
-            if (_liveOnExo.value && engine.stillReconnecting) {
-                engineLog("'${channel.name}' — no fallback left ($detail); leaving ExoPlayer's own reconnects running")
-                return
-            }
-            engineLog("'${channel.name}' — no fallback left ($detail)")
-            abandon(channel, detail)
+        if (TuneAutoRetry.shouldRetry(
+                trigger = TuneAutoRetry.Trigger.OPEN_FAILED,
+                alreadyRetried = autoRetuned,
+                budgetExpired = outOfTime,
+                current = isStillExo(channel),
+                playedThisTune = engine.playedThisTune,
+                contentBroken = engine.contentBroken,
+            )
+        ) {
+            autoRetuned = true
+            engineLog("'${channel.name}' — $reason; retrying the channel once")
+            startOnExo(channel, source, forceFresh = true)
             return
         }
-        val label = ladder.label(next)
-        engineLog("'${channel.name}' falling back to $label ($reason)")
-        host.recordLadderEvent(PlayerFailureReason.LIVE_FALLBACK, "'${channel.name}': $label — $reason")
-        startOnExo(channel, source)
+        val detail = if (outOfTime) "$reason — gave up after ${armedBudgetMs / 1000}s" else reason
+        // ExoPlayer is still reconnecting a channel that played. Abandoning here sets its gaveUp flag,
+        // which stops those reconnects: measured on an upstream outage of ~50s with the link still up
+        // (so no "network restored" to resume on), the next connect failure left a black screen until
+        // the user pressed Retry. The engine reports "Lost connection" itself once its ladder is spent.
+        if (_liveOnExo.value && engine.stillReconnecting) {
+            engineLog("'${channel.name}' — no fallback left ($detail); leaving ExoPlayer's own reconnects running")
+            return
+        }
+        engineLog("'${channel.name}' — no fallback left ($detail)")
+        abandon(channel, detail)
     }
 
     /**
@@ -716,28 +660,16 @@ class LiveTuneController(
 
     private fun isStillExo(channel: ChannelEntity): Boolean = _liveOnExo.value && isCurrent(channel)
 
-    /** Whether the preview pane may ask for [channel]'s stream: only something outside the app (a
-     *  download) competes with it for a one-session panel — the full-screen stream is guarded in
-     *  [preview] itself, and a preview replaces the previous preview instead of competing. */
-    private fun blockedBySingleSession(channel: ChannelEntity): Boolean {
-        val blocked = host.downloadHoldsOnlyStream(channel.sourceId)
-        _previewBlocked.value = blocked
-        return blocked
-    }
-
-    private fun isRequestRefusal(reason: String): Boolean =
-        PlayerErrors.httpStatusIn(reason)?.let { LiveStreamQuirks.isRequestRefusal(it) } == true
-
     /** Install the source's reconnect URL provider while a channel plays, so a mid-session stream
      *  death can request a fresh URL instead of replaying an expired one; cleared otherwise. */
-    private fun setReconnect(channel: ChannelEntity?, source: SourceEntity?) {
-        if (channel == null || source == null) {
+    private fun setReconnect(channel: ChannelEntity?) {
+        if (channel == null) {
             engine.reconnectUrlProvider = null
             return
         }
         engine.reconnectUrlProvider =
             ReconnectUrlProvider {
-                runCatching { host.resolve(source, channel.streamUrl) }
+                runCatching { host.resolve(channel.streamUrl) }
                     .onFailure { android.util.Log.w(ENGINE_TAG, "stalker reconnect re-resolve failed '${channel.name}'", it) }
                     .getOrNull()
             }
@@ -754,10 +686,6 @@ class LiveTuneController(
         liveBuffer = source.liveLatencyMode?.let { mode ->
             LiveBuffer.Override(LiveBuffer.effectiveSeconds(LiveLatency.fromName(mode), source.liveLatencyCustomSecs))
         },
-        httpHeaders = SourceOverrides.headersWithReferer(channel.httpHeaders, source),
-        drmConfig = channel.drmConfig,
-        manifestType = channel.manifestType,
-        directSource = channel.directSource,
         captions = captions,
     )
 
@@ -779,15 +707,11 @@ class LiveTuneController(
         private val resolver: StreamUrlResolver,
         private val label: (ChannelEntity) -> String? = { null },
         private val sourceLookup: (suspend (Long) -> SourceEntity?)? = null,
-        /** Core's `DownloadWatchGuard.holdsOnlyStream`; see [Host.downloadHoldsOnlyStream]. */
-        private val downloadHolds: (Long) -> Boolean = { false },
     ) : Host {
         override suspend fun sourceOf(sourceId: Long): SourceEntity =
             sourceLookup?.invoke(sourceId) ?: tv.own.owntv.core.repository.BuiltInSource.current
 
-        override fun downloadHoldsOnlyStream(sourceId: Long): Boolean = downloadHolds(sourceId)
-
-        override suspend fun resolve(source: SourceEntity, cmd: String): String? =
+        override suspend fun resolve(cmd: String): String? =
             try {
                 resolver.resolve(cmd)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -799,7 +723,7 @@ class LiveTuneController(
                 null
             }
 
-        override suspend fun resolvePlayback(source: SourceEntity, cmd: String): ResolvedPlayback? =
+        override suspend fun resolvePlayback(cmd: String): ResolvedPlayback? =
             try {
                 resolver.resolvePlayback(cmd)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -811,7 +735,7 @@ class LiveTuneController(
                 null
             }
 
-        override suspend fun captions(source: SourceEntity, cmd: String): List<RutubeCaption> =
+        override suspend fun captions(cmd: String): List<RutubeCaption> =
             try {
                 resolver.resolveCaptions(cmd)
             } catch (e: kotlinx.coroutines.CancellationException) {

@@ -140,7 +140,6 @@ class StreamFormatLabelsTest {
     @Test
     fun `the live routes draw their labels from here`() {
         assertEquals(StreamFormatLabels.HLS, StreamRoute.HLS.formatLabel)
-        assertEquals(StreamFormatLabels.DASH, StreamRoute.DASH.formatLabel)
         assertEquals(StreamFormatLabels.MPEG_TS, StreamRoute.PROGRESSIVE.formatLabel)
     }
 }
