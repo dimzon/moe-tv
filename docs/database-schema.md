@@ -72,13 +72,14 @@ FTS-триггер, последний — восстанавливает. `rest
 В схеме v5 **нет таблицы `sources`**. Единственный встроенный источник — RuTube — это DTO-синглтон:
 
 - `core/repository/BuiltInSource.kt` — `object BuiltInSource` с `instance: SourceEntity`:
-  захардкожены `id = 1`, `name = "RuTube"`, `type = RUTUBE`, `url = RutubeApi.BASE_URL`,
-  `userAgent = RutubeApi.USER_AGENT`, `syncLive = true`.
+  захардкожены `id = 1`, `name = "RuTube"`, `url = RutubeApi.BASE_URL`,
+  `userAgent = RutubeApi.USER_AGENT`.
 - `SourceEntity` (`core/database/entity/SourceEntities.kt`) — обычный `data class`, **не** Room-сущность.
 - Пользовательские значения, которые раньше жили в строке источника (пре-буфер, задержка эфира,
-  «give up after», чистка имён, `lastSyncAt`), теперь **глобальные настройки** в DataStore
-  (`SettingsRepository.sourcePreferences`); `SourceRepository.observeSources()` собирает из них
-  `BuiltInSource.snapshot(...)` — так все прежние читатели `SourceEntity` работают без изменений.
+  «give up after», `lastSyncAt`), теперь **глобальные настройки** в DataStore
+  (`SettingsRepository.sourcePreferences`); `SourceRepository.currentSource()` /
+  `BuiltInSource.snapshot(...)` собирает из них снимок — так все прежние читатели `SourceEntity`
+  работают без изменений.
   Значение, равное глобальному дефолту, отдаётся как «follow global» (`-1`/`null`), чтобы UI-счётчики
   переопределений оставались осмысленными.
 - `SingleSource.id = 1L` — `const`, больше нигде не присваивается. Остался только как синоним
@@ -112,7 +113,7 @@ EPG (без FK): epg_programmes
 | Пользовательское | `favorites`, `watch_history`, `content_order`, `custom_category_members`, `user_data_tombstones`, `programme_reminders` |
 | Плеер | `playback_prefs`, `playback_quirks` |
 | EPG | `epg_programmes` |
-| Android TV (спящая) | `tv_provider_programs` |
+| Android TV Home | `tv_provider_programs` |
 
 ```mermaid
 erDiagram
@@ -382,7 +383,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS `index_programme_reminders_channelId_startMs`
 идентичность строки; `channelName`/`epgChannelId` удалены в v6. Живёт часы/дни: `stopMs <= now`
 вычищается. В локальной синхронизации и бэкапе ездит как `prog` с identity `(channelId, startMs)`.
 
-### 5.7. `tv_provider_programs` — зеркало Android TV (спящая)
+### 5.7. `tv_provider_programs` — зеркало карточек Android TV Home
 
 ```sql
 CREATE TABLE IF NOT EXISTS `tv_provider_programs` (
@@ -400,10 +401,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS `index_tv_provider_programs_surface_groupId`
   ON `tv_provider_programs` (`surface`, `groupId`);
 ```
 
-`surface`: `WATCH_NEXT`, `RECENT_LIVE`. `groupId` — стабильный хеш identity контента; локальная
-строка не зависит от того, какую передачу или канал ей сопоставят.
-**В live-only приложении таблица спит:** DAO зарегистрирован в Koin, но production-вызовов записи и
-чтения сейчас нет — оставлена в схеме для будущего возврата интеграции с домашним экраном.
+`surface`: `WATCH_NEXT`, `RECENT_LIVE`, `PINNED_LIVE`, `FAVORITES_LIVE`, `CATEGORY_ROW`,
+`CATEGORY_PROGRAM`. `groupId` — стабильный хеш identity контента; локальная строка не зависит от
+того, какую передачу или канал ей сопоставят.
+Таблица используется `TvHomePublisher` для закреплённых на Android TV Home каналов, строки
+«Избранное» и категорий: `providerProgramId` хранит id созданного канала/передачи в TV provider,
+`lastPublishedAt` — время последней публикации.
 
 ### 5.8. `playback_prefs` — предпочтения пользователя на элемент
 
