@@ -42,7 +42,14 @@ object CrashUploader {
     // route МОЁ ТВ crash mail to a dedicated address. Stored rot13-scrambled: a plain strings dump
     // of the APK no longer reveals the form-to-mail URL to scrapers (friction, not security).
     private val ENDPOINT = rot13("uggcf://sbezfhozvg.pb/nwnk/44r36q25sp0o0n147876q92q6807267s")
-    private const val TIMEOUT_MS = 8_000
+    // FormSubmit answers only after accepting the mail, and its AJAX endpoint is slow: on 22.12
+    // a small probe took 32 s, a full 14 KB playback report took 49 s, and the three reports sent
+    // from the X3 reached the inbox 79–108 s after the request. The old 8 s deadline aborted
+    // locally while FormSubmit kept going, so the screen said "Couldn't send" although every
+    // press was delivered (three copies, three presses). Keep the connect deadline short, but
+    // give the server enough time to finish the submission and answer.
+    private const val CONNECT_TIMEOUT_MS = 10_000
+    private const val READ_TIMEOUT_MS = 150_000
     private const val MAX_CHARS = 14_000
 
     /** Upload a pending, not-yet-sent crash report in the background. Safe to call every launch. */
@@ -109,8 +116,8 @@ object CrashUploader {
         var connection: HttpURLConnection? = null
         try {
             connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
                 requestMethod = "POST"
                 doOutput = true
                 setFixedLengthStreamingMode(bytes.size)
