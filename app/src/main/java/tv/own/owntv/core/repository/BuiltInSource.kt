@@ -3,7 +3,6 @@ package tv.own.owntv.core.repository
 import tv.own.owntv.core.database.SingleSource
 import tv.own.owntv.core.database.entity.FOLLOW_GLOBAL_PREROLL
 import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.settings.LiveLatency
 import tv.own.owntv.core.settings.SourcePreferences
 import tv.own.owntv.core.sync.RutubeApi
@@ -25,13 +24,10 @@ object BuiltInSource {
     val instance: SourceEntity = SourceEntity(
         id = ID,
         name = NAME,
-        type = SourceType.RUTUBE,
         url = RutubeApi.BASE_URL,
         userAgent = RutubeApi.USER_AGENT,
-        syncLive = true,
         livePrerollSecs = FOLLOW_GLOBAL_PREROLL,
         liveLatencyMode = null,
-        createdAt = 0L,
         lastSyncAt = null,
     )
 

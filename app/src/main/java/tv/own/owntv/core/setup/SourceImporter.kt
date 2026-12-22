@@ -268,7 +268,7 @@ class SourceImporter(
         catalogSyncScheduler.enqueueSync(
             source.id,
             reason = "restore",
-            contentTypes = tv.own.owntv.core.sync.SyncContentTypes.enabledOf(source),
+            contentTypes = tv.own.owntv.core.sync.SyncContentTypes.enabledOf(),
         )
     }
 

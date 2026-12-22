@@ -6,11 +6,9 @@
 
 ## Схема и данные
 
-1. **`SourceEntity` всё ещё описывает VOD-эру.** DTO больше не содержит `syncMovies`/`syncSeries`
-   и уже без `isPaid`/`httpReferer` (вычищены вместе с мёртвым DRM/headers-плумбингом), но
-   остались `createdAt` (читателей нет) и `syncLive` (читается, хотя у единственного источника
-   всегда `true`). *Закрыть:* убрать мёртвые поля и свести читаемое к константам `BuiltInSource`,
-   когда последний читатель уйдёт.
+1. ~~**`SourceEntity` всё ещё описывает VOD-эру.**~~ — закрыто: убраны `type`/`SourceType`,
+   `syncLive` (live-only, `SyncContentTypes.enabledOf/enabledFor` возвращают live=true) и
+   `createdAt`; в DTO остались live-поля и настройки.
 2. **`ChannelEntity` — 4 геттера-синонима** (`id`, `epgChannelId`, `sourceId`, `streamUrl`).
    Это компенсирует удалённые из БД колонки; read-site'ы ещё используют синонимы. *Закрыть:*
    переписать чтения на реальные поля/константы и удалить геттеры.
@@ -20,9 +18,8 @@
    многих API (`CustomizationStore`, `LiveKey`, `SettingsRepository.observe*`) как жёстко
    зашитый LIVE. Это осознанно: один тип контента. *Закрыть:* только если появится второй тип
    контента; до тех пор не плодить новые `mediaType`-поля.
-5. **`tv_provider_programs` — спящая таблица.** DAO зарегистрирован в Koin, production-вызовов
-   записи/чтения нет (интеграция с домашним экраном Android TV демонтирована). *Закрыть:*
-   удалить таблицу/DAO или вернуть фичу.
+5. ~~**`tv_provider_programs` — спящая таблица.**~~ — снято: таблица используется
+   `TvHomePublisher` для закреплённых на Android TV Home каналов/передач.
 6. **`SingleSource.id = 1` — константа**, хотя `sourceId` больше нигде в БД нет. Осталась
    пространством имён ключей кастомизации (`<sourceId>:<remoteId|name>`) и синонимом
    `ChannelEntity.sourceId`; playback `contentKey` — уже просто hex. *Закрыть:* вместе с п.2
@@ -41,14 +38,11 @@
     строки остались, но пишут глобальные настройки, а DTO отдаёт sentinel «follow global», когда
     значение равно дефолту. Поведение корректное, но строки дублируют глобальные. *Закрыть:*
     удалить per-playlist-строки из `VideoPlayerSettingsScreen`.
-11. **`ChannelNameCleanupDialog`/`ChannelNameCleanupViewModel` недостижимы** (нет вызова host-
-    композабла), но сохранены и пишут глобальные ключи `channel_cleanup_*`. *Закрыть:* удалить
-    UI (ядро `ChannelNameCleanup` можно оставить для будущего).
-12. **`ResyncChoiceDialog` не имеет вызывающих** — ручной ресинк каталога идёт через «Обновить
-    каналы» в настройках, а `EpgSyncScheduler` теперь вызывает `AutoRefresh` на старте и при
-    возврате в приложение. *Закрыть:* удалить `ResyncChoiceDialog`.
-13. **`GuidePriority` — no-op обёртка** вокруг `EpgDedupe` (один guide-store). Оставлена как
-    шов на случай второго фида. *Закрыть:* удалить и звать `EpgDedupe` напрямую.
+11. ~~**`ChannelNameCleanupDialog`/`ChannelNameCleanupViewModel` недостижимы**~~ — закрыто: уже
+    удалены (ядро `ChannelNameCleanup` осталось).
+12. ~~**`ResyncChoiceDialog` не имеет вызывающих**~~ — закрыто: уже удалён.
+13. ~~**`GuidePriority` — no-op обёртка**~~ — закрыто: класс и тест удалены, чтения гида идут
+    через `EpgDedupe.collapse`.
 14. ~~**`EpgRepository.clear()` без вызывающих**~~ — закрыто: метод удалён вместе с multi-source
     остатками; гид чистится только ретенцией синка.
 

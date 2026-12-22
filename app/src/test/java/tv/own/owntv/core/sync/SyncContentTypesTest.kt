@@ -4,26 +4,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.model.SourceType
 
 /** The app is live-only: [SyncContentTypes] has exactly one section, and every derivation is about it. */
 class SyncContentTypesTest {
 
     @Test
-    fun `effectiveFor intersects the request with what the playlist has enabled`() {
-        val on = SourceEntity(name = "rutube", type = SourceType.RUTUBE, url = "http://x", syncLive = true)
-        val effective = SyncContentTypes().effectiveFor(on)
+    fun `effectiveFor returns the requested live scope unchanged`() {
+        val effective = SyncContentTypes(live = true).effectiveFor()
         assertEquals(SyncContentTypes(live = true), effective)
-        assertTrue(effective.isCompleteFor(SyncContentTypes.enabledFor(on)))
-        assertTrue(effective.isCompleteFor(SyncContentTypes.enabledOf(on)))
+        assertTrue(effective.isCompleteFor(SyncContentTypes.enabledFor()))
+        assertTrue(effective.isCompleteFor(SyncContentTypes.enabledOf()))
 
-        val off = on.copy(syncLive = false)
-        val nothing = SyncContentTypes().effectiveFor(off)
+        val nothing = SyncContentTypes(live = false).effectiveFor()
         assertEquals(SyncContentTypes(live = false), nothing)
         assertFalse(nothing.hasAny)
         // A pass that covered nothing is still complete for a target that asks for nothing.
-        assertTrue(nothing.isCompleteFor(SyncContentTypes.enabledFor(off)))
+        assertTrue(nothing.isCompleteFor(SyncContentTypes(live = false)))
     }
 
     @Test

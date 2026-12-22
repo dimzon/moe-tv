@@ -1,7 +1,5 @@
 package tv.own.owntv.core.sync
 
-import tv.own.owntv.core.database.entity.SourceEntity
-
 /**
  * Per-section choice on Add (Now / Later / Off). Edit uses only On(=Now) / Off — now-vs-later
  * only matters during the first import.
@@ -86,16 +84,16 @@ data class SyncContentTypes(
     fun isCompleteFor(target: SyncContentTypes): Boolean = !target.live || live
 
     /** The single derivation used at every sync boundary: request ∩ enabled. */
-    fun effectiveFor(source: SourceEntity): SyncContentTypes = intersect(enabledOf(source))
+    fun effectiveFor(): SyncContentTypes = intersect(enabledOf())
 
     private fun intersect(other: SyncContentTypes) = SyncContentTypes(live = live && other.live)
 
     companion object {
-        /** Raw persisted enabledScope (Off = false). */
-        fun enabledOf(s: SourceEntity) = SyncContentTypes(s.syncLive)
+        /** Raw persisted enabledScope (Off = false); the app is live-only, so live is always enabled. */
+        fun enabledOf() = SyncContentTypes(live = true)
 
         /** enabledScope — the completion TARGET. */
-        fun enabledFor(s: SourceEntity) = SyncContentTypes(s.syncLive)
+        fun enabledFor() = SyncContentTypes(live = true)
 
         fun fromChoices(live: SyncScopeChoice) = SyncContentTypes(live = live != SyncScopeChoice.Off)
 

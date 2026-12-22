@@ -53,7 +53,7 @@ class SourceRepository(
         onProgress: (ImportStage) -> Unit,
     ): SyncResult {
         val startedAt = SystemClock.elapsedRealtime()
-        Log.i(TAG, "sync wrapper start sourceId=${source.id} type=${source.type} contentTypes=$contentTypes")
+        Log.i(TAG, "sync wrapper start sourceId=${source.id} contentTypes=$contentTypes")
         // Snapshot favorites/history with stable keys BEFORE the sync clears content (their ids
         // change on every refresh, so they'd otherwise orphan — count badge set, list empty).
         val snapshotStartedAt = SystemClock.elapsedRealtime()
@@ -70,9 +70,9 @@ class SourceRepository(
         // successful sync. Purging genuinely-gone rows is only allowed after a complete enabled
         // success: a partial pass never touched the rest, and a failure proves nothing. Off
         // sections retain cache + user data, so their favorites stay resolvable.
-        val effective = contentTypes.effectiveFor(source)
+        val effective = contentTypes.effectiveFor()
         val purge = result is SyncResult.Success && result.catalogueComplete &&
-            effective.isCompleteFor(SyncContentTypes.enabledFor(source))
+            effective.isCompleteFor(SyncContentTypes.enabledFor())
         val relinkStartedAt = SystemClock.elapsedRealtime()
         // Serialized: parallel source syncs (startup refresh runs every source at once) must not
         // relink/purge against each other's mid-flight state.

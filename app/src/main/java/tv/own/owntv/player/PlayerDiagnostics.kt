@@ -107,31 +107,14 @@ data class MediaSpec(
 sealed interface PlaybackFailure {
     data object Channel : PlaybackFailure
     data object LostConnection : PlaybackFailure
-    data object StreamLink : PlaybackFailure
-    data object NotStreaming : PlaybackFailure
-    data object AudioNoVideo : PlaybackFailure
-    data object DecoderBusy : PlaybackFailure
 
     /**
-     * The device has no video decoder left to give — every hardware instance is already in use. Not
-     * the same as [DecoderBusy]: waiting a moment does not help, because something else on screen is
-     * holding the decoder. This is what a fourth Multiview tile hits on cheap TV silicon (the
-     * tile explains itself, the grid stays up).
+     * The device has no video decoder left to give — every hardware instance is already in use.
+     * Waiting a moment does not help, because something else on screen is holding the decoder.
+     * This is what a fourth Multiview tile hits on cheap TV silicon (the tile explains itself,
+     * the grid stays up).
      */
     data object DecoderExhausted : PlaybackFailure
-    data object NoInternet : PlaybackFailure
-    data object Surround : PlaybackFailure
-    data class ExoDecode(val code: String) : PlaybackFailure
-    data class ExoPlay(val code: String) : PlaybackFailure
-    data class HardwareFallback(val resolution: String) : PlaybackFailure
-    data class HardwareDisabled(val resolution: String) : PlaybackFailure
-    data class HardwareFormat(val resolution: String, val codec: String) : PlaybackFailure
-    /**
-     * A Cast receiver refused the stream. The receiver decodes it itself — no engine of ours is
-     * involved — so a container it does not support (raw MPEG-TS, most of all) or a provider that
-     * insists on its own request headers simply cannot be cast, and nothing on this side changes it.
-     */
-    data object CastUnsupported : PlaybackFailure
     /** HTTP 458: the account is already streaming elsewhere — said plainly, so nobody blames the stream. */
     data object AccountInUse : PlaybackFailure
     /** Genuine unknown engine/provider text; intentionally not translated. */
@@ -158,19 +141,7 @@ fun PlaybackFailure.describe(resolve: (Int, List<Any>) -> String): String {
     return when (this) {
         PlaybackFailure.Channel -> str(R.string.player_error_channel)
         PlaybackFailure.LostConnection -> str(R.string.player_error_lost_connection)
-        PlaybackFailure.StreamLink -> str(R.string.player_error_stream_link)
-        PlaybackFailure.NotStreaming -> str(R.string.player_error_not_streaming)
-        PlaybackFailure.AudioNoVideo -> str(R.string.player_error_audio_no_video)
-        PlaybackFailure.DecoderBusy -> str(R.string.player_error_decoder_busy)
         PlaybackFailure.DecoderExhausted -> str(R.string.multiview_decoder_exhausted)
-        PlaybackFailure.NoInternet -> str(R.string.player_error_no_internet)
-        PlaybackFailure.Surround -> str(R.string.player_error_surround)
-        is PlaybackFailure.ExoDecode -> str(R.string.player_error_exo_decode, code)
-        is PlaybackFailure.ExoPlay -> str(R.string.player_error_exo_play, code)
-        is PlaybackFailure.HardwareFallback -> str(R.string.player_error_hardware_fallback, resolution)
-        is PlaybackFailure.HardwareDisabled -> str(R.string.player_error_hardware_disabled, resolution)
-        is PlaybackFailure.HardwareFormat -> str(R.string.player_error_hardware_format, resolution, codec)
-        PlaybackFailure.CastUnsupported -> str(R.string.player_error_cast_unsupported)
         PlaybackFailure.AccountInUse -> str(R.string.player_error_account_in_use)
         is PlaybackFailure.Raw -> message
         is PlaybackFailure.RuTubeUnavailable -> str(R.string.player_error_channel)

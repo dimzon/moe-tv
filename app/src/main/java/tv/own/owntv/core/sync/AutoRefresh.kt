@@ -78,7 +78,7 @@ class AutoRefresh(
             catalogSyncScheduler.enqueueSync(
                 source.id,
                 reason = REASON,
-                contentTypes = SyncContentTypes.enabledOf(source),
+                contentTypes = SyncContentTypes.enabledOf(),
                 baseItemCount = channels,
                 policy = ExistingWorkPolicy.KEEP,
             )

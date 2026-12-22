@@ -1,7 +1,5 @@
 package tv.own.owntv.core.database.entity
 
-import tv.own.owntv.core.model.SourceType
-
 /** [SourceEntity.livePrerollSecs] sentinel: use the global Settings value rather than a per-playlist one. */
 const val FOLLOW_GLOBAL_PREROLL = -1
 
@@ -15,8 +13,8 @@ const val FOLLOW_GLOBAL_LATENCY_SECS = -1
  * settings-backed fields are filled by the source repository, which builds a snapshot from the
  * global Settings values (one source ⇒ its per-playlist overrides *are* the global ones).
  *
- * The DTO keeps every field the old row carried, so the ~40 call sites that read a `SourceEntity`
- * (playback overrides, sync scoping, EPG refresh, workers) keep compiling unchanged.
+ * The DTO keeps the live playback fields and the settings-backed fields; the removed VOD-era
+ * fields (`type`, `syncLive`, `createdAt`) no longer exist.
  *
  * [id] is a hardcoded constant (`SingleSource.id`); no foreign key references it any more, but the
  * playback `contentKey` format still carries it as a namespace.
@@ -24,12 +22,9 @@ const val FOLLOW_GLOBAL_LATENCY_SECS = -1
 data class SourceEntity(
     val id: Long = 0,
     val name: String,
-    val type: SourceType,
     /** The API base URL; playback recognises the built-in source by it. */
     val url: String,
     val userAgent: String? = null,
-    /** Live scope; the app is live-only, so this is always true for the built-in source. */
-    val syncLive: Boolean = true,
     /**
      * Live pre-buffer override in seconds. `-1` = follow the global Settings value; `0` = off;
      * `N` = fill N seconds before a live channel starts and after a rebuffer.
@@ -41,7 +36,6 @@ data class SourceEntity(
      */
     val liveLatencyMode: String? = null,
     val liveLatencyCustomSecs: Int = FOLLOW_GLOBAL_LATENCY_SECS,
-    val createdAt: Long = 0L,
     /** Epoch ms of the last complete sync; `null` = never synced (the fresh-import path). */
     val lastSyncAt: Long? = null,
     /** "Give up after" for a live tune, in seconds; `null` = follow the global setting. */

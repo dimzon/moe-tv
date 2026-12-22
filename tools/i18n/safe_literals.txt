@@ -1051,7 +1051,6 @@
 1	technical	app/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	wal
 1	empty	app/src/main/java/tv/own/owntv/core/epg/EpgDedupe.kt	\0
 1	regex	app/src/main/java/tv/own/owntv/core/epg/EpgDedupe.kt	\\s+
-1	compiler	app/src/main/java/tv/own/owntv/core/epg/GuidePriority.kt	UNUSED_PARAMETER
 1	technical	app/src/main/java/tv/own/owntv/core/home/HomeFeed.kt	live:${channel.id}
 1	empty	app/src/main/java/tv/own/owntv/core/i18n/AppLocale.kt	\0
 1	empty	app/src/main/java/tv/own/owntv/core/i18n/LocaleStore.kt	\0
@@ -1307,7 +1306,7 @@
 1	technical	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	Success
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	core sync sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - coreStartedAt}
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	sync wrapper end sourceId=${source.id} result=${result.name()} totalMs=${SystemClock.elapsedRealtime() - startedAt}
-1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	sync wrapper start sourceId=${source.id} type=${source.type} contentTypes=$contentTypes
+1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	sync wrapper start sourceId=${source.id} contentTypes=$contentTypes
 1	technical	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	t
 1	technical	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	types=$counts
 1	log	app/src/main/java/tv/own/owntv/core/repository/SourceRepository.kt	userData export failed sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - snapshotStartedAt}
@@ -1675,7 +1674,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune
 1	log	app/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}
 1	log	app/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync no-op empty effective sourceId=${source.id}
-1	log	app/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync start sourceId=${source.id} name=${source.name} type=${source.type}
+1	log	app/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync start sourceId=${source.id} name=${source.name}
 1	log	app/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	── Sync stats for source ${stats.sourceId} ──
 1	technical	app/src/main/java/tv/own/owntv/core/sync/SyncStatus.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/core/sync/SyncStatus.kt	0

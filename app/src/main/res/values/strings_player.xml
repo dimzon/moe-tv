@@ -102,17 +102,13 @@
     <string name="player_live">LIVE</string>
     <!-- Translators: One-time hint over the live player when a channel keeps dropping frames. State the fact plainly; there is no other engine to switch to. -->
     <string name="player_smoothness_hint">This channel is dropping frames — the picture may stutter.</string>
-    <string name="player_error_stream_link">Could not get a stream link from the portal. Check the connection and try again.</string>
     <!-- Translators: Error when the video file is not properly configured for streaming (missing fast-start). -->
-    <string name="player_error_not_streaming">This video isn\'t formatted for streaming. Ask the provider to re-encode with fast-start, or download it first.</string>
     <!-- Translators: Error when the connection to a live channel is lost. -->
     <string name="player_error_lost_connection">Lost connection to this channel.</string>
     <!-- Translators: Generic error when a channel fails to play. -->
     <string name="player_error_channel">Couldn\'t play this channel.</string>
     <!-- Translators: Error when ExoPlayer cannot decode the video format. "error" is the engine error code/message. "ExoPlayer" is a brand name. -->
-    <string name="player_error_exo_decode">ExoPlayer can\'t decode this video\'s format on this device (<xliff:g id="error">%1$s</xliff:g>).</string>
     <!-- Translators: Error when ExoPlayer fails to play the stream. "error" is the engine error code/message. -->
-    <string name="player_error_exo_play">ExoPlayer couldn\'t play this stream (<xliff:g id="error">%1$s</xliff:g>).</string>
     <!-- Translators: Toast when an external player cannot open the stream URL. -->
     <string name="player_external_could_not_open">Could not open this stream.</string>
     <!-- Translators: Toast when no external player app is installed. "VLC" and "MX Player" are brand names. -->
@@ -120,19 +116,13 @@
     <!-- Translators: Toast when a link or shortcut names an app that is not installed on this device. -->
     <string name="player_external_no_app_for_link">No app on this device can open this link.</string>
     <!-- Translators: Error when audio plays but video cannot be rendered on this device. -->
-    <string name="player_error_audio_no_video">Audio is playing, but video could not be rendered on this device.</string>
     <!-- Translators: Error when the TV\'s hardware video decoder is busy. -->
-    <string name="player_error_decoder_busy">This TV\'s video decoder is busy. Try again in a moment.</string>
     <!-- Translators: Error when there is no internet connection. -->
-    <string name="player_error_no_internet">No internet connection. Check your network and try again.</string>
     <!-- Translators: Error title when the provider refuses playback because the same account is already streaming elsewhere (HTTP 458). "Retry" is the button below it. -->
     <string name="player_error_account_in_use">This account is already playing on another device or app. Stop it there, then press Retry.</string>
     <!-- Translators: Notification when the audio output cannot do surround and falls back to stereo. -->
-    <string name="player_error_surround">This audio output can\'t do surround \u2014 switched to stereo.</string>
     <!-- Translators: Error when hardware decoding fails and software decoding cannot handle the resolution. "resolution" is a string such as "4K" or "3840x2160". This is a technical diagnostic, not actionable advice for most users. -->
-    <string name="player_error_hardware_fallback">This stream\'s format couldn\'t be hardware-decoded on this TV, so it fell back to software decoding \u2014 which can\'t sustain <xliff:g id="resolution">%1$s</xliff:g> without overloading the TV. The TV may still play other 4K content fine; this particular stream\'s format is the issue.</string>
     <!-- Translators: Error when hardware decoding is disabled in settings and the resolution is too high for software decoding. "resolution" is a string such as "4K". Directs the user to Settings. -->
-    <string name="player_error_hardware_disabled">Hardware decoding is turned off \u2014 software decoding can\'t handle <xliff:g id="resolution">%1$s</xliff:g> video. Enable it in Settings \u2192 Video Player.</string>
     <!-- Translators: Technical failure reason shown in the player error overlay detail section. "HEVC 10-bit" is a video codec example. -->
     <string name="player_reason_decoder_busy">Hardware video decoder is busy or can\'t handle this stream</string>
     <!-- Translators: Technical failure reason in the player error overlay. -->
@@ -264,7 +254,6 @@
     <!-- Translators: Live diagnostic value for the player's readahead (how far ahead of the playhead the buffer reaches). -->
     <string name="player_stream_readahead">readahead <xliff:g id="seconds">%1$s</xliff:g>s</string>
     <!-- Translators: Playback error when a device cannot decode a particular resolution and codec. -->
-    <string name="player_error_hardware_format">This TV\'s video hardware can\'t decode <xliff:g id="resolution">%1$s</xliff:g> <xliff:g id="codec">%2$s</xliff:g>. The file is fine, but the TV can\'t play this format at this resolution.</string>
     <!-- Translators: Brief confirmation after the user saves a stream report from the player. -->
     <string name="player_report_saved">Stream report saved to the playback log</string>
     <string name="player_frame_rate_prompt_title">This channel may judder</string>
@@ -283,7 +272,6 @@
     <!-- Translators: Short message when the device has no way to give the app that permission (some TVs). -->
     <string name="player_sleep_timer_screen_off_unavailable">This device does not let apps turn the screen off.</string>
     <!-- Translators: Player error shown when a Chromecast-style receiver refuses the stream. The receiver decodes the stream itself, so a format it does not support cannot be cast at all. -->
-    <string name="player_error_cast_unsupported">The device you\'re casting to can\'t play this stream. Many live channels use a format it doesn\'t support \u2014 play it on your phone instead.</string>
     <!-- Translators: Player button that turns the fullscreen channel into a Multiview grid. -->
     <string name="multiview_button">Multiview</string>
     <!-- Translators: Placeholder on an empty Multiview tile. -->

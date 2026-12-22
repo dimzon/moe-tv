@@ -13,9 +13,8 @@ import tv.own.owntv.core.epg.EpgShift
 import tv.own.owntv.core.parser.XtEpgEntry
 
 /**
- * How many stored rows to read for Now/Next/Later. Well over the six those show, because a second
- * feed carrying the channel interleaves its own rows, and the lower-priority ones are dropped
- * afterwards ([tv.own.owntv.core.epg.GuidePriority]) and would otherwise eat the list.
+ * How many stored rows to read for Now/Next/Later. Well over the six those show: duplicate
+ * programmes are collapsed afterwards by [EpgDedupe] and would otherwise eat the list.
  */
 private const val UPCOMING_LIMIT = 18
 

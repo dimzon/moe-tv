@@ -63,7 +63,7 @@ class CatalogSyncWorker(
             watchSession.awaitIdle()
         }
 
-        val effective = contentTypes.effectiveFor(source)
+        val effective = contentTypes.effectiveFor()
         Log.i(
             TAG,
             "Starting sync for source ${source.id} (${source.name}) reason=$reason " +

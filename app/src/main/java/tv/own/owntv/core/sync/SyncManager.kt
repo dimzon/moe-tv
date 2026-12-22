@@ -10,7 +10,6 @@ import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.settings.SettingsRepository
 
 /**
@@ -52,13 +51,12 @@ class SyncManager(
         withContext(Dispatchers.IO) {
             val syncStartedAt = SystemClock.elapsedRealtime()
             val stats = SyncStatsCollector(source.id).apply { this.forcePrune = forcePrune }
-            // Single derivation: request ∩ enabledScope, then type-constrained (replaces the old
-            // trackedContentTypes source-type switch). A stale enqueue can't revive an Off section.
-            val effective = contentTypes.effectiveFor(source)
-            val target = SyncContentTypes.enabledFor(source)
+            // Single derivation: request ∩ enabledScope. A stale enqueue can't revive an Off section.
+            val effective = contentTypes.effectiveFor()
+            val target = SyncContentTypes.enabledFor()
             Log.i(
                 TAG,
-                "sync start sourceId=${source.id} name=${source.name} type=${source.type} " +
+                "sync start sourceId=${source.id} name=${source.name} " +
                     "requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune",
             )
             activityTracker.started(source.id, source.name)
@@ -81,16 +79,12 @@ class SyncManager(
                     // into a half-indexed table while the first restored it). That is now closed inside
                     // BulkInsertHelper itself — a joining sync registers as a writer and index restore
                     // waits for the last writer — so sources fetch/parse/insert fully in parallel here.
-                    when (source.type) {
-                        SourceType.RUTUBE -> {
-                            catalogueComplete = rutubeSyncer?.sync(source, progress, stats)
-                                ?: run {
-                                    stats.phaseErrors["live"] = "RuTube provider not wired"
-                                    Log.w(TAG, "RuTube sync requested without a RutubeApi")
-                                    false
-                                }
+                    catalogueComplete = rutubeSyncer?.sync(source, progress, stats)
+                        ?: run {
+                            stats.phaseErrors["live"] = "RuTube provider not wired"
+                            Log.w(TAG, "RuTube sync requested without a RutubeApi")
+                            false
                         }
-                    }
                     // Stamp lastSyncAt only when this pass covered every enabled+constrained section
                     // AND every provider catalogue page was read. A staged partial pass leaves it null;
                     // the background remainder worker stamps via completesInitialSync. Comparing against

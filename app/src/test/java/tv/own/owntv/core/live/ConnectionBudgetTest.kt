@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.own.owntv.core.database.entity.SourceEntity
-import tv.own.owntv.core.model.SourceType
 
 /**
  * The connection rules as arithmetic. The one provider — RuTube — publishes no connection limit, so
@@ -16,7 +15,6 @@ class ConnectionBudgetTest {
     private fun source() = SourceEntity(
         id = 1,
         name = "RuTube",
-        type = SourceType.RUTUBE,
         url = "http://example.test",
     )
 
