@@ -23,7 +23,6 @@ import tv.own.owntv.core.nav.NavVisibility
 import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.weather.WeatherInfo
 import tv.own.owntv.core.weather.WeatherRepository
-import tv.own.owntv.core.repository.SourceRepository
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.theme.AccentColor
 import tv.own.owntv.core.theme.FontCustomization
@@ -36,7 +35,6 @@ import tv.own.owntv.core.categorylock.SealedPlaybackGuard
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class ShellViewModel(
     private val settings: SettingsRepository,
-    private val sourceRepository: SourceRepository,
     connectivity: ConnectivityObserver,
     private val autoRefresh: tv.own.owntv.core.sync.AutoRefresh,
     private val weatherRepository: WeatherRepository,
@@ -118,11 +116,6 @@ class ShellViewModel(
     /** Glass & background: what sits behind every screen. */
     val backgroundConfig: StateFlow<tv.own.owntv.core.theme.BackgroundConfig> = settings.backgroundConfig
         .stateIn(viewModelScope, SharingStarted.Eagerly, tv.own.owntv.core.theme.BackgroundConfig())
-
-    /** The built-in RuTube source's name for the top bar; null means it is not there yet. */
-    val sourceSummary: StateFlow<String?> = sourceRepository.observeSources()
-        .map { it.firstOrNull()?.name }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
      * Weather chip. Refreshes when connectivity returns, cached 30 min by repository.

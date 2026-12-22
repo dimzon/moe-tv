@@ -51,7 +51,6 @@ import tv.own.owntv.core.live.ProviderTags
 import tv.own.myowntv.features.settings.SettingsViewModel
 import tv.own.myowntv.ui.components.chNavPaging
 import tv.own.myowntv.ui.components.jumpLazyListTo
-import tv.own.myowntv.ui.stage.PlaylistMark
 import tv.own.myowntv.ui.stage.StageKeyHints
 import tv.own.myowntv.ui.stage.stageGlass
 import tv.own.myowntv.ui.stage.stageSelectedBar
@@ -82,7 +81,6 @@ fun ChannelListOverlay(
     nowProgrammes: Map<String, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<String, String> = emptyMap(),
     favoriteIds: Set<String> = emptySet(),
-    playlistMarks: Map<String, PlaylistMark> = emptyMap(),
     title: String? = null,
     alignEnd: Boolean = false,
     showNumbers: Boolean = true,
@@ -119,7 +117,6 @@ fun ChannelListOverlay(
             nowProgrammes = nowProgrammes,
             nowPlaying = nowPlaying,
             favoriteIds = favoriteIds,
-            playlistMarks = playlistMarks,
             title = title,
             showNumbers = showNumbers,
             watchedAt = watchedAt,
@@ -162,7 +159,6 @@ internal fun ChannelListPanel(
     nowProgrammes: Map<String, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<String, String> = emptyMap(),
     favoriteIds: Set<String> = emptySet(),
-    playlistMarks: Map<String, PlaylistMark> = emptyMap(),
     title: String? = null,
     showNumbers: Boolean = true,
     watchedAt: Map<String, Long>? = null,

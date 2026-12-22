@@ -921,7 +921,7 @@ fun LiveScreen(
         ChannelContextMenu(
             channel = ch,
             title = ch.name,
-            subtitle = listOfNotNull(headerLabel, vm.sourceNameOf(ch.sourceId)).joinToString(" · "),
+            subtitle = headerLabel.orEmpty(),
             isFavorite = favoriteIds.contains(ch.id),
             isHomePinned = homePinnedIds.contains(ch.id),
             canMove = selectedKey is LiveKey.Folder || selectedKey is LiveKey.Custom || selectedKey == LiveKey.Favorites,

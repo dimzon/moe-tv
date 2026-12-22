@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -51,12 +50,11 @@ data class ContinuePill(val icon: MyOwnTVIcon, val iconFilled: Boolean, val acti
 
 /**
  * The top-right cluster on every screen: the Continue pill —
- * or, in Audio mode, the now-playing bar in its place — the source pill, then the clock with the date
+ * or, in Audio mode, the now-playing bar in its place — then the clock with the date
  * and weather below it. Placed by the shell at the top right, 64 × 34 from the corner.
  *
- * [pillsFocusable] keeps the pills out of D-pad reach while focus is deep in a content list, so an
- * up-press at the top of a list never jumps here. The source pill is a static label — the app has the
- * one built-in source, so there is nothing to open from it.
+ * [pillsFocusable] keeps the pill out of D-pad reach while focus is deep in a content list, so an
+ * up-press at the top of a list never jumps here.
  */
 @Composable
 fun StageStatusCluster(
@@ -67,7 +65,6 @@ fun StageStatusCluster(
     weatherFahrenheit: Boolean,
     clockColors: ClockColors,
     modifier: Modifier = Modifier,
-    playlistDownFocusRequester: FocusRequester? = null,
 ) {
     Row(
         modifier.padding(end = 64.mpx, top = 34.mpx),
@@ -75,7 +72,7 @@ fun StageStatusCluster(
         // The pills' top lines up with the top of the clock's digits, not with the block's middle.
         verticalAlignment = Alignment.Top,
     ) {
-        // Top, not centred: a taller audio bar (focused / open) must not push the playlist pill down.
+        // Top, not centred: a taller audio bar (focused / open) must not push the clock down.
         Row(Modifier.padding(top = 6.mpx), horizontalArrangement = Arrangement.spacedBy(12.mpx), verticalAlignment = Alignment.Top) {
             when {
                 audioBar != null -> audioBar()
@@ -88,17 +85,6 @@ fun StageStatusCluster(
                     modifier = Modifier.focusProperties { canFocus = pillsFocusable },
                 )
             }
-            StagePill(
-                text = "",
-                icon = MyOwnTVIcon.LAYERS,
-                onClick = {},
-                enabled = false,
-                modifier = Modifier
-                    .focusProperties {
-                        canFocus = pillsFocusable
-                        if (playlistDownFocusRequester != null) down = playlistDownFocusRequester
-                    },
-            )
         }
         StageClock(weatherInfo, weatherFahrenheit, clockColors)
     }

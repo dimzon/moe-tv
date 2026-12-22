@@ -50,7 +50,7 @@ import tv.own.myowntv.ui.theme.stageText
 internal class WizardAction(val label: String, val onClick: () -> Unit, val focus: FocusRequester? = null, val enabled: Boolean = true)
 
 /** The four steps the dots show: which one a page belongs to. */
-internal enum class WizardStep { LANGUAGE, DISPLAY, PLAYLIST, READY }
+internal enum class WizardStep { LANGUAGE, DISPLAY, DATA, READY }
 
 /**
  * Every setup step's frame: the Stage background, the OwnTV lockup top left, the step
@@ -152,7 +152,7 @@ private fun StepDots(current: WizardStep, modifier: Modifier) {
 private val WizardStep.labelRes: Int get() = when (this) {
     WizardStep.LANGUAGE -> R.string.settings_language
     WizardStep.DISPLAY -> R.string.setup_step_display
-    WizardStep.PLAYLIST -> R.string.setup_step_data
+    WizardStep.DATA -> R.string.setup_step_data
     WizardStep.READY -> R.string.setup_step_terms
 }
 

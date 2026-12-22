@@ -424,7 +424,6 @@ open class MainActivity : ComponentActivity() {
             val bgImagePath by viewModel.bgImagePath.collectAsStateWithLifecycle()
             val glassConfig by viewModel.glassConfig.collectAsStateWithLifecycle()
             val background by viewModel.backgroundConfig.collectAsStateWithLifecycle()
-            val sourceSummary by viewModel.sourceSummary.collectAsStateWithLifecycle()
             val weather by viewModel.weather.collectAsStateWithLifecycle()
             val weatherFahrenheit by viewModel.weatherFahrenheit.collectAsStateWithLifecycle()
             val selectedSection by viewModel.selectedSection.collectAsStateWithLifecycle()
@@ -521,7 +520,6 @@ open class MainActivity : ComponentActivity() {
                                 onSetZoom = viewModel::setUiZoom,
                                 fontCustomization = fontCustomization,
                                 onSetFontCustomization = viewModel::setFontCustomization,
-                                sourceSummary = sourceSummary,
                                 weatherInfo = weather,
                                 weatherFahrenheit = weatherFahrenheit,
                                 pendingDeepLink = pendingDeepLink,

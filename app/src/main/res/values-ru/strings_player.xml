@@ -133,7 +133,6 @@
     <string name="player_stream_preroll_off">предбуферизация отключена</string>
     <string name="player_stream_depth">глубина <xliff:g id="seconds">%1$s</xliff:g> сек.</string>
     <string name="player_stream_readahead">упреждающее чтение <xliff:g id="seconds">%1$s</xliff:g> сек.</string>
-    <string name="player_stream_playlist_override">переопределение плейлистом</string>
     <string name="player_error_hardware_format">Аппаратный видеодекодер этого телевизора не может декодировать <xliff:g id="resolution">%1$s</xliff:g> <xliff:g id="codec">%2$s</xliff:g>. С файлом всё в порядке, но телевизор не может воспроизвести этот формат в таком разрешении.</string>
     <string name="player_report_saved">Отчёт о потоке сохранён в журнале воспроизведения</string>
     <string name="player_frame_rate_prompt_title">На этом канале возможны рывки изображения</string>

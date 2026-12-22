@@ -5,13 +5,9 @@ import android.view.KeyEvent
 enum class RemoteShortcutAction {
     OPEN_HOME,
     OPEN_LIVE_TV,
-    OPEN_MOVIES,
-    OPEN_SERIES,
-    OPEN_DOWNLOADS,
     OPEN_GUIDE,
     OPEN_SEARCH,
     OPEN_SETTINGS,
-    OPEN_PLAYLIST_SWITCHER,
     CONTINUE_LAST_WATCHED,
     FOCUS_NOW_PLAYING,
     EXPAND_NOW_PLAYING,

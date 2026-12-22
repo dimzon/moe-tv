@@ -53,8 +53,6 @@
     <string name="common_nav_more">More</string>
     <!-- Translators: Navigation label for the Settings screen in the sidebar. -->
     <string name="common_nav_settings">Settings</string>
-    <!-- Translators: Status text when no content source is configured. -->
-    <string name="shell_no_source">No source</string>
     <!-- Translators: Label of the sidebar item that jumps to the docked mini player or the audio session. -->
     <string name="shell_now_playing">Now playing</string>
     <!-- Translators: Formatted number with locale-specific grouping. "count" is the number to format. Used for large counts like channel or movie totals. -->

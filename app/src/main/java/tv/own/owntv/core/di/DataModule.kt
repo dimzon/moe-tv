@@ -180,8 +180,8 @@ val dataModule = module {
     single { tv.own.owntv.core.backup.UserDataWriter(get(), get(), get(), get(), get()) }
     // settings, syncManager, userDataResolver, channelDao, categoryDao (the DTO adapter, no DAO)
     single { SourceRepository(get(), get(), get(), get(), get()) }
-    // settings, sourceRepository, channelDao
-    single { tv.own.owntv.core.nav.NavVisibility(get(), get(), get()) }
+    // settings, channelDao
+    single { tv.own.owntv.core.nav.NavVisibility(get(), get()) }
     single {
         SyncManager(
             categoryDao = get(),

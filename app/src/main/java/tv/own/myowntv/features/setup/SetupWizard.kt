@@ -125,7 +125,7 @@ private fun RefreshPolicyStep(
         DataRefreshPolicy.ONLY_FIRST to MyOwnTVIcon.DOWNLOADS,
     )
     WizardFrame(
-        step = WizardStep.PLAYLIST,
+        step = WizardStep.DATA,
         title = stringResource(R.string.setup_refresh_title),
         sub = stringResource(R.string.setup_refresh_sub),
         back = WizardAction(stringResource(R.string.common_back), onBack),

@@ -683,7 +683,6 @@ class LivePreviewEngine(
                     prerollEnabled = preroll > 0,
                     prerollSeconds = preroll.toDouble(),
                     depthSeconds = lc.minBufferMs / 1000.0,
-                    playlistOverride = prerollOverrideSecs != null,
                 ),
             )
         }

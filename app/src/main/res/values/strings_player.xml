@@ -263,7 +263,6 @@
     <string name="player_stream_depth">depth <xliff:g id="seconds">%1$s</xliff:g>s</string>
     <!-- Translators: Live diagnostic value for the player's readahead (how far ahead of the playhead the buffer reaches). -->
     <string name="player_stream_readahead">readahead <xliff:g id="seconds">%1$s</xliff:g>s</string>
-    <string name="player_stream_playlist_override">playlist override</string>
     <!-- Translators: Playback error when a device cannot decode a particular resolution and codec. -->
     <string name="player_error_hardware_format">This TV\'s video hardware can\'t decode <xliff:g id="resolution">%1$s</xliff:g> <xliff:g id="codec">%2$s</xliff:g>. The file is fine, but the TV can\'t play this format at this resolution.</string>
     <!-- Translators: Brief confirmation after the user saves a stream report from the player. -->

@@ -25,13 +25,13 @@ import tv.own.owntv.core.customize.moveBlock
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.placePinned
+import tv.own.owntv.core.database.SingleSource
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ContentOrderDao
 import tv.own.owntv.core.database.entity.ContentOrderEntity
 import tv.own.owntv.core.database.dao.CustomCategoryDao
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
+import tv.own.owntv.core.repository.BuiltInSource
 import tv.own.owntv.core.settings.SettingsRepository
 
 /** One category row in the Customize screen (hidden rows stay visible here, marked, for unhiding).
@@ -77,18 +77,6 @@ class CustomizeViewModel(
      *  pre-move order. */
     private val moveMutex = Mutex()
 
-    private data class Ctx(val sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
-        fun sourceIdsFor(type: MediaType): List<Long> = ActiveProfileSources(sources).sourceIdsFor(type)
-    }
-
-    // Observe the sources reactively so a catalog change refreshes the customize lists
-    // immediately. Goes through activeProfileSources (like the Browse screens). Per-section Off
-    // flags also hide that source's categories for the selected section.
-    private val ctx: StateFlow<Ctx> = activeProfileSources()
-        .map { aps -> Ctx(aps.sources) }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(emptyList()))
-
     /** The category lock PIN ([pin] null when none is set); [loaded]=false while DataStore is still read. */
     data class PinLock(val loaded: Boolean = false, val pin: String? = null)
 
@@ -119,10 +107,7 @@ class CustomizeViewModel(
     }
 
     /** The channel categories, in their customized order, including hidden ones. */
-    val rows: StateFlow<List<CustomizeCatRow>> = combine(ctx, _visibilityFilter) { c, filter ->
-        c to filter
-    }.flatMapLatest { (c, filter) ->
-            val sourceIds = c.sourceIdsFor(_section)
+    val rows: StateFlow<List<CustomizeCatRow>> = _visibilityFilter.flatMapLatest { filter ->
             combine(
                 categoryDao.observe(),
                 customize.observe(_section),
@@ -206,14 +191,11 @@ class CustomizeViewModel(
      *  custom combined category — the items screen then pages the membership join. */
     data class ItemsCtx(val categoryId: Long?, val mediaType: MediaType, val sourceIds: List<Long>)
 
-    fun ctxForItems(): ItemsCtx {
-        val c = ctx.value
-        return ItemsCtx(
-            categoryId = _selectedCategory.value?.categoryId,
-            mediaType = _section,
-            sourceIds = c.sourceIdsFor(_section),
-        )
-    }
+    fun ctxForItems(): ItemsCtx = ItemsCtx(
+        categoryId = _selectedCategory.value?.categoryId,
+        mediaType = _section,
+        sourceIds = listOf(SingleSource.id),
+    )
 
     // --- custom combined categories ---
 
@@ -245,11 +227,8 @@ class CustomizeViewModel(
         }
     }
 
-    /** The source [restoreSectionDefaults] will reset — the confirmation names it. With the
-     *  single built-in source that is its own name; null while nothing is loaded. */
-    val restorePlaylistName: StateFlow<String?> = ctx
-        .map { c -> c.sources.singleOrNull()?.name }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** The source [restoreSectionDefaults] will reset — the confirmation names it. */
+    val restorePlaylistName: StateFlow<String?> = MutableStateFlow(BuiltInSource.NAME)
 
     /**
      * Puts the playlists this section is showing (the top-right choice) back to what they provide: their hidden categories
@@ -263,7 +242,7 @@ class CustomizeViewModel(
     fun restoreSectionDefaults() {
         viewModelScope.launchGuarded {
             val type = _section
-            val ids = ctx.value.sourceIdsFor(type).toSet()
+            val ids = setOf(SingleSource.id)
             fun mine(key: String) = key.substringBefore(':').toLongOrNull() in ids
             contentOrderDao.observeContextKeys().first()
                 .filter { it != ContentOrderEntity.FAV_CONTEXT && mine(it) }

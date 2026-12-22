@@ -1,6 +1,5 @@
 package tv.own.myowntv.ui.stage
 
-import tv.own.owntv.core.ui.stage.PlaylistMark
 import tv.own.myowntv.ui.theme.stageTone
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -488,30 +487,6 @@ fun StageTag(text: String, onAccent: Color? = null, tint: Color? = null) {
             .padding(horizontal = 7.mpx, vertical = 3.mpx),
     )
 }
-
-/** `.pm`: which playlist a row comes from, outlined in that playlist's colour (see [PlaylistMark]). */
-@Composable
-fun StagePlaylistMark(mark: PlaylistMark) {
-    val shape = RoundedCornerShape(7.mpx)
-    val color = mark.shownColor
-    Box(
-        Modifier
-            .height(22.mpx)
-            .defaultMinSize(minWidth = 30.mpx)
-            .drawBehind { drawInnerRing(color, 1.5f * 1.mpx.toPx(), 7.mpx.toPx()) }
-            .clip(shape)
-            .padding(horizontal = 6.mpx),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(mark.text, style = stageText(12, 800, 0.04.em), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** The mark's colour as shown: the pastel marks are darkened in light (`.mine.light .pm`, brightness .72) to read on white. */
-val PlaylistMark.shownColor: Color
-    @Composable
-    @androidx.compose.runtime.ReadOnlyComposable
-    get() = if (LocalStagePalette.current.isLight) Color(color.red * 0.72f, color.green * 0.72f, color.blue * 0.72f, color.alpha) else color
 
 // ---------------------------------------------------------------------------------------------
 // Rows, menus, sheets

@@ -133,7 +133,6 @@
     <string name="player_stream_preroll_off">папярэдняе буферызаванне адключана</string>
     <string name="player_stream_depth">глыбіня <xliff:g id="seconds">%1$s</xliff:g> сек.</string>
     <string name="player_stream_readahead">апярэджваючае чытанне <xliff:g id="seconds">%1$s</xliff:g> сек.</string>
-    <string name="player_stream_playlist_override">перазначэнне плейлістам</string>
     <string name="player_error_hardware_format">Апаратны відэадэкодэр гэтага тэлевізара не можа дэкадаваць <xliff:g id="resolution">%1$s</xliff:g> <xliff:g id="codec">%2$s</xliff:g>. З файлам усё ў парадку, але тэлевізар не можа прайграць гэты фармат у такім разрозненні.</string>
     <string name="player_report_saved">Справаздача пра паток захавана ў журнале прайгравання</string>
     <string name="player_frame_rate_prompt_title">На гэтым канале магчымы рыўкі малюнка</string>

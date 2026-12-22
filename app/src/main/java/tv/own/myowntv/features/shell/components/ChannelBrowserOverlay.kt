@@ -42,7 +42,6 @@ import tv.own.myowntv.features.live.LiveRailItem
 import tv.own.myowntv.features.live.liveCategoryEntries
 import tv.own.myowntv.features.settings.SettingsViewModel
 import tv.own.myowntv.ui.components.chNavPaging
-import tv.own.myowntv.ui.stage.PlaylistMark
 import tv.own.myowntv.ui.theme.gradientWash
 import tv.own.myowntv.ui.theme.mpx
 
@@ -76,7 +75,6 @@ fun ChannelBrowserOverlay(
     nowProgrammes: Map<String, XtEpgEntry> = emptyMap(),
     nowPlaying: Map<String, String> = emptyMap(),
     favoriteIds: Set<String> = emptySet(),
-    playlistMarks: Map<String, PlaylistMark> = emptyMap(),
     showNumbers: Boolean = true,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -162,7 +160,6 @@ fun ChannelBrowserOverlay(
                 nowProgrammes = nowProgrammes,
                 nowPlaying = nowPlaying,
                 favoriteIds = favoriteIds,
-                playlistMarks = playlistMarks,
                 title = channelsTitle,
                 showNumbers = showNumbers,
                 focusTarget = channelFocus,

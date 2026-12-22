@@ -104,7 +104,6 @@ fun MyOwnTVShell(
     onSetZoom: (Int) -> Unit,
     fontCustomization: tv.own.owntv.core.theme.FontCustomization,
     onSetFontCustomization: (tv.own.owntv.core.theme.FontCustomization) -> Unit,
-    sourceSummary: String?,
     weatherInfo: tv.own.owntv.core.weather.WeatherInfo? = null,
     weatherFahrenheit: Boolean = false,
     pendingDeepLink: LauncherDeepLink?,
@@ -115,8 +114,6 @@ fun MyOwnTVShell(
     // Called once the app's start-up choice has been applied; the splash waits for it.
     onStartupSettled: () -> Unit = {},
 ) {
-    val noSourceLabel = stringResource(R.string.shell_no_source)
-
     val scope = rememberCoroutineScope()
     val sidebarFocus = remember { FocusRequester() }
     // When focus was last sent to the rail on purpose: ◀ / ▶ from the content, or the app itself
@@ -653,10 +650,6 @@ fun MyOwnTVShell(
         when (action) {
             RemoteShortcutAction.OPEN_HOME -> openShortcutSection(MainSection.HOME)
             RemoteShortcutAction.OPEN_LIVE_TV -> openShortcutSection(MainSection.LIVE_TV)
-            // The VOD sections are gone; a shortcut still bound to one does nothing until the core
-            // enum sheds these entries (wave 2).
-            RemoteShortcutAction.OPEN_MOVIES, RemoteShortcutAction.OPEN_SERIES, RemoteShortcutAction.OPEN_DOWNLOADS -> Unit
-            RemoteShortcutAction.OPEN_PLAYLIST_SWITCHER -> Unit
             RemoteShortcutAction.OPEN_GUIDE -> openShortcutSection(MainSection.EPG)
             RemoteShortcutAction.OPEN_SEARCH -> openShortcutSection(MainSection.SEARCH)
             RemoteShortcutAction.OPEN_SETTINGS -> openShortcutSection(MainSection.SETTINGS)
@@ -1138,7 +1131,6 @@ fun MyOwnTVShell(
                 weatherInfo = weatherInfo,
                 weatherFahrenheit = weatherFahrenheit,
                 clockColors = clockColors,
-                playlistDownFocusRequester = homeFirstRowFocus.takeIf { selectedSection == MainSection.HOME },
                 modifier = Modifier.align(Alignment.TopEnd).onFocusChanged { clusterFocused = it.hasFocus }.focusGroup(),
             )
             tv.own.myowntv.features.shell.components.StageRail(

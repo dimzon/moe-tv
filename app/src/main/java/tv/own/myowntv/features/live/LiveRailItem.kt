@@ -10,9 +10,6 @@ data class LiveRailItem(
     val key: LiveKey,
     val title: String? = null,
     val icon: MyOwnTVIcon? = null,
-    val providerName: String? = null,
-    /** The playlist a folder belongs to: its mark in the Movies / Series category list. */
-    val sourceId: Long? = null,
     /** Behind the Customize PIN (it shows a lock); [sealed] while this session has not opened it. */
     val locked: Boolean = false,
     val sealed: Boolean = false,

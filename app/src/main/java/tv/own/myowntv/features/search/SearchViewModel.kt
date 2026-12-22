@@ -22,8 +22,6 @@ import tv.own.owntv.core.content.SearchIntent
 import tv.own.owntv.core.content.SearchKind
 import tv.own.owntv.core.content.SearchReader
 import tv.own.owntv.core.content.SearchResults
-import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
 
 /**
@@ -40,13 +38,6 @@ class SearchViewModel(
     private val settings: SettingsRepository,
     private val searchReader: SearchReader,
 ) : ViewModel() {
-
-    // Observe the sources reactively so adding/removing a playlist refreshes Search
-    // immediately (was read once at startup, so a new playlist showed nothing until app restart).
-    // Per-section Off flags split the id sets so an Off section never surfaces in results.
-    private val ctx: StateFlow<ActiveProfileSources> = activeProfileSources()
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ActiveProfileSources(emptyList()))
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -90,14 +81,14 @@ class SearchViewModel(
     }
 
     /** Curated results for the active empty-state intent (bounded; reuses favourites/history queries). */
-    val curatedResults: StateFlow<SearchResults> = combine(_intent, ctx) { i, c -> i to c }
-        .flatMapLatest { (i, c) ->
+    val curatedResults: StateFlow<SearchResults> = _intent
+        .flatMapLatest { i ->
             if (i == null) flowOf(SearchResults())
-            else flowOf(searchReader.curated(c, i))
+            else flowOf(searchReader.curated(i))
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
 
-    private suspend fun search(q: String): SearchResults = searchReader.search(ctx.value, q)
+    private suspend fun search(q: String): SearchResults = searchReader.search(q)
 
     // --- Stage page ---
 

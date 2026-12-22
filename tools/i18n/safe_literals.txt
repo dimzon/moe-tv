@@ -113,7 +113,7 @@
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	remove_from_category
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	remove_history
 1	preference-key	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	rename
-2	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	·
+1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	·
 1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	▶
 1	technical	app/src/main/java/tv/own/myowntv/features/live/LiveScreen.kt	◀
 3	empty	app/src/main/java/tv/own/myowntv/features/live/LiveStage.kt	\0
@@ -1298,7 +1298,6 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/reminder/ReminderReceivers.kt	tv.own.owntv.core.action.REMINDER_DUE
 1	log	app/src/main/java/tv/own/owntv/core/reminder/ReminderScheduler.kt	ReminderScheduler
 1	log	app/src/main/java/tv/own/owntv/core/reminder/ReminderScheduler.kt	could not arm reminder alarm id=$id: ${it.message}
-1	compiler	app/src/main/java/tv/own/owntv/core/repository/ActiveSources.kt	UNUSED_PARAMETER
 1	technical	app/src/main/java/tv/own/owntv/core/repository/BuiltInSource.kt	RuTube
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync incomplete: failedChannels=${summary.failedChannels},
 1	log	app/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	failedWrites=${summary.failedWrites}, failedSeed=${summary.failedSeed}
@@ -1950,10 +1949,6 @@
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	syncLocked channelId=$channelId pinned=${ordered.size}
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	syncLocked: no launcher channel available
 1	log	app/src/main/java/tv/own/owntv/core/tv/TvHomePublisher.kt	toggle pin skipped: already at $MAX_PINNED channels
-1	empty	app/src/main/java/tv/own/owntv/core/ui/stage/PlaylistMark.kt	\0
-1	technical	app/src/main/java/tv/own/owntv/core/ui/stage/PlaylistMark.kt	IPTV
-1	technical	app/src/main/java/tv/own/owntv/core/ui/stage/PlaylistMark.kt	TV
-1	regex	app/src/main/java/tv/own/owntv/core/ui/stage/PlaylistMark.kt	[^\\p{L}\\p{N}]+
 1	technical	app/src/main/java/tv/own/owntv/core/ui/stage/StageGlyph.kt	M11 19 3 12l8-7zM21 19l-8-7 8-7z
 1	technical	app/src/main/java/tv/own/owntv/core/ui/stage/StageGlyph.kt	M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z
 1	technical	app/src/main/java/tv/own/owntv/core/ui/stage/StageGlyph.kt	M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3

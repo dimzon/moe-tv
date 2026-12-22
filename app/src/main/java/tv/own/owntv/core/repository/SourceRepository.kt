@@ -2,12 +2,9 @@ package tv.own.owntv.core.repository
 
 import android.os.SystemClock
 import android.util.Log
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.flow.map
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.sync.ImportStage
@@ -16,8 +13,8 @@ import tv.own.owntv.core.sync.SyncManager
 import tv.own.owntv.core.sync.SyncResult
 
 /**
- * Adds sources (global — the app has no profiles) and runs imports. The setup wizard and the
- * playlist screen drive this; the actual parsing/inserting lives in [SyncManager].
+ * Runs catalogue syncs against the single built-in RuTube source; parsing/inserting lives in
+ * [SyncManager]. Also supplies the one-shot settings-backed source snapshot for workers and the importer.
  */
 class SourceRepository(
     private val settings: SettingsRepository,
@@ -26,22 +23,9 @@ class SourceRepository(
     private val channelDao: tv.own.owntv.core.database.dao.ChannelDao,
     private val categoryDao: tv.own.owntv.core.database.dao.CategoryDao,
 ) {
-    /**
-     * The one built-in source as a DTO snapshot: hardcoded identity plus the current Settings
-     * values. A Flow because those settings are user-editable; it always emits exactly one element.
-     */
-    fun observeSources(): Flow<List<SourceEntity>> = settings.sourcePreferences
-        .map { listOf(BuiltInSource.snapshot(it)) }
-        .distinctUntilChanged()
-
-    /** One-shot [observeSources] for imperative paths (workers, the importer, AutoRefresh). */
+    /** One-shot snapshot for imperative paths (workers, the importer, AutoRefresh). */
     suspend fun currentSource(): SourceEntity =
         BuiltInSource.snapshot(settings.sourcePreferences.first())
-
-    /** The wizard's "attach the built-in source": now just the identity DTO. */
-    suspend fun ensureRutube(): SourceEntity = currentSource()
-
-    suspend fun rutubeSource(): SourceEntity = currentSource()
 
     /**
      * Wipe the imported catalog (channels + their categories) but keep user data. Used when a

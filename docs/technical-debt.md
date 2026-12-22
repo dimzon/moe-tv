@@ -32,12 +32,11 @@
 
 ## Код, оставшийся от мультиисточниковой эпохи
 
-8. **`ActiveProfileSources` / `activeProfileSources()`** — теперь всегда список из одного DTO;
-   имя и форма остались от профилей/плейлистов. *Закрыть:* заменить на прямое чтение
-   `BuiltInSource` в вызывающих экранах.
-9. **`SourceRepository.observeSources()` возвращает `List<SourceEntity>` из одного элемента**, а
-   `currentSource()` собирает DTO из `sourcePreferences`. *Закрыть:* вместе с п.8 — один
-   `Flow<SourceEntity>` без списка.
+8. ~~**`ActiveProfileSources` / `activeProfileSources()`**~~ — закрыто: обёртка удалена, экраны и
+   `SearchReader` читают `SingleSource.id` или `BuiltInSource` напрямую.
+9. ~~**`SourceRepository.observeSources()` возвращал `List<SourceEntity>` из одного элемента**~~ —
+   закрыто: list-flow удалён, остался один `currentSource()` — одноразовый snapshot для воркеров
+   и импортёра.
 10. **UI «переопределений для плейлиста»** (пре-буфер, задержка, «give up after», чистка имён):
     строки остались, но пишут глобальные настройки, а DTO отдаёт sentinel «follow global», когда
     значение равно дефолту. Поведение корректное, но строки дублируют глобальные. *Закрыть:*

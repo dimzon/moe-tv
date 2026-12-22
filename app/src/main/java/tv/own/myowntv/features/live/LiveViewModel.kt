@@ -58,6 +58,7 @@ import tv.own.owntv.core.categorylock.whileAllSealed
 import tv.own.owntv.core.customize.CategoryMove
 import tv.own.owntv.core.customize.CategoryRailEditor
 import tv.own.owntv.core.customize.railCategories
+import tv.own.owntv.core.database.SingleSource
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ContentOrderDao
@@ -72,7 +73,6 @@ import tv.own.owntv.core.database.entity.WatchHistoryEntity
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.core.util.throttleLatest
 import tv.own.owntv.core.parser.XtEpgEntry
-import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.myowntv.ui.components.MyOwnTVIcon
 import tv.own.owntv.core.live.LiveKey
@@ -166,28 +166,9 @@ class LiveViewModel(
     private fun channelNumberLabel(channel: ChannelEntity): String? =
         channel.number?.takeIf { showChannelNumbers.value }?.let { "#$it" }
 
-    private data class Ctx(
-        val sourceIds: List<Long>,
-        val sourceNames: Map<Long, String>,
-    )
+    private data class Ctx(val sourceIds: List<Long>)
 
-    // Observe the sources REACTIVELY so adding/removing a playlist refreshes Live TV
-    // immediately (it used to be read once at startup, so a new playlist showed nothing until restart).
-    // Full sources by id — lets the synchronous play() paths tell a source whose URL still has to
-    // be resolved at play time from one whose final URL is already stored, without a DB round-trip.
-    private var sourceById: Map<Long, tv.own.owntv.core.database.entity.SourceEntity> = emptyMap()
-
-    private val ctx: StateFlow<Ctx> = activeProfileSources()
-        .map { aps ->
-            sourceById = aps.sources.associateBy { it.id }
-            val liveIds = aps.liveSourceIds
-            Ctx(
-                liveIds,
-                aps.sources.filter { it.id in liveIds }.associate { it.id to it.name },
-            )
-        }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(emptyList(), emptyMap()))
+    private val ctx: StateFlow<Ctx> = MutableStateFlow(Ctx(listOf(SingleSource.id)))
 
     private val folderContextKeys: StateFlow<Map<Long, String>> = ctx
         .flatMapLatest { c ->
@@ -539,7 +520,6 @@ class LiveViewModel(
     fun enterCategoryMoveMode(key: LiveKey) {
         if (key !is LiveKey.Folder && key !is LiveKey.Custom) return
         viewModelScope.launch {
-            val c = ctx.value
             _categoryMoveState.value = categoryEditor.beginMove(
                 type = MediaType.LIVE,
                 alphabetical = sortMode.value == SettingsRepository.SortMode.ALPHA,
@@ -566,9 +546,6 @@ class LiveViewModel(
     fun cancelCategoryMove() {
         _categoryMoveState.value = null
     }
-
-    /** The playlist's name, for the channel menu's "category · playlist" line. */
-    fun sourceNameOf(sourceId: Long): String? = sourceById[sourceId]?.name
 
     /** List view or Guide view: what Live TV shows, and so what it opens in next time. */
     val liveView: StateFlow<SettingsRepository.LiveView> = settings.liveView
@@ -823,8 +800,6 @@ class LiveViewModel(
             settings = settings,
             resolver = streamUrlResolver,
             label = ::channelNumberLabel,
-            // The warm playlist map, so a preview on a focus step never waits on the database.
-            sourceLookup = { id -> sourceById[id] },
         ),
     )
 
@@ -873,9 +848,8 @@ class LiveViewModel(
         _multiviewSelection.value = emptyList()
     }
 
-    /** The source a channel came from, so a caller can ask what it allows (Multiview's tile budget). */
-    fun sourceOf(channel: ChannelEntity): SourceEntity? =
-        sourceById[channel.sourceId] ?: tv.own.owntv.core.repository.BuiltInSource.current
+    /** The built-in source a channel came from, so a caller can ask what it allows (Multiview's tile budget). */
+    fun sourceOf(channel: ChannelEntity): SourceEntity? = tv.own.owntv.core.repository.BuiltInSource.current
 
     /**
      * Tune [channel] into a Multiview tile's own engine.
@@ -1018,9 +992,7 @@ class LiveViewModel(
     /** A built-in rail for the in-player category sheet, bounded like every zap list and with the hide /
      *  rename treatment the browsing lists get. */
     private suspend fun channelsInRail(key: LiveKey): List<ChannelEntity> {
-        val c = ctx.value
         if (key == LiveKey.History) return historyChannels(ZAP_LIST_LIMIT).map { it.channel }
-        val sources = c.sourceIds.ifEmpty { listOf(-1L) }
         val raw = withContext(Dispatchers.IO) {
             when (key) {
                 LiveKey.Favorites -> channelDao.snapshotFavoritesManual(ContentOrderEntity.FAV_CONTEXT, ZAP_LIST_LIMIT)
@@ -1036,7 +1008,6 @@ class LiveViewModel(
 
     /** One custom category in its rail order, with the hide/rename treatment the Live list gives it. */
     private suspend fun channelsInCustom(key: LiveKey.Custom): List<ChannelEntity> {
-        val c = ctx.value
         val cs = custResolved.value ?: return emptyList()
         return withContext(Dispatchers.IO) {
             customCategoryDao.snapshotChannels(key.id, sortMode.value == SettingsRepository.SortMode.ALPHA, ZAP_LIST_LIMIT)
@@ -1516,9 +1487,6 @@ class LiveViewModel(
         live.launch { playChannel(channel) }
     }
 
-    private fun getSource(sourceId: Long): tv.own.owntv.core.database.entity.SourceEntity =
-        sourceById[sourceId] ?: tv.own.owntv.core.repository.BuiltInSource.current
-
     /** Internal playback: the canonical ExoPlayer / history side-effects for a
      *  channel. Direct-tune's background rebuild path calls this without cancelling the rebuild
      *  so the in-flight rebuild it owns isn't killed by its own play. */
@@ -1530,7 +1498,7 @@ class LiveViewModel(
         tuned(channel)
         // Core routes it (the learned panel refusal, the playlist, the setting), arms the
         // ladder and starts the engine.
-        live.start(channel, getSource(channel.sourceId))
+        live.start(channel, tv.own.owntv.core.repository.BuiltInSource.current)
         recordLiveHistory(channel)
     }
 

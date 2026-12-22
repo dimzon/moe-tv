@@ -8,6 +8,7 @@ import kotlin.math.abs
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.SectionCustomizations
+import tv.own.owntv.core.database.SingleSource
 import tv.own.owntv.core.database.dao.CategoryDao
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ChannelSearchResult
@@ -20,7 +21,6 @@ import tv.own.owntv.core.epg.EpgDedupe
 import tv.own.owntv.core.epg.EpgShift
 import tv.own.owntv.core.live.epgKeyOf
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.repository.ActiveProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
 
 /** Combined results of a global query (each list bounded). Live-only. */
@@ -79,31 +79,25 @@ class SearchReader(
 
     /**
      * Results for a typed query, already filtered and renamed.
-     *
-     * [sources] is the set of active playlists, so a section switched Off never surfaces.
-     * Returns nothing at all when there are no sources — there is nothing to search.
      */
     suspend fun search(
-        sources: ActiveProfileSources,
         query: String,
         limit: Int = MATCH_LIMIT,
     ): SearchResults {
-        if (!sources.hasAny) return SearchResults()
         // A malformed database file or a closed connection must cost the user one empty search,
         // not the whole app (the 1.15 crash was a SELECT in searchTitles killing the main thread).
-        return guardedRead { searchOrThrow(sources, query, limit) } ?: SearchResults()
+        return guardedRead { searchOrThrow(query, limit) } ?: SearchResults()
     }
 
     private suspend fun searchOrThrow(
-        sources: ActiveProfileSources,
         query: String,
         limit: Int,
     ): SearchResults {
         val fts = ftsQuery(query)
         val custLive = customize.observeVisible(MediaType.LIVE).first()
-        val hiddenLiveCats = hiddenCategoryIds(sources.liveSourceIds, MediaType.LIVE, custLive)
+        val hiddenLiveCats = hiddenCategoryIds(custLive)
         return SearchResults(
-            channels = if (sources.liveSourceIds.isEmpty()) emptyList() else
+            channels =
                 (
                     if (fts != null) channelDao.searchListDetailedFts(fts, limit)
                     else channelDao.searchListDetailed(query, limit)
@@ -116,8 +110,7 @@ class SearchReader(
                         custLive.itemNames[CustomizeKeys.channel(row.channel)]
                             ?.let { row.copy(channel = row.channel.copy(name = it)) } ?: row
                     },
-            programmes = if (sources.liveSourceIds.isEmpty()) emptyList() else
-                programmes(query.trim(), sources.liveSourceIds, custLive, hiddenLiveCats),
+            programmes = programmes(query.trim(), custLive, hiddenLiveCats),
         )
     }
 
@@ -131,7 +124,6 @@ class SearchReader(
      */
     private suspend fun programmes(
         query: String,
-        liveSourceIds: List<Long>,
         cust: SectionCustomizations,
         hiddenCats: Set<Long>,
     ): List<ProgrammeSearchResult> {
@@ -155,7 +147,7 @@ class SearchReader(
         return candidates
             .distinctBy { it.id }
             .filter { CustomizeKeys.channel(it) !in cust.hiddenItems && tv.own.owntv.core.database.ChannelMembership.visible(it, hiddenCats) }
-            .sortedWith(compareBy({ liveSourceIds.indexOf(it.sourceId) }, { it.sortOrder }))
+            .sortedBy { it.sortOrder }
             .flatMap { ch ->
                 val key = epgKeyOf(ch) ?: return@flatMap emptyList()
                 val shift = EpgShift.minutesFor(cust, ch, globalShift)
@@ -172,16 +164,11 @@ class SearchReader(
 
     /** One of the curated lists shown before anything is typed. Bounded, and already source-filtered. */
     suspend fun curated(
-        sources: ActiveProfileSources,
         intent: SearchIntent,
         limit: Int = LIMIT,
-    ): SearchResults {
-        if (!sources.hasAny) return SearchResults()
-        return guardedRead { curatedOrThrow(sources, intent, limit) } ?: SearchResults()
-    }
+    ): SearchResults = guardedRead { curatedOrThrow(intent, limit) } ?: SearchResults()
 
     private suspend fun curatedOrThrow(
-        sources: ActiveProfileSources,
         intent: SearchIntent,
         limit: Int,
     ): SearchResults {
@@ -190,24 +177,20 @@ class SearchReader(
         return when (intent) {
             SearchIntent.CONTINUE -> SearchResults(
                 channels = channelDao.recentlyWatched(limit).first()
-                    .filter { isCuratedChannel(it, sources.liveSourceIds, live.sealedCategoryIds) }
+                    .filter { isCuratedChannel(it, LIVE_SOURCE_IDS, live.sealedCategoryIds) }
                     .map { ChannelSearchResult(it, null) },
             )
             SearchIntent.CHANNELS -> SearchResults(
                 channels = channelDao.favoritesListAlpha().first()
-                    .filter { isCuratedChannel(it, sources.liveSourceIds, live.sealedCategoryIds) }
+                    .filter { isCuratedChannel(it, LIVE_SOURCE_IDS, live.sealedCategoryIds) }
                     .take(limit)
                     .map { ChannelSearchResult(it, null) },
             )
         }
     }
 
-    /** DB ids of the user's hidden categories for [type] (so hidden groups drop out of search too). */
-    private suspend fun hiddenCategoryIds(
-        sourceIds: List<Long>,
-        type: MediaType,
-        cust: SectionCustomizations,
-    ): Set<Long> {
+    /** DB ids of the user's hidden categories (so hidden groups drop out of search too). */
+    private suspend fun hiddenCategoryIds(cust: SectionCustomizations): Set<Long> {
         if (cust.hiddenCategories.isEmpty()) return emptySet()
         return AdultCategoryClassifier.hiddenCategoryIds(
             categoryDao.observe().first(),
@@ -229,6 +212,8 @@ class SearchReader(
 
     companion object {
         private const val TAG = "SearchReader"
+
+        private val LIVE_SOURCE_IDS = listOf(SingleSource.id)
 
         /** How many rows of each kind a curated list returns. */
         const val LIMIT = 40
@@ -265,7 +250,3 @@ class SearchReader(
         }
     }
 }
-
-/** True when there is at least one playlist a search could look in. */
-private val ActiveProfileSources.hasAny: Boolean
-    get() = liveSourceIds.isNotEmpty()

@@ -698,18 +698,16 @@ class LiveTuneController(
 
     /**
      * The [Host] the app uses: the settings store, the source row and URL resolution through
-     * [StreamUrlResolver]. [label] is the line under the channel name (the television's "#123");
-     * [sourceLookup] lets the television read its warm playlist map.
+     * [StreamUrlResolver]. [label] is the line under the channel name (the television's "#123").
      */
     class CoreHost(
         private val context: Context,
         private val settings: SettingsRepository,
         private val resolver: StreamUrlResolver,
         private val label: (ChannelEntity) -> String? = { null },
-        private val sourceLookup: (suspend (Long) -> SourceEntity?)? = null,
     ) : Host {
         override suspend fun sourceOf(sourceId: Long): SourceEntity =
-            sourceLookup?.invoke(sourceId) ?: tv.own.owntv.core.repository.BuiltInSource.current
+            tv.own.owntv.core.repository.BuiltInSource.current
 
         override suspend fun resolve(cmd: String): String? =
             try {

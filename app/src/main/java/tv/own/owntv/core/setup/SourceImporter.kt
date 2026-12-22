@@ -92,7 +92,7 @@ class SourceImporter(
      */
     suspend fun ensureRutube() {
         runImport(requiresNetwork = true) {
-            sourceRepository.ensureRutube()
+            sourceRepository.currentSource()
         }
     }
 

@@ -26,7 +26,6 @@
     <string name="common_nav_guide">Телепрограма</string>
     <string name="common_nav_more">Більше</string>
     <string name="common_nav_settings">Налаштування</string>
-    <string name="shell_no_source">Немає джерела</string>
     <string name="shell_now_playing">Зараз відтворюється</string>
     <string name="common_number_grouped"><xliff:g id="count">%1$,d</xliff:g></string>
     <string name="common_percent"><xliff:g id="percent">%1$d</xliff:g>%%</string>

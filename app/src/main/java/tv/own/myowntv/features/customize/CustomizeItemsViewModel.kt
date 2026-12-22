@@ -39,8 +39,6 @@ import tv.own.owntv.core.customize.moveBlock
 import tv.own.owntv.core.customize.CustomizationStore
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
 
 /** One item row in the Customize items screen. */
@@ -66,15 +64,6 @@ class CustomizeItemsViewModel(
     private val customize: CustomizationStore,
     private val userDataWriter: tv.own.owntv.core.backup.UserDataWriter,
 ) : ViewModel() {
-
-    private data class Ctx(val sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
-        fun sourceIdsFor(type: MediaType): List<Long> = ActiveProfileSources(sources).sourceIdsFor(type)
-    }
-
-    private val ctx: StateFlow<Ctx> = activeProfileSources()
-        .map { aps -> Ctx(aps.sources) }
-        .distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Ctx(emptyList()))
 
     /** The category whose items are shown. Set via [open], cleared via [close]. [categoryId] is null
      *  for a user's custom combined category — its items live in the membership table. */
@@ -105,8 +94,8 @@ class CustomizeItemsViewModel(
     }
 
     /** Whether this category has manual-order rows (fast-path switch, same as LiveViewModel). */
-    private val hasOrder: StateFlow<Boolean> = combine(ctx, _catInfo) { c, ci -> c to ci }
-        .flatMapLatest { (c, ci) ->
+    private val hasOrder: StateFlow<Boolean> = _catInfo
+        .flatMapLatest { ci ->
             if (ci == null) flowOf(false)
             else contentOrderDao.observeContextKeys()
                 .map { keys -> ci.contextKey in keys }
@@ -115,15 +104,15 @@ class CustomizeItemsViewModel(
 
     /** Customizations for the current section (drives hidden state + display names of items). */
     private val customizeForItems: StateFlow<tv.own.owntv.core.customize.SectionCustomizations> =
-        combine(ctx, _catInfo) { c, ci -> c to ci }
-            .flatMapLatest { (c, ci) ->
+        _catInfo
+            .flatMapLatest { ci ->
                 if (ci == null) flowOf(tv.own.owntv.core.customize.SectionCustomizations())
                 else customize.observe(ci.mediaType)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), tv.own.owntv.core.customize.SectionCustomizations())
 
     /** Category display name (from customizations, or the provider name stored on the category). */
-    val categoryName: StateFlow<String> = combine(ctx, _catInfo, customizeForItems) { c, ci, cust ->
+    val categoryName: StateFlow<String> = combine(_catInfo, customizeForItems) { ci, cust ->
         if (ci == null) ""
         else cust.categoryNames[ci.contextKey] ?: "" // will be set from outside (the row's displayName)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
@@ -361,9 +350,9 @@ class CustomizeItemsViewModel(
 
     /** The user's custom categories (with member counts) minus THIS category — the "Move to…"
      *  dialog's list. A category can't contain itself. */
-    val moveTargets: StateFlow<List<MoveTarget>> = combine(ctx, _catInfo, customizeForItems) { c, ci, cust ->
-        Triple(c, ci, cust)
-    }.flatMapLatest { (c, ci, cust) ->
+    val moveTargets: StateFlow<List<MoveTarget>> = combine(_catInfo, customizeForItems) { ci, cust ->
+        ci to cust
+    }.flatMapLatest { (ci, cust) ->
         if (ci == null || cust.customCategories.isEmpty()) flowOf(emptyList())
         else {
             val targets = cust.customCategories.map { it.id }.filterNot { it == ci.contextKey }

@@ -27,8 +27,6 @@ import tv.own.owntv.core.database.entity.ContentOrderEntity
 import tv.own.owntv.core.live.GuideReader
 import tv.own.owntv.core.live.GuideSlot
 import tv.own.owntv.core.model.MediaType
-import tv.own.owntv.core.repository.ActiveProfileSources
-import tv.own.owntv.core.repository.activeProfileSources
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.sync2.Sync2Peer
 import tv.own.owntv.core.sync2.Sync2PeerStore
@@ -102,9 +100,6 @@ class MoreCountsViewModel(
     val lastUpdateCheckAt: StateFlow<Long?> = settings.lastUpdateCheckAt
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val ctx: StateFlow<ActiveProfileSources> = activeProfileSources()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActiveProfileSources(emptyList()))
-
     val favorites: StateFlow<TypeCounts> = counts(favorites = true)
     val history: StateFlow<TypeCounts> = counts(favorites = false)
 
@@ -116,12 +111,12 @@ class MoreCountsViewModel(
         combine(LISTED.map { t -> customize.observeVisible(t).map { t to it } }) { it.toMap() }
 
     /** Rebuilt whenever the favourite counts change, so starring or removing shows at once. */
-    val favouriteLists: StateFlow<FavouriteLists> = combine(ctx, favorites, reload, visible) { c, _, _, v -> c to v }
-        .flatMapLatest { (c, v) -> flow { emit(loadFavourites(c, Sealed(v))) } }
+    val favouriteLists: StateFlow<FavouriteLists> = combine(favorites, reload, visible) { _, _, v -> v }
+        .flatMapLatest { v -> flow { emit(loadFavourites(Sealed(v))) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavouriteLists())
 
-    val historyLists: StateFlow<HistoryLists> = combine(ctx, history, visible) { c, _, v -> c to v }
-        .flatMapLatest { (c, v) -> flow { emit(loadHistory(c, Sealed(v))) } }
+    val historyLists: StateFlow<HistoryLists> = combine(history, visible) { _, v -> v }
+        .flatMapLatest { v -> flow { emit(loadHistory(Sealed(v))) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryLists())
 
     private class Sealed(private val visible: Map<MediaType, SectionCustomizations>) {
@@ -131,15 +126,13 @@ class MoreCountsViewModel(
     private val _move = MutableStateFlow<FavouriteMove?>(null)
     val move: StateFlow<FavouriteMove?> = _move.asStateFlow()
 
-    private fun ids(c: ActiveProfileSources, type: MediaType) = c.sourceIdsFor(type).ifEmpty { listOf(-1L) }
-
     /** A channel is sealed only when every one of its categories is (M:N). Null/empty membership → not sealed. */
     private fun sealedAllCats(sealed: Sealed, type: MediaType, channel: tv.own.owntv.core.database.entity.ChannelEntity): Boolean {
         val cats = tv.own.owntv.core.database.ChannelMembership.catsOf(channel) ?: return false
         return cats.isNotEmpty() && cats.all { sealed.holds(type, it) }
     }
 
-    private suspend fun loadFavourites(c: ActiveProfileSources, sealed: Sealed): FavouriteLists {
+    private suspend fun loadFavourites(sealed: Sealed): FavouriteLists {
         val key = ContentOrderEntity.FAV_CONTEXT
         val live = channelDao.snapshotFavoritesManual(key, LIST_LIMIT)
             .filterNot { sealedAllCats(sealed, MediaType.LIVE, it) }
@@ -155,7 +148,7 @@ class MoreCountsViewModel(
         return FavouriteLists(live = live, onNow = onNow, now = now)
     }
 
-    private suspend fun loadHistory(c: ActiveProfileSources, sealed: Sealed): HistoryLists {
+    private suspend fun loadHistory(sealed: Sealed): HistoryLists {
         val live = channelDao.recentlyWatchedWithTimestamp(LIST_LIMIT).first()
             .filterNot { sealedAllCats(sealed, MediaType.LIVE, it.channel) }.map {
             HistoryEntry(it.channel.id, it.channel.name, it.channel, it.watchedAt)
@@ -205,17 +198,16 @@ class MoreCountsViewModel(
 
     fun cancelMove() { _move.value = null }
 
-    private fun counts(favorites: Boolean): StateFlow<TypeCounts> = ctx
-        .flatMapLatest { c ->
-            // What a locked category holds leaves the counts too, so they agree with the lists.
-            fun count(type: MediaType, all: () -> Flow<Int>, excluding: (List<Long>) -> Flow<Int>) =
-                lockAwareCount(customize.sealedCategoryIds(type), { all() }) { excluding(it) }
-            (
-                if (favorites) count(MediaType.LIVE, channelDao::countFavorites, channelDao::countFavoritesExcluding)
-                else count(MediaType.LIVE, channelDao::countHistory, channelDao::countHistoryExcluding)
-            ).map { TypeCounts(it) }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TypeCounts())
+    private fun counts(favorites: Boolean): StateFlow<TypeCounts> {
+        // What a locked category holds leaves the counts too, so they agree with the lists.
+        fun count(type: MediaType, all: () -> Flow<Int>, excluding: (List<Long>) -> Flow<Int>) =
+            lockAwareCount(customize.sealedCategoryIds(type), { all() }) { excluding(it) }
+        return (
+            if (favorites) count(MediaType.LIVE, channelDao::countFavorites, channelDao::countFavoritesExcluding)
+            else count(MediaType.LIVE, channelDao::countHistory, channelDao::countHistoryExcluding)
+        ).map { TypeCounts(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TypeCounts())
+    }
 
     private companion object {
         /** Enough for any real list, bounded so a runaway history cannot load the whole catalogue. */

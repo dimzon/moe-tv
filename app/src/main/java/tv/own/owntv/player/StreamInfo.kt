@@ -65,7 +65,6 @@ sealed interface StreamInfoValue {
         val prerollSeconds: Double? = null,
         val depthSeconds: Double? = null,
         val readaheadSeconds: Double? = null,
-        val playlistOverride: Boolean = false,
     ) : StreamInfoValue
     /** Only for genuinely unknown technical/provider text; fixed OwnTV prose must not use this. */
     data class Raw(val text: String) : StreamInfoValue
@@ -191,7 +190,6 @@ fun StreamInfoValue.displayText(res: Resources): String {
             )
             depthSeconds?.let { add(res.getString(R.string.player_stream_depth, number(it))) }
             readaheadSeconds?.let { add(res.getString(R.string.player_stream_readahead, number(it))) }
-            if (playlistOverride) add(res.getString(R.string.player_stream_playlist_override))
         }.joinToString(separator)
         is StreamInfoValue.Raw -> text
     }

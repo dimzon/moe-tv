@@ -52,7 +52,6 @@
 1	app/src/main/java/tv/own/myowntv/features/shell/components/SettingsScreen.kt	dimzon.github.io/moe-tv-site
 1	app/src/main/java/tv/own/myowntv/features/shell/components/SettingsScreen.kt	github.com/dimzon/moe-tv-site
 1	app/src/main/java/tv/own/myowntv/features/shell/components/SettingsScreen.kt	group_guide
-1	app/src/main/java/tv/own/myowntv/features/shell/components/StageStatus.kt	\0
 1	app/src/main/java/tv/own/myowntv/player/PlayerHud.kt	\0
 1	app/src/main/java/tv/own/myowntv/player/PlayerHud.kt	ExoPlayer
 1	app/src/main/java/tv/own/myowntv/ui/components/ColorPicker.kt	#%06X

@@ -26,7 +26,6 @@
     <string name="common_nav_guide">Тэлепрограма</string>
     <string name="common_nav_more">Яшчэ</string>
     <string name="common_nav_settings">Налады</string>
-    <string name="shell_no_source">Няма крыніцы</string>
     <string name="shell_now_playing">Зараз прайграваецца</string>
     <string name="common_number_grouped"><xliff:g id="count">%1$,d</xliff:g></string>
     <string name="common_percent"><xliff:g id="percent">%1$d</xliff:g>%%</string>

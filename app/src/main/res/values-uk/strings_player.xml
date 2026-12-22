@@ -133,7 +133,6 @@
     <string name="player_stream_preroll_off">передбуферизація вимкнена</string>
     <string name="player_stream_depth">глибина <xliff:g id="seconds">%1$s</xliff:g> сек.</string>
     <string name="player_stream_readahead">випереджальне читання <xliff:g id="seconds">%1$s</xliff:g> сек.</string>
-    <string name="player_stream_playlist_override">перевизначення плейлистом</string>
     <string name="player_error_hardware_format">Апаратний відеодекодер цього телевізора не може декодувати <xliff:g id="resolution">%1$s</xliff:g> <xliff:g id="codec">%2$s</xliff:g>. Із файлом усе гаразд, але телевізор не може відтворити цей формат у такій роздільній здатності.</string>
     <string name="player_report_saved">Звіт про потік збережено в журналі відтворення</string>
     <string name="player_frame_rate_prompt_title">На цьому каналі можливі ривки зображення</string>

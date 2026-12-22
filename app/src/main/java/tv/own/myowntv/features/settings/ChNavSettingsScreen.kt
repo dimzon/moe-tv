@@ -214,14 +214,7 @@ fun ChNavSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             onDismiss = { dialog = ChNavDialog.NONE },
         )
         ChNavDialog.ACTION -> pendingBinding?.let { binding ->
-            // The VOD destinations are gone, so their actions are never offered — only a binding
-            // saved before wave 2 can still name one.
-            val liveActions = RemoteShortcutAction.entries.filterNot {
-                it == RemoteShortcutAction.OPEN_MOVIES ||
-                    it == RemoteShortcutAction.OPEN_SERIES ||
-                    it == RemoteShortcutAction.OPEN_DOWNLOADS
-            }
-            val actionOptions = liveActions.map { it.name to remoteActionLabel(it) }
+            val actionOptions = RemoteShortcutAction.entries.map { it.name to remoteActionLabel(it) }
             PickerDialog(
                 title = stringResource(R.string.settings_remote_shortcuts_choose_action),
                 options = if (editingExisting) listOf(String() to stringResource(R.string.common_delete)) + actionOptions else actionOptions,
@@ -229,7 +222,7 @@ fun ChNavSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 searchable = true,
                 leadingIcons = buildMap {
                     if (editingExisting) put(String(), MyOwnTVIcon.CLOSE)
-                    liveActions.forEach { put(it.name, remoteActionIcon(it)) }
+                    RemoteShortcutAction.entries.forEach { put(it.name, remoteActionIcon(it)) }
                 },
                 onSelect = { value ->
                     if (value.isEmpty()) vm.removeRemoteShortcutBinding(binding.keyCode, binding.press)

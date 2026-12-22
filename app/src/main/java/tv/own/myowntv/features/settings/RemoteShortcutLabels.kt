@@ -89,13 +89,6 @@ internal fun remoteActionLabel(action: RemoteShortcutAction): String = when (act
     RemoteShortcutAction.OPEN_AUDIO_CONTROLS -> stringResource(R.string.player_tool_audio)
     RemoteShortcutAction.OPEN_ASPECT_CONTROLS -> stringResource(R.string.player_tool_aspect)
     RemoteShortcutAction.TOGGLE_PLAYBACK_INFO -> stringResource(R.string.player_tool_info)
-    // Legacy VOD destinations: never offered by the picker; shown by their stable
-    // identifier so a binding saved before wave 2 is still identifiable.
-    RemoteShortcutAction.OPEN_MOVIES,
-    RemoteShortcutAction.OPEN_SERIES,
-    RemoteShortcutAction.OPEN_DOWNLOADS,
-    RemoteShortcutAction.OPEN_PLAYLIST_SWITCHER,
-    -> action.name
 }
 
 internal fun remoteActionIcon(action: RemoteShortcutAction): MyOwnTVIcon = when (action) {
@@ -115,7 +108,4 @@ internal fun remoteActionIcon(action: RemoteShortcutAction): MyOwnTVIcon = when 
     RemoteShortcutAction.OPEN_ASPECT_CONTROLS -> MyOwnTVIcon.ASPECT
     RemoteShortcutAction.TOGGLE_PLAYBACK_INFO -> MyOwnTVIcon.INFO
     RemoteShortcutAction.PREVIOUS_CHANNEL -> MyOwnTVIcon.HISTORY
-    RemoteShortcutAction.OPEN_MOVIES -> MyOwnTVIcon.MOVIES
-    RemoteShortcutAction.OPEN_SERIES -> MyOwnTVIcon.SERIES
-    RemoteShortcutAction.OPEN_DOWNLOADS, RemoteShortcutAction.OPEN_PLAYLIST_SWITCHER -> MyOwnTVIcon.DOWNLOADS
 }
