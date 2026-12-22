@@ -651,6 +651,15 @@ class LiveTuneController(
     ) {
         val reason = error.unavailable.reason.name
         engineLog("'${channel.name}' — RuTube refused playback: $reason")
+        // A full-screen tune stops here without reaching abandon(), so persist the failure for
+        // "Error log" explicitly. Preview/tile failures stay out: browsing the channel list would
+        // otherwise fill the journal with streams the user never opened.
+        if (_liveOnExo.value && target === engine) {
+            host.recordLadderEvent(
+                PlayerFailureReason.LIVE_NO_FALLBACK,
+                "'${channel.name}': RuTube play/options $reason — url=${HttpClient.redactUrl(channel.streamUrl)}",
+            )
+        }
         target.reportFailure(
             failure = PlaybackFailure.RuTubeUnavailable(error.unavailable),
             info = ErrorInfo(null, null, "RuTube play/options: $reason"),
