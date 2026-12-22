@@ -269,8 +269,7 @@ class RutubePlaybackResolver(private val rutube: RutubeApi) {
     suspend fun resolveChannelUrl(channel: ChannelEntity): String? {
         val url = channel.streamUrl
         if (url.startsWith("rutube://")) {
-            val videoId = channel.remoteId ?: channel.epgChannelId ?: return null
-            return resolveUrl(videoId)
+            return resolveUrl(channel.remoteId)
         }
         return url.takeIf { it.isNotBlank() }
     }

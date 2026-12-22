@@ -1238,9 +1238,14 @@ class LivePreviewEngine(
      *  whatever the tune's opening budget says. */
     val contentBroken: Boolean get() = tune.contentBroken
 
-    /** Whether this tune has reached playback at least once. False means an opening failure, which
+    /** Whether this tune reached playback with a picture, or with audio only (an audio-only channel
+     *  or Audio mode — there is no video frame to wait for). False means an opening failure, which
      *  is the only kind the one automatic fresh re-tune covers (see [TuneAutoRetry]). */
-    val playedThisTune: Boolean get() = tune.hasPlayed
+    val playedThisTune: Boolean
+        get() = tune.hasPlayed && (
+            !tune.hasVideoTrack || _audioOnly.value || tune.firstFrameRendered ||
+                tune.firstFrameAtMs > 0L || tune.everRendered
+        )
 
     /**
      * An error that is about what the stream *contains*, not about the connection to it: an extractor
@@ -1856,7 +1861,13 @@ class LivePreviewEngine(
         player = null
         videoRenderer = null
         play(
-            url, wasMuted, meta, ua, preroll, tunedLiveBufferOverride,
+            url = url,
+            muted = wasMuted,
+            meta = meta,
+            userAgent = ua,
+            prerollSecsOverride = preroll,
+            liveBufferOverride = tunedLiveBufferOverride,
+            captions = tunedCaptions,
         )
     }
 
