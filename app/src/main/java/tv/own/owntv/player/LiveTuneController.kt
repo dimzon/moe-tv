@@ -114,6 +114,8 @@ class LiveTuneController(
         /** Mirror a ladder decision into the user-visible playback error log. */
         fun recordLadderEvent(reason: PlayerFailureReason, detail: String)
         fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
+        /** Whether the TV currently has validated internet; null when the host cannot tell. */
+        fun isOnline(): Boolean? = null
     }
 
     private val _liveOnExo = MutableStateFlow(false)
@@ -125,21 +127,59 @@ class LiveTuneController(
      */
     val liveOnExo: StateFlow<Boolean> = _liveOnExo.asStateFlow()
 
+    private data class RestoreTarget(
+        val channel: ChannelEntity,
+        val source: SourceEntity,
+        val fullscreen: Boolean,
+        val muted: Boolean,
+    )
+
+    /**
+     * The last channel actually handed to the engine, kept while it is merely backgrounded so a
+     * foreground return can re-enter the fresh-resolve pipeline instead of replaying an expired
+     * signed URL from the saved request.
+     */
+    private var restoreTarget: RestoreTarget? = null
+
     init {
         engine.onEngineStopped = ::handleEngineStopped
+        engine.onForegroundRestore = ::restoreAfterBackground
+        engine.onBackgroundRestoreDiscarded = { restoreTarget = null }
     }
 
     /** Lifecycle, memory pressure and Multiview can stop the shared engine directly. Drop every
      *  controller-owned marker then, otherwise a later preview is rejected as if fullscreen still
-     *  owned the player. */
-    private fun handleEngineStopped() {
+     *  owned the player. A background stop keeps [restoreTarget] for [restoreAfterBackground]. */
+    private fun handleEngineStopped(cause: EngineStopCause) {
         tuneJob?.cancel()
         previewJob?.cancel()
         cancelLadderJobs()
         previewRequest = previewRequest.invalidate()
         current = null
         _liveOnExo.value = false
-        setReconnect(null)
+        if (cause == EngineStopCause.BACKGROUND) {
+            // The engine snapshot already carries "was playing"; keep the target for the return.
+        } else {
+            restoreTarget = null
+            setReconnect(null)
+        }
+    }
+
+    /**
+     * The app came back to the foreground while the engine held a backgrounded channel. Re-tune it
+     * through [start]/[preview] so RuTube mints a fresh URL and the tune keeps its watchdog, retry
+     * budget and error-log entry. Returns false when this controller has nothing to restore.
+     */
+    private fun restoreAfterBackground(): Boolean {
+        if (engine.released) return false
+        if (scope.coroutineContext[Job]?.isActive != true) return false
+        val target = restoreTarget ?: return false
+        if (target.fullscreen) {
+            launch { start(target.channel, target.source, autoStart = true) }
+        } else {
+            preview(target.channel, target.muted)
+        }
+        return true
     }
 
     private val recall = ChannelRecall()
@@ -168,6 +208,11 @@ class LiveTuneController(
     /** Whether this tune already spent its one automatic fresh re-tune (see [TuneAutoRetry]). Reset in [arm]. */
     private var autoRetuned = false
 
+    /** Whether this tune came from automatic startup/restore and may wait out the TV's network bring-up. */
+    private var autoStartTune = false
+    private var autoStartRetries = 0
+    private var autoStartDeadlineAtMs = 0L
+
     /** Whether the engine is sitting on its error state for the stream it holds. */
     private val engineFailed: Boolean get() = engine.state.value == LivePreviewEngine.State.ERROR
 
@@ -189,14 +234,21 @@ class LiveTuneController(
      * [resolved] is a URL already resolved for this tune; it is used directly instead of
      * resolving the same channel again.
      */
-    suspend fun start(channel: ChannelEntity, source: SourceEntity, resolved: String? = null) {
+    suspend fun start(
+        channel: ChannelEntity,
+        source: SourceEntity,
+        resolved: String? = null,
+        /** Automatic startup/restore: keep retrying through the TV's network bring-up instead of
+         *  showing the error on the first transient NETWORK answer. */
+        autoStart: Boolean = false,
+    ) {
         previewJob?.cancel()
         previewRequest = previewRequest.invalidate()
         cancelLadderJobs()
         current = channel
         recall.onWatched(channel)
         engineLog("tune '${channel.name}' -> ExoPlayer")
-        arm(channel, source)
+        arm(channel, source, autoStart)
         startOnExo(channel, source, resolved)
     }
 
@@ -242,6 +294,7 @@ class LiveTuneController(
             // "preview had already failed" path instead of retrying the stream.
             if (engineHasChannel(channel) && !engineFailed) {
                 engine.setMuted(muted)
+                restoreTarget = RestoreTarget(channel, source, fullscreen = false, muted = muted)
                 previewRequest = previewRequest.commit()
                 return@launch
             }
@@ -258,6 +311,7 @@ class LiveTuneController(
             setReconnect(channel)
             engine.play(resolved.url, muted, request(channel, source, resolved.captions))
             notePlayResult(channel)
+            restoreTarget = RestoreTarget(channel, source, fullscreen = false, muted = muted)
             previewRequest = previewRequest.commit()
         }
     }
@@ -292,6 +346,11 @@ class LiveTuneController(
         // Resolution and caption lookup both suspend. The tile may have been cleared, refilled or
         // released while they ran; only the still-current generation may touch its engine.
         if (!isCurrent() || engine.released) return
+        // Tiles have no tune controller of their own; keep their reconnect/background restore on
+        // fresh URLs too, since the signed RuTube link expires while the TV sleeps.
+        engine.reconnectUrlProvider = ReconnectUrlProvider {
+            runCatching { host.resolve(channel.streamUrl) }.getOrNull()
+        }
         engine.play(playback.url, muted, request(channel, source, captions))
     }
 
@@ -307,6 +366,8 @@ class LiveTuneController(
         cancelLadderJobs()
         current = null
         _liveOnExo.value = false
+        // The stream keeps playing for the preview pane; a later background restores it as preview.
+        restoreTarget = restoreTarget?.copy(fullscreen = false, muted = false)
     }
 
     /** Stop the engine (the preview, or a stream [detach] left playing). */
@@ -385,6 +446,7 @@ class LiveTuneController(
         // URL, which is what a RuTube retry needs anyway.
         if (resolved == null && !forceFresh && engineHasChannel(channel) && !engineFailed) {
             engine.setMuted(false) // promote the preview that already holds this command
+            restoreTarget = RestoreTarget(channel, source, fullscreen = true, muted = false)
             setReconnect(channel)
             watchExo(channel, source)
             return
@@ -427,10 +489,21 @@ class LiveTuneController(
             if (!isCurrent(channel)) return
             resolveMs = (host.nowMs() - resolveStartedAtMs).coerceAtLeast(0L)
             resolveOutcome = "unavailable:${e.unavailable.reason.name}"
+            val reason = e.unavailable.reason
+            // An automatic startup/restore tune waits through the TV's network bring-up (and a
+            // provider-side NETWORK burst) for the whole startup budget instead of failing at 1.2 s.
+            if (reason == UnavailableReason.NETWORK && autoStartTune) {
+                if (scheduleAutoStartRetry(channel, source, "RuTube play/options NETWORK")) return
+                if (!isCurrent(channel)) return
+                deadlineJob?.cancel()
+                exoWatchJob?.cancel()
+                reportRuTubeUnavailable(channel, e)
+                return
+            }
             // A transient NETWORK answer from play/options comes in short bursts; one paused fresh
             // resolve (a new request, like picking the channel again) rides a burst out. The tune's
             // alarm stays armed, so "Give up after" still bounds the whole wait.
-            if (e.unavailable.reason == UnavailableReason.NETWORK && TuneAutoRetry.shouldRetry(
+            if (reason == UnavailableReason.NETWORK && TuneAutoRetry.shouldRetry(
                     trigger = TuneAutoRetry.Trigger.RESOLVE_NETWORK,
                     alreadyRetried = autoRetuned,
                     budgetExpired = ladder.expired(host.nowMs()),
@@ -457,10 +530,65 @@ class LiveTuneController(
         playExoStalker(channel, source, playback.url, playback.captions)
     }
 
+    private fun retryDeadlineReached(nowMs: Long): Boolean =
+        ladder.expired(nowMs) || (autoStartTune && nowMs >= autoStartDeadlineAtMs)
+
+    /** Whether the opening failure currently shown by the engine is a connectivity failure. */
+    private fun engineFailureIsNetwork(): Boolean {
+        if (engine.lastErrorIsNetwork) return true
+        val info = engine.errorInfo.value ?: return false
+        if (info.reason == PlayerFailureReason.NETWORK) return true
+        val raw = info.raw?.lowercase().orEmpty()
+        return "unknownhost" in raw || "unable to resolve host" in raw ||
+            "no address associated" in raw || "network is unreachable" in raw ||
+            "failed to connect" in raw || "unable to connect" in raw
+    }
+
+    /**
+     * Wait before the next automatic startup attempt. While the TV reports no validated network,
+     * poll until it comes up (or the startup grace runs out); once online — or when the host cannot
+     * tell — honour the widening delay so a provider-side burst is not hammered.
+     */
+    private suspend fun waitForAutoStartRetry(channel: ChannelEntity, delayMs: Long): Boolean {
+        while (isCurrent(channel)) {
+            val now = host.nowMs()
+            val left = autoStartDeadlineAtMs - now
+            if (left <= 0L) return false
+            if (host.isOnline() == false) {
+                delay(minOf(TuneAutoRetry.AUTO_START_NETWORK_POLL_MS, left))
+                continue
+            }
+            val wait = minOf(delayMs, left)
+            if (wait > 0L) delay(wait)
+            if (!isCurrent(channel)) return false
+            if (host.nowMs() >= autoStartDeadlineAtMs) return false
+            if (host.isOnline() == false) continue
+            return true
+        }
+        return false
+    }
+
+    /** Schedule one fresh resolve for an automatic startup/restore tune, or false when out of time. */
+    private suspend fun scheduleAutoStartRetry(channel: ChannelEntity, source: SourceEntity, reason: String): Boolean {
+        if (!autoStartTune || !isCurrent(channel)) return false
+        if (retryDeadlineReached(host.nowMs())) return false
+        autoStartRetries++
+        val delayMs = TuneAutoRetry.autoStartRetryDelayMs(autoStartRetries)
+        engineLog(
+            "'${channel.name}' — $reason; waiting for the network and retrying automatically " +
+                "(startup attempt $autoStartRetries in ${delayMs}ms)",
+        )
+        if (!waitForAutoStartRetry(channel, delayMs)) return false
+        if (!isCurrent(channel)) return false
+        startOnExo(channel, source, forceFresh = true)
+        return true
+    }
+
     private fun playExoStalker(channel: ChannelEntity, source: SourceEntity, url: String, captions: List<RutubeCaption>) {
         openingStage = null
         setReconnect(channel)
         engine.play(url, muted = false, request(channel, source, captions))
+        restoreTarget = RestoreTarget(channel, source, fullscreen = true, muted = false)
         notePlayResult(channel)
         watchExo(channel, source)
     }
@@ -486,8 +614,10 @@ class LiveTuneController(
 
     // --- The ladder -------------------------------------------------------------------------------
 
-    private suspend fun arm(channel: ChannelEntity, source: SourceEntity) {
+    private suspend fun arm(channel: ChannelEntity, source: SourceEntity, autoStart: Boolean) {
         autoRetuned = false
+        autoStartTune = autoStart
+        autoStartRetries = 0
         tuneStartedAtMs = host.nowMs()
         openingStage = null
         resolveStartedAtMs = 0L
@@ -495,6 +625,7 @@ class LiveTuneController(
         resolveOutcome = null
         val secs = SourceOverrides.liveTuneTimeoutSecsOf(source) ?: host.globalBudgetSecs()
         armedBudgetMs = if (secs <= 0) LiveLadder.NO_BUDGET else secs * 1000L
+        autoStartDeadlineAtMs = tuneStartedAtMs + TuneAutoRetry.autoStartWaitMs(armedBudgetMs)
         // A resolver URL (RuTube) has a single ExoPlayer attempt; only the budget and ownership remain.
         ladder.arm(channel.streamUrl, budgetMs = armedBudgetMs, nowMs = host.nowMs())
         startAlarm(channel)
@@ -543,12 +674,22 @@ class LiveTuneController(
         val nowMs = host.nowMs()
         // ExoPlayer played this channel, then found its content unplayable (not a connection problem).
         // The opening budget is long spent by then: give the retry/abandon a fresh one.
-        if (_liveOnExo.value && engine.contentBroken) ladder.restartDeadline(nowMs, armedBudgetMs)
-        val outOfTime = ladder.expired(nowMs)
+        if (_liveOnExo.value && engine.contentBroken) {
+            ladder.restartDeadline(nowMs, armedBudgetMs)
+            autoStartDeadlineAtMs = nowMs + TuneAutoRetry.autoStartWaitMs(armedBudgetMs)
+        }
+        val outOfTime = retryDeadlineReached(nowMs)
+        val openingNetworkFailure = autoStartTune && !engine.playedThisTune && !engine.contentBroken &&
+            (engineFailureIsNetwork() || host.isOnline() == false)
+        if (openingNetworkFailure && isStillExo(channel) && !outOfTime) {
+            if (scheduleAutoStartRetry(channel, source, "network error before the first frame")) return
+            if (!isCurrent(channel) || !ladder.owns(channel.streamUrl)) return
+        }
+        val retryExpired = retryDeadlineReached(host.nowMs())
         if (TuneAutoRetry.shouldRetry(
                 trigger = TuneAutoRetry.Trigger.OPEN_FAILED,
                 alreadyRetried = autoRetuned,
-                budgetExpired = outOfTime,
+                budgetExpired = retryExpired,
                 current = isStillExo(channel),
                 playedThisTune = engine.playedThisTune,
                 contentBroken = engine.contentBroken,
@@ -559,7 +700,7 @@ class LiveTuneController(
             startOnExo(channel, source, forceFresh = true)
             return
         }
-        val detail = if (outOfTime) "$reason — gave up after ${armedBudgetMs / 1000}s" else reason
+        val detail = if (outOfTime || retryExpired) "$reason — gave up after ${armedBudgetMs / 1000}s" else reason
         // ExoPlayer is still reconnecting a channel that played. Abandoning here sets its gaveUp flag,
         // which stops those reconnects: measured on an upstream outage of ~50s with the link still up
         // (so no "network restored" to resume on), the next connect failure left a black screen until
@@ -713,10 +854,13 @@ class LiveTuneController(
         private val context: Context,
         private val settings: SettingsRepository,
         private val resolver: StreamUrlResolver,
+        private val connectivity: tv.own.owntv.core.network.ConnectivityObserver,
         private val label: (ChannelEntity) -> String? = { null },
     ) : Host {
         override suspend fun sourceOf(sourceId: Long): SourceEntity =
             tv.own.owntv.core.repository.BuiltInSource.current
+
+        override fun isOnline(): Boolean = connectivity.isOnlineNow()
 
         override suspend fun resolve(cmd: String): String? =
             try {

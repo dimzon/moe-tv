@@ -75,6 +75,7 @@ val appModule = module {
             get(), // contentOrderDao
             get(), // customCategoryDao
             get(), // streamUrlResolver
+            get(), // connectivity
             get(), // epgRepository
             get(), // externalPlayerLauncher
             get(), // tvHomePublisher

@@ -21,6 +21,31 @@ internal object TuneAutoRetry {
      *  short bursts (a few seconds), and an immediate retry lands inside the same burst. */
     const val RESOLVE_PAUSE_MS = 1_200L
 
+    /**
+     * How long an automatic startup/restore tune waits for the network when "Give up after" is Never.
+     * A television that just woke from standby or finished booting can spend many seconds bringing
+     * Wi-Fi/DHCP/validation up; showing the error at 1.2 s made the viewer press OK every time.
+     */
+    const val AUTO_START_NETWORK_GRACE_MS = 30_000L
+
+    /** Poll interval while an automatic startup tune waits for the TV's network to return. */
+    const val AUTO_START_NETWORK_POLL_MS = 500L
+
+    private const val AUTO_START_RETRY_BASE_MS = 1_000L
+    private const val AUTO_START_RETRY_MAX_MS = 4_000L
+
+    /** Wait budget for an automatic startup/restore tune: the tune budget, or a bounded grace when
+     *  the user chose "Never" so a TV that never gets a network still ends on an honest error. */
+    fun autoStartWaitMs(budgetMs: Long): Long =
+        if (budgetMs > 0L) budgetMs else AUTO_START_NETWORK_GRACE_MS
+
+    /** Widening delay between automatic startup resolves once the network is already reported up
+     *  (a provider-side NETWORK burst), capped so the remaining tune budget is still used. */
+    fun autoStartRetryDelayMs(attempt: Int): Long {
+        val shift = (attempt - 1).coerceIn(0, 2)
+        return (AUTO_START_RETRY_BASE_MS shl shift).coerceAtMost(AUTO_START_RETRY_MAX_MS)
+    }
+
     enum class Trigger { RESOLVE_NETWORK, OPEN_FAILED }
 
     fun shouldRetry(

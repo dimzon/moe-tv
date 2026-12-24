@@ -361,7 +361,7 @@ fun MyOwnTVShell(
                     // that provider category inside watchFullscreenInContext.
                     val key = liveVm.lastLiveContextKey()
                     if (key != null) liveVm.show(key)
-                    if (liveVm.watchFullscreenInContext(ch, key)) playerMode = PlayerMode.FULLSCREEN
+                    if (liveVm.watchFullscreenInContext(ch, key, autoStart = true)) playerMode = PlayerMode.FULLSCREEN
                 }
             }
             // The TV Guide or Live TV on the last channel's category, the channel focused and in the preview,
@@ -409,7 +409,7 @@ fun MyOwnTVShell(
                 }
                 if (channel != null && playerMode == PlayerMode.NONE) {
                     zapSource = MainSection.LIVE_TV
-                    if (liveVm.watchFullscreen(channel, emptyList())) playerMode = PlayerMode.FULLSCREEN
+                    if (liveVm.watchFullscreen(channel, emptyList(), autoStart = true)) playerMode = PlayerMode.FULLSCREEN
                 } else {
                     onSelectSection(MainSection.HOME)
                     shellToast.show(startupChannelUnavailable)

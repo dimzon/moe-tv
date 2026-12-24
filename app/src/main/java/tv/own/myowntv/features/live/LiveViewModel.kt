@@ -102,6 +102,7 @@ class LiveViewModel(
     private val contentOrderDao: ContentOrderDao,
     private val customCategoryDao: CustomCategoryDao,
     private val streamUrlResolver: tv.own.owntv.core.stalker.StreamUrlResolver,
+    private val connectivity: tv.own.owntv.core.network.ConnectivityObserver,
     private val epgRepository: tv.own.owntv.core.repository.EpgRepository,
     private val externalPlayerLauncher: tv.own.owntv.core.player.ExternalPlayerLauncher,
     /** Cards the user pinned to the Android TV home screen (core's TvHomePublisher). */
@@ -799,6 +800,7 @@ class LiveViewModel(
             context = appContext,
             settings = settings,
             resolver = streamUrlResolver,
+            connectivity = connectivity,
             label = ::channelNumberLabel,
         ),
     )
@@ -1126,7 +1128,7 @@ class LiveViewModel(
      * (Favorites, a custom category, the provider folder). Falls back to the provider-category
      * list when there is no usable key or the channel is no longer in that section.
      */
-    suspend fun watchFullscreenInContext(channel: ChannelEntity, key: LiveKey?): Boolean {
+    suspend fun watchFullscreenInContext(channel: ChannelEntity, key: LiveKey?, autoStart: Boolean = false): Boolean {
         deferredTune.cancel()
         if (key != null) {
             val list = when (key) {
@@ -1141,12 +1143,12 @@ class LiveViewModel(
                     key = key,
                     categoryId = (key as? LiveKey.Folder)?.id,
                 )
-                ensurePlaying(channel)
+                ensurePlaying(channel, autoStart)
                 return true
             }
         }
         zapList.armFor(channel)
-        ensurePlaying(channel)
+        ensurePlaying(channel, autoStart)
         return true
     }
 
@@ -1169,14 +1171,14 @@ class LiveViewModel(
     /** Open a channel fullscreen, preserving the browse context it was launched from. The channel's
      *  provider category is metadata (used by [previewCategoryName]); it must not replace Favorites,
      *  History, All, a custom category, or the provider folder the user is actually browsing. */
-    fun watchFullscreen(channel: ChannelEntity, list: List<ChannelEntity>): Boolean {
+    fun watchFullscreen(channel: ChannelEntity, list: List<ChannelEntity>, autoStart: Boolean = false): Boolean {
         deferredTune.cancel()
         // Opened with no browse list behind it — the programme-detail "Watch" button does exactly this. Without
         // a zap list, CH+/CH− and the channel-list button are dead for the rest of the session, so rebuild
         // the channel's own category the way the Guide/Search path does.
         if (list.none { it.id == channel.id }) {
             zapList.armFor(channel)
-            ensurePlaying(channel)
+            ensurePlaying(channel, autoStart)
             return true
         }
         val key = _selected.value
@@ -1188,7 +1190,7 @@ class LiveViewModel(
             key = key,
             categoryId = (key as? LiveKey.Folder)?.id,
         )
-        ensurePlaying(channel)
+        ensurePlaying(channel, autoStart)
         return true
     }
 
@@ -1459,12 +1461,12 @@ class LiveViewModel(
      *  running preview if it's already this channel, else (re)start playback on it. A tune is never
      *  dropped just because the preview is still loading (clicking OK before the preview is ready
      *  used to hand the channel to another player and stick on a black screen for HLS). */
-    fun ensurePlaying(channel: ChannelEntity) {
+    fun ensurePlaying(channel: ChannelEntity, autoStart: Boolean = false) {
         // Even a rejected deliberate pick supersedes a deferred CH+/- tune.
         deferredTune.cancel()
         // A deliberate pick, not a CH+/- step: an unclaimed zap press must not be timed against it.
         tv.own.owntv.player.ZapTiming.shared.clear()
-        startTune(channel)
+        startTune(channel, autoStart)
     }
 
     /** Retry the channel on screen through the same path as a deliberate pick. Resolution failures
@@ -1474,7 +1476,7 @@ class LiveViewModel(
     }
 
     /** [ensurePlaying] without forgetting the zap press: the tune a CH+/- step opens, timed from that press. */
-    private fun startTune(channel: ChannelEntity) {
+    private fun startTune(channel: ChannelEntity, autoStart: Boolean = false) {
         deferredTune.cancel()
         zapList.cancelPendingRebuild()
         // A deliberate pick supersedes a CH+/- step still waiting out its delay — otherwise the deferred
@@ -1484,13 +1486,13 @@ class LiveViewModel(
         live.expectPromotion(channel)
         // The controller's one tune job: a quicker second pick cancels the first wherever it has
         // got to, so two picks can no longer finish in the wrong order.
-        live.launch { playChannel(channel) }
+        live.launch { playChannel(channel, autoStart) }
     }
 
     /** Internal playback: the canonical ExoPlayer / history side-effects for a
      *  channel. Direct-tune's background rebuild path calls this without cancelling the rebuild
      *  so the in-flight rebuild it owns isn't killed by its own play. */
-    private suspend fun playChannel(channel: ChannelEntity) {
+    private suspend fun playChannel(channel: ChannelEntity, autoStart: Boolean = false) {
         if (tv.own.owntv.core.database.ChannelMembership.allExcluded(channel, customize.sealedCategoryIds(MediaType.LIVE).first())) return
         // Live TV set to play externally: hand the channel over instead of tuning an in-app engine.
         // History is still recorded, so the channel shows up in History/Recently watched either way.
@@ -1498,7 +1500,7 @@ class LiveViewModel(
         tuned(channel)
         // Core routes it (the learned panel refusal, the playlist, the setting), arms the
         // ladder and starts the engine.
-        live.start(channel, tv.own.owntv.core.repository.BuiltInSource.current)
+        live.start(channel, tv.own.owntv.core.repository.BuiltInSource.current, autoStart = autoStart)
         recordLiveHistory(channel)
     }
 

@@ -759,7 +759,21 @@ class LivePreviewEngine(
 
     /** Lets the tune controller drop stale full-screen/preview ownership when lifecycle, memory
      *  pressure or Multiview stops this engine without going through [LiveTuneController]. */
-    @Volatile var onEngineStopped: (() -> Unit)? = null
+    @Volatile internal var onEngineStopped: ((EngineStopCause) -> Unit)? = null
+
+    /**
+     * The tune controller's hook for a return to the foreground. Returning true means the controller
+     * took the saved channel over and re-tunes it through the fresh-resolve pipeline; false keeps the
+     * engine's own URL replay for engines the controller does not drive (Multiview tiles).
+     */
+    @Volatile internal var onForegroundRestore: (() -> Boolean)? = null
+
+    /** Lets the controller forget its restore target when the engine's saved restore is discarded. */
+    @Volatile internal var onBackgroundRestoreDiscarded: (() -> Unit)? = null
+
+    /** Whether the last player error was a connectivity failure (opening retries wait for network). */
+    @Volatile private var lastErrorWasNetwork: Boolean = false
+    val lastErrorIsNetwork: Boolean get() = lastErrorWasNetwork
 
 
     // Live auto-reconnect: a channel that DID play and then errors/stalls (provider hiccup / Wi-Fi blip)
@@ -1482,6 +1496,7 @@ class LivePreviewEngine(
 
         override fun onPlayerError(error: PlaybackException) {
             tune.lastPlayerErrorCode = error.errorCodeName
+            lastErrorWasNetwork = error.isNetworkFailure()
             android.util.Log.w(LiveDiagnosticsLog.TAG, "ExoPlayer error: ${error.errorCodeName}", error)
             LiveDiagnosticsLog.event("player_error code=${error.errorCodeName} hasPlayed=${tune.hasPlayed}")
             // A decoder or audio-output failure while tunneled is the tunnel's; a network one is not.
@@ -1730,6 +1745,7 @@ class LivePreviewEngine(
         tune = TuneState(
             playStartedMs = android.os.SystemClock.elapsedRealtime(),
         )
+        lastErrorWasNetwork = false
         // The CH+/− press that caused this tune (if any) is claimed now, so only this tune is timed from it.
         firstFrameGate.arm(tune.playStartedMs, ZapTiming.shared.claim(tune.playStartedMs))
         deadlineMisses.set(0); deadlineArmed = false
@@ -2051,18 +2067,39 @@ class LivePreviewEngine(
         stopInternal(EngineStopCause.BACKGROUND)
     }
 
-    /** Foregrounded: re-tune the live channel that was freed while backgrounded (at the live edge), so it
-     *  resumes instead of sitting on a dead/empty stream. No-op if something is already playing. */
+    /**
+     * Foregrounded: re-tune the live channel that was freed while backgrounded (at the live edge), so it
+     * resumes instead of sitting on a dead/empty stream. No-op if something is already playing.
+     *
+     * The controller-driven engine re-enters its fresh-resolve pipeline (signed RuTube URLs expire
+     * while the TV sleeps); engines it does not drive fall back to the saved request, refreshing the
+     * URL first when their tune installed one.
+     */
     fun onAppForegrounded() {
         if (released) return
         val r = backgroundRestore ?: return
         backgroundRestore = null
         if (currentUrl != null) return
-        play(r)
+        val handled = onForegroundRestore?.invoke() == true
+        if (handled) return
+        val provider = reconnectUrlProvider
+        if (provider == null) { play(r); return }
+        scope.launch {
+            val fresh = withContext(Dispatchers.IO) {
+                runCatching { provider.freshUrl() }
+                    .onFailure { LiveDiagnosticsLog.event("foreground restore fresh-url failed: ${it.message}") }
+                    .getOrNull()
+            }
+            if (released || currentUrl != null) return@launch
+            play(r.copy(url = fresh ?: r.url))
+        }
     }
 
     /** Drop any pending restore (e.g. on profile switch — don't bring back the previous user's channel). */
-    fun discardBackgroundRestore() { backgroundRestore = null }
+    fun discardBackgroundRestore() {
+        backgroundRestore = null
+        onBackgroundRestoreDiscarded?.invoke()
+    }
 
     /** How far into the current stream playback is, in ms; 0 with nothing loaded. A saved copy's clock. */
     fun livePositionMs(): Long = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
@@ -2165,7 +2202,7 @@ class LivePreviewEngine(
         // The same full release applies after critical pressure, even for SD/HD: a parked decoder
         // keeps its mediaserver buffers, which is what restarts the weak boxes.
         releaseDecoderForUhd(force = memoryPressure, cause = cause)
-        onEngineStopped?.invoke()
+        onEngineStopped?.invoke(cause)
     }
 
     /**
@@ -2214,7 +2251,7 @@ class LivePreviewEngine(
         sawUhd = false
         _error.value = null
         _errorInfo.value = null
-        onEngineStopped?.invoke()
+        onEngineStopped?.invoke(EngineStopCause.RELEASE)
         _state.value = State.IDLE
         // A released engine is never reused (LiveEnginePool drops it), and each Multiview tile is its
         // own engine — without this every closed tile left its settings collectors running for ever.
@@ -3800,3 +3837,14 @@ internal data class TuneState(
     /** elapsedRealtime of the last play() call. Its first frame is timed by [FirstFrameGate]. */
     @field:Volatile var playStartedMs: Long = 0L,
 )
+
+/** Connectivity failure rather than a provider/content verdict — the opening retry may wait for network. */
+private fun PlaybackException.isNetworkFailure(): Boolean =
+    errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+        generateSequence(cause) { it.cause }.take(8).any {
+            it is java.net.UnknownHostException ||
+                it is java.net.ConnectException ||
+                it is java.net.SocketTimeoutException ||
+                it is java.net.NoRouteToHostException
+        }

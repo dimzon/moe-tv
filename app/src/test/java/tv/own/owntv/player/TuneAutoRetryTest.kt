@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,5 +80,20 @@ class TuneAutoRetryTest {
         assertFalse(TuneAutoRetry.shouldRetry(Trigger.RESOLVE_NETWORK, alreadyRetried = true, budgetExpired = false, current = true))
         assertFalse(TuneAutoRetry.shouldRetry(Trigger.RESOLVE_NETWORK, alreadyRetried = false, budgetExpired = true, current = true))
         assertFalse(TuneAutoRetry.shouldRetry(Trigger.RESOLVE_NETWORK, alreadyRetried = false, budgetExpired = false, current = false))
+    }
+
+    @Test
+    fun `an automatic startup tune waits out its budget or a bounded grace when never`() {
+        assertEquals(30_000L, TuneAutoRetry.autoStartWaitMs(0L))
+        assertEquals(15_000L, TuneAutoRetry.autoStartWaitMs(15_000L))
+    }
+
+    @Test
+    fun `automatic startup retries widen and stay capped`() {
+        assertEquals(1_000L, TuneAutoRetry.autoStartRetryDelayMs(0))
+        assertEquals(1_000L, TuneAutoRetry.autoStartRetryDelayMs(1))
+        assertEquals(2_000L, TuneAutoRetry.autoStartRetryDelayMs(2))
+        assertEquals(4_000L, TuneAutoRetry.autoStartRetryDelayMs(3))
+        assertEquals(4_000L, TuneAutoRetry.autoStartRetryDelayMs(12))
     }
 }
