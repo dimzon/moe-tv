@@ -2381,6 +2381,7 @@
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	frames=$frames dropped=$dropped isPlaying=${p.isPlaying}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	fresh resolve failed: ${it.message}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	fresh resolve returned no new URL — letting the failure through
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	fresh resolve returned the same signed URL — retrying the malformed manifest on it once
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	gave up after ${tune.retryCount} reconnects
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	hardware
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	hardware decoding is ON but '$decoderName' is a software decoder —
@@ -2406,7 +2407,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source captions=${subs.size}
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	media_source route=hls
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	min=${lc.minBufferMs}ms max=${lc.maxBufferMs}ms latency=${liveBufferSecs ?: -1}
-1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	minted URL failed before the first frame (refusal or connection) — re-resolving a fresh one and retrying once
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	minted URL failed before the first frame (refusal, connection or malformed manifest) —
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	mp4v-es
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	mpeg2
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	muxedCaptions=${mv.muxedCaptionFormats?.size ?: 0}
@@ -2460,6 +2461,7 @@
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) with media buffered — decoder stall, rebuilding
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) — no decoder rebuild left, giving up on ExoPlayer for this stream
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-buffer flap ($detail) — this stream can't reach its pre-buffer, reopening without one
+1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	re-resolving and retrying once
 1	technical	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	ready
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	ready_no_frame
 1	log	app/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	rebuilt decoder never started, video=false

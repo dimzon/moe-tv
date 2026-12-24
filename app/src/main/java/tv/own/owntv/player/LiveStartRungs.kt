@@ -45,6 +45,25 @@ internal object LiveStartRungs {
         val manifestMalformed: Boolean = false,
     )
 
+    /**
+     * URL to reopen for the one-shot [Rung.RESOLVE_FRESH] retry, or null when the failure stands.
+     *
+     * A new signed URL is preferred. A malformed manifest is different from a refusal: its body
+     * came from one bad edge response (empty/truncated/HTML), so the exact same URL can answer a
+     * second request correctly. RuTube also mints the same token when play/options is asked twice
+     * within the same second, so `fresh == current` must still reopen once rather than throwing
+     * the malformed-manifest rescue away.
+     */
+    fun freshResolveTarget(
+        currentUrl: String,
+        freshUrl: String?,
+        malformedManifest: Boolean,
+    ): String? = when {
+        !freshUrl.isNullOrBlank() && freshUrl != currentUrl -> freshUrl
+        malformedManifest -> currentUrl
+        else -> null
+    }
+
     /** The rungs after the provider back-off; [Rung.FAIL] when every one is spent. */
     fun after(i: Input): Rung = when {
         i.fallbackUserAgentAvailable && i.identityRefusal -> Rung.FALLBACK_USER_AGENT

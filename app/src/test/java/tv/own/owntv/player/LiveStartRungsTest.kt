@@ -81,6 +81,22 @@ class LiveStartRungsTest {
     }
 
     @Test
+    fun `a malformed manifest retries the same URL when play-options returns it again`() {
+        val current = "https://bl.rutube.ru/livestream/abc/index.m3u8?s=old&e=1&scheme=https"
+        val fresh = "https://bl.rutube.ru/livestream/abc/index.m3u8?s=new&e=2&scheme=https"
+        assertEquals(fresh, LiveStartRungs.freshResolveTarget(current, fresh, malformedManifest = false))
+        assertNull(LiveStartRungs.freshResolveTarget(current, current, malformedManifest = false))
+        assertNull(LiveStartRungs.freshResolveTarget(current, null, malformedManifest = false))
+
+        // RuTube mints the same signed URL when play/options is asked again within one time tick;
+        // an empty HTML/body answer on that URL is still one bad edge response and must be retried.
+        assertEquals(current, LiveStartRungs.freshResolveTarget(current, current, malformedManifest = true))
+        assertEquals(current, LiveStartRungs.freshResolveTarget(current, null, malformedManifest = true))
+        assertEquals(current, LiveStartRungs.freshResolveTarget(current, " ", malformedManifest = true))
+        assertEquals(fresh, LiveStartRungs.freshResolveTarget(current, fresh, malformedManifest = true))
+    }
+
+    @Test
     fun `a decoder that dies mid-stream rebuilds instead of reconnecting on the wedged codec`() {
         assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 0))
         assertTrue(LiveStartRungs.midStreamDecoderRebuild(decoderFailure = true, decoderExhausted = false, rebuildsDone = 2))

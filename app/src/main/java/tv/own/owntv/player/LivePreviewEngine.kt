@@ -2639,7 +2639,11 @@ class LivePreviewEngine(
         // Resolving takes network time; the open watchdog polls this load's buffer meanwhile and its
         // pre-roll branch could reopen the stream mid-resolve. reprepare() re-arms it.
         mainHandler.removeCallbacks(openWatchdog)
-        LiveDiagnosticsLog.event("minted URL failed before the first frame (refusal or connection) — re-resolving a fresh one and retrying once")
+        val malformedManifest = error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
+        LiveDiagnosticsLog.event(
+            "minted URL failed before the first frame (refusal, connection or malformed manifest) — " +
+                "re-resolving and retrying once",
+        )
         scope.launch {
             val fresh = withContext(Dispatchers.IO) {
                 runCatching { provider.freshUrl() }
@@ -2647,7 +2651,8 @@ class LivePreviewEngine(
                     .getOrNull()
             }
             if (player !== p || currentUrl != url) return@launch // zapped away or stopped while resolving
-            if (fresh.isNullOrBlank() || fresh == url) {
+            val target = LiveStartRungs.freshResolveTarget(url, fresh, malformedManifest)
+            if (target == null) {
                 // The provider minted nothing new (offline channel, or the same signed URL): the
                 // original refusal is the verdict, published exactly as the terminal path would.
                 LiveDiagnosticsLog.event("fresh resolve returned no new URL — letting the failure through")
@@ -2656,14 +2661,19 @@ class LivePreviewEngine(
                 _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(raw), exoSpec(), raw)
                 return@launch
             }
-            currentUrl = fresh
+            if (target != url) {
+                currentUrl = target
+            } else {
+                LiveDiagnosticsLog.event("fresh resolve returned the same signed URL — retrying the malformed manifest on it once")
+            }
+            tune.manifestHead = null
             runCatching {
-                reprepare(p, fresh)
+                reprepare(p, target)
             }.onFailure {
                 _state.value = State.ERROR
                 _buffering.value = false
                 val failRaw = it.message.orEmpty()
-                _error.value = PlayerErrors.visibleFailure(failRaw, fresh, PlaybackFailure.Channel)
+                _error.value = PlayerErrors.visibleFailure(failRaw, target, PlaybackFailure.Channel)
                 _errorInfo.value = ErrorInfo(PlayerErrors.reasonFor(failRaw), exoSpec(), it.message)
             }
         }
