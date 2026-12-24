@@ -50,7 +50,6 @@ object CrashUploader {
     // give the server enough time to finish the submission and answer.
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 150_000
-    private const val MAX_CHARS = 14_000
 
     /** Upload a pending, not-yet-sent crash report in the background. Safe to call every launch. */
     fun uploadPending(context: Context) {
@@ -103,7 +102,7 @@ object CrashUploader {
 
     /** POST one report as mail. Blocking; both callers already run off the main thread. */
     private fun post(app: Context, subject: String, report: String): Boolean {
-        val body = if (report.length > MAX_CHARS) report.substring(0, MAX_CHARS) + "\n...[truncated]" else report
+        val body = MailReportCodec.encodeForMail(report)
         val json = JSONObject()
             // Name, version and report kind in the subject: the version separates releases, and the
             // crash signature threads repeated reports in a mail client's conversation view.

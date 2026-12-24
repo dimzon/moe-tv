@@ -291,10 +291,11 @@ object PlaybackErrorLog {
      * report goes through the crash reporter's FormSubmit transport, so no text is duplicated in two
      * renderers. Synchronous — call from an IO dispatcher.
      *
-     * [maxDiagnosticLines] caps each diagnostics block to its newest lines. A mailed report is cut from
-     * the tail at the transport's character cap, which used to keep the OLDEST diagnostics and drop the
-     * ones leading up to the report; passing [MAIL_DIAGNOSTIC_LINES] here keeps the useful end. The file
-     * export passes no cap and keeps the whole history.
+     * [maxDiagnosticLines] caps each diagnostics block to its newest lines. A mailed report used to be
+     * cut from the tail at the transport's character cap, which kept the OLDEST diagnostics and dropped
+     * the ones leading up to the report; besides [MAIL_DIAGNOSTIC_LINES], the mail transport now
+     * compresses the newest diagnostics block (`MailReportCodec`), so passing [MAIL_DIAGNOSTIC_LINES]
+     * here keeps the useful end compact. The file export passes no cap and keeps the whole history.
      */
     fun reportText(context: Context, maxDiagnosticLines: Int = Int.MAX_VALUE): String {
         val appContext = context.applicationContext

@@ -2125,6 +2125,14 @@
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	token may have expired
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	trust anchor
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	unexpected end of stream
+2	empty	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	--- live diagnostics
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	--- live diagnostics (zlib9+base64url, newest
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	--- report (zlib9+base64url,
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	...[truncated]
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	chars) ---
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	lines) ---
+1	technical	app/src/main/java/tv/own/owntv/core/util/MailReportCodec.kt	of
 1	log	app/src/main/java/tv/own/owntv/core/util/Perf.kt	$label @${SystemClock.elapsedRealtime() - base}ms
 1	log	app/src/main/java/tv/own/owntv/core/util/Perf.kt	OwnTVPerf
 1	log	app/src/main/java/tv/own/owntv/core/util/Perf.kt	process-begin @0ms
