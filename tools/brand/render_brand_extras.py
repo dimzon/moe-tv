@@ -134,7 +134,7 @@ def main():
     for slug, bg_hex, accent_hex, light in rb.VARIANTS:
         pal = rb.palette_for(bg_hex, accent_hex, light)
         bb.set_palette(pal)
-        mark = bb.make_tv_mark(1200)
+        mark = rb.make_pixel_mark(1200) if slug == "pixel" else bb.make_tv_mark(1200)
 
         # Иконки: фон — цвет owntv_icon_bg_<slug> из APK, знак — foreground-слой.
         for kind, suffix in (("square", ""), ("round", "_round"), ("flat", "_flat")):
