@@ -2080,6 +2080,7 @@
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	unknown
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	upload failed: ${t.message}
 1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	upload rejected: $code $response
+1	log	app/src/main/java/tv/own/owntv/core/util/CrashUploader.kt	upload reply lost after request was sent — treating as delivered: ${t.message}
 2	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	Authorization failed
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	CertPath
 1	protocol	app/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	CertificateException

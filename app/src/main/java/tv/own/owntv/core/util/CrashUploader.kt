@@ -113,6 +113,7 @@ object CrashUploader {
         val bytes = json.toString().toByteArray(Charsets.UTF_8)
 
         var connection: HttpURLConnection? = null
+        var bodyWritten = false
         try {
             connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
@@ -127,6 +128,10 @@ object CrashUploader {
                 setRequestProperty("User-Agent", "MOETV/" + CoreBuildInfo.versionName)
             }
             connection.outputStream.use { it.write(bytes) }
+            // The whole POST is out: FormSubmit delivers the mail once it has the body, so a lost or
+            // unreadable reply must not make the crash uploader mail the same report on every launch
+            // (5ba37aa5 arrived twice from 1.34 after such a lost reply).
+            bodyWritten = true
             val code = connection.responseCode
             val input = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = input?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
@@ -134,6 +139,10 @@ object CrashUploader {
             Log.w(TAG, "upload rejected: $code $response")
             return false
         } catch (t: Throwable) {
+            if (bodyWritten) {
+                Log.w(TAG, "upload reply lost after request was sent — treating as delivered: ${t.message}")
+                return true
+            }
             Log.w(TAG, "upload failed: ${t.message}")
             return false
         } finally {
