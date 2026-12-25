@@ -66,15 +66,24 @@ class LiveExoWatchdog(
         // observed, the error belongs to that newer tune — the one diagnostic that tells the two apart
         // in a report.
         val armedTune = engine.tuneNumber
+        // A pre-first-frame handover is final for this watch instance: once a side condition or an
+        // ERROR hands the tune to the controller, the controller either abandons it or starts a fresh
+        // attempt with a new watchdog. Without this gate the main state waiter can wake on the ERROR
+        // that abandon() just published and file the same terminal LIVE_NO_FALLBACK a second time
+        // (seen on NBA TV: two events 5 ms apart, IDLE and BUFFERING, for one tuned attempt).
+        val openingHandover = HandoverGate()
+        val handOverOpening: suspend (String) -> Unit = { reason ->
+            if (stillOurs()) openingHandover.once { handOver(reason) }
+        }
         // Runs alongside the terminal-state wait below: audio and position can be progressing fine, so
         // ExoPlayer never reaches ERROR, while a video track never renders a single frame.
         launch {
             engine.noVideoDetected.first { it }
-            if (stillOurs()) handOver("no video frame rendered (audio plays, no picture)")
+            handOverOpening("no video frame rendered (audio plays, no picture)")
         }
         launch {
             engine.segmentsRefused.first { it }
-            if (stillOurs()) handOver("provider refuses ExoPlayer's signed segment URLs")
+            handOverOpening("provider refuses ExoPlayer's signed segment URLs")
         }
 
         // Bounded, because "neither" is a real outcome. A pre-buffer is requested silence: 10s of it
@@ -111,7 +120,7 @@ class LiveExoWatchdog(
         if (!stillOurs()) return@coroutineScope
 
         if (terminal == null) {
-            handOver("ExoPlayer never opened it (${openBudgetMs / 1000}s, no frame and no error)")
+            handOverOpening("ExoPlayer never opened it (${openBudgetMs / 1000}s, no frame and no error)")
             return@coroutineScope
         }
         if (terminal == LivePreviewEngine.State.ERROR) {
@@ -119,7 +128,7 @@ class LiveExoWatchdog(
             // Dispatchers.Main.immediate — so yield first, or the detail is always read as null.
             yield()
             log("'$channelName' saw ERROR while opening: watchdog tune=#$armedTune, engine tune=#${engine.tuneNumber}")
-            handOver("ExoPlayer error before first frame: ${engine.errorInfo.value?.raw ?: engine.error.value}")
+            handOverOpening("ExoPlayer error before first frame: ${engine.errorInfo.value?.raw ?: engine.error.value}")
             return@coroutineScope
         }
 
@@ -249,5 +258,15 @@ class LiveExoWatchdog(
 
         /** A flapping stream must not fill the log with the same line. */
         private const val STALL_LOG_THROTTLE_MS = 5_000L
+    }
+}
+
+/** One-shot gate for a watchdog's opening handover: concurrent side-effect and ERROR watchers must
+ *  produce a single controller decision, never two terminal events for the same tune. */
+internal class HandoverGate {
+    private val fired = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    suspend fun once(action: suspend () -> Unit) {
+        if (fired.compareAndSet(false, true)) action()
     }
 }

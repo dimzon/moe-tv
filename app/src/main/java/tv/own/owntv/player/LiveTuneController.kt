@@ -208,6 +208,10 @@ class LiveTuneController(
     /** Whether this tune already spent its one automatic fresh re-tune (see [TuneAutoRetry]). Reset in [arm]. */
     private var autoRetuned = false
 
+    /** Whether this tune has already reached its terminal failure. A late watchdog handover after
+     *  abandon() must not file a second LIVE_NO_FALLBACK for the same tune. Reset in [arm]. */
+    private var tuneAbandoned = false
+
     /** Whether this tune came from automatic startup/restore and may wait out the TV's network bring-up. */
     private var autoStartTune = false
     private var autoStartRetries = 0
@@ -616,6 +620,7 @@ class LiveTuneController(
 
     private suspend fun arm(channel: ChannelEntity, source: SourceEntity, autoStart: Boolean) {
         autoRetuned = false
+        tuneAbandoned = false
         autoStartTune = autoStart
         autoStartRetries = 0
         tuneStartedAtMs = host.nowMs()
@@ -670,6 +675,7 @@ class LiveTuneController(
      * is left alone.
      */
     private suspend fun handleTuneFailure(channel: ChannelEntity, source: SourceEntity, reason: String) {
+        if (tuneAbandoned) return // a second handover for the same tune is already decided
         if (!ladder.owns(channel.streamUrl)) return // a newer tune owns the channel now
         val nowMs = host.nowMs()
         // ExoPlayer played this channel, then found its content unplayable (not a connection problem).
@@ -723,6 +729,8 @@ class LiveTuneController(
      * network, or on an empty buffer, which is exactly what the next report needs to distinguish.
      */
     private fun abandon(channel: ChannelEntity, detail: String, outcome: String = "no_fallback") {
+        if (tuneAbandoned) return
+        tuneAbandoned = true
         // The tune is decided. The alarm exists to make exactly this decision, so leaving it armed
         // files a second LIVE_NO_FALLBACK for the same tune when the budget runs out later (seen in a
         // mailed report: the watchdog gave up at 6 s, the 30 s alarm repeated it 24 s after).
