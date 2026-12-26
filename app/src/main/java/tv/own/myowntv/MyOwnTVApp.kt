@@ -156,12 +156,18 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
         Perf.stamp("koin-started")
+        // A recorded SQLITE_CORRUPT marker means the next screen is the recovery screen: keep every
+        // database-backed startup job out of the corrupt database so it cannot crash the process
+        // before the user can read the recovery options. Try again/Reset live in MainActivity.
+        val databaseBlocked = tv.own.owntv.core.database.DatabaseCorruption.hasMarker(this)
         // The `hex → category ids` snapshot every in-memory channel filter reads (visibility, sealing,
         // the Guide's category filter) is written by this one store. Koin creates singletons lazily, so
         // without an explicit resolve nothing would ever start its channel_category observation and
         // every reader would see an empty map for the whole process. Resolve it before any screen can
         // read the snapshot; its DB work runs on Dispatchers.Default, not here.
-        GlobalContext.get().get<tv.own.owntv.core.database.ChannelMembershipStore>()
+        if (!databaseBlocked) {
+            GlobalContext.get().get<tv.own.owntv.core.database.ChannelMembershipStore>()
+        }
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
@@ -169,7 +175,9 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
         // per launch so a rename while the app was closed and a playlist that lost a channel are both
         // reflected on the home screen. IO scope, fully guarded — a TV with no writable launcher
         // provider simply keeps no cards.
-        appScope.launch { runCatching { GlobalContext.get().get<tv.own.owntv.core.tv.TvHomePublisher>().refresh() } }
+        if (!databaseBlocked) {
+            appScope.launch { runCatching { GlobalContext.get().get<tv.own.owntv.core.tv.TvHomePublisher>().refresh() } }
+        }
         // Auto start on wake-up: a force stop ends the wake listener, so the next app start brings it back.
         tv.own.myowntv.features.autostart.AutoStart.onAppStarted(this)
         // Diagnostics switch and the one-shot settings migrations — core's, shared with the phone, which
@@ -185,7 +193,9 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
         // Resolving AutoRefresh pulls in the sync graph — OkHttp/SSL setup and the rename dictionary —
         // which is exactly the work that must not sit on the main thread before the first frame.
         // appScope is IO; start() only schedules the checks, it needs no UI state.
-        appScope.launch { runCatching { GlobalContext.get().get<AutoRefresh>().start(appScope) } }
+        if (!databaseBlocked) {
+            appScope.launch { runCatching { GlobalContext.get().get<AutoRefresh>().start(appScope) } }
+        }
         // Rank the well-known hosts' IPs once per launch (assets/probe_hosts.json): the prober
         // resolves them through the app's own DNS, probes every IP (TCP + TLS) and orders them
         // fastest-first; DnsConfigHolder.dns serves known hosts in that order, so a blackholed
@@ -196,7 +206,9 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
         // Reminders used to be an eager Koin singleton, so their Flow subscription and alarm re-arm
         // ran during startKoin on main, competing with the splash's own DB open. Keep the re-arm on
         // every launch, just move it off the launch path.
-        appScope.launch { runCatching { GlobalContext.get().get<tv.own.owntv.core.reminder.ReminderManager>() } }
+        if (!databaseBlocked) {
+            appScope.launch { runCatching { GlobalContext.get().get<tv.own.owntv.core.reminder.ReminderManager>() } }
+        }
         // The Stage UI's own defaults, once per install: Docked · Compact rail, glass
         // on at 50%, the Stage background; Movies & Series keep an update's layout.
         appScope.launch {
@@ -207,7 +219,9 @@ class MyOwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Co
         // Local sync, rewritten stack: its listener follows pairing existence, passes are tried
         // when OwnTV comes to the front/back or the network returns. The legacy auto-sync starter
         // is intentionally no longer started — its port is not listened to any more.
-        runCatching { GlobalContext.get().get<tv.own.owntv.core.sync2.Sync2Starter>().start() }
+        if (!databaseBlocked) {
+            runCatching { GlobalContext.get().get<tv.own.owntv.core.sync2.Sync2Starter>().start() }
+        }
         // NOTE: cold start does ZERO heavy DB work. Index + ANALYZE maintenance is piggy-backed onto the
         // operation that actually changes the data — ImportFinalizer.finalize() for normal re-syncs, the
         // deferred content-index worker after a fresh import, the EpgRepository refresh after every EPG

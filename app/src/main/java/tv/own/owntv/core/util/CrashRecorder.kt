@@ -56,13 +56,13 @@ object CrashRecorder {
     private val platformRecoveries = java.util.concurrent.atomic.AtomicInteger()
 
     /**
-     * Room 2.8.5 made "query after close" an `IllegalStateException`; its connection pool can also
-     * surface the same torn-down connection as a platform `SQLException` ("connection is closed",
-     * SQLITE_MISUSE). Its invalidation flows can hit either on a connection that was closed under a
-     * still-running `syncTriggers`, with no app code holding a reference to that connection. The
-     * same flows can also fail to OPEN their lazily created connection when the database's lock
-     * file is not writable. Either way the failing coroutine is already dead; only the thread needs
-     * to survive. Bounded like the platform fuse, so a misjudged signature cannot loop.
+     * Room 2.8.5's closed-connection errors are the aftermath of Android's default corruption
+     * handler closing the database (see [DatabaseCorruption]): every query after it fails with
+     * `IllegalStateException` or the platform `SQLException` ("connection is closed", SQLITE_MISUSE).
+     * OwnTV now keeps the database and routes corruption to the recovery screen instead of closing
+     * it, so these failures are no longer survived — letting one through must crash and report the
+     * real stack rather than keep the app running with a dead database. Only the lock-file failure
+     * and the busy-timeout BEGIN failure remain recoverable.
      */
     private const val MAX_ROOM_RECOVERIES = 3
 
@@ -173,6 +173,16 @@ object CrashRecorder {
         }
     }
 
+    /**
+     * Record a handled, non-fatal failure on disk so the next launch can mail it. The crash file
+     * keeps the same format as an uncaught crash; unlike [SURVIVED_LINE]/[SYSTEM_SURVIVED_LINE] a
+     * database corruption report is mailed because it is a real data-integrity event.
+     */
+    fun recordHandled(context: Context, error: Throwable, note: String?) {
+        val app = context.applicationContext
+        runCatching { write(app, Thread.currentThread(), error, note = note) }
+    }
+
     /** The recorded crash, or null when the app has never gone down on this device. */
     fun read(context: Context): String? =
         runCatching { crashFile(context).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
@@ -206,6 +216,7 @@ object CrashRecorder {
      */
     private fun signature(error: Throwable): String = CrashSignature.of(error)
 
+    @Synchronized
     private fun write(
         context: Context,
         thread: Thread,

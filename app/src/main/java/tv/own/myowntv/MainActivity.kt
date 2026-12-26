@@ -93,6 +93,14 @@ open class MainActivity : ComponentActivity() {
             .edit().putBoolean(KEY_ONBOARDED, true).apply()
     }
 
+    private data class DatabaseFailure(val message: String?, val corrupt: Boolean)
+
+    /**
+     * True while the recovery screen is shown; keeps the shell and background database work away
+     * from a database that failed to open or is marked corrupt.
+     */
+    private var databaseRecovery = false
+
     /**
      * The destination is now decided synchronously (the first-run flag), so this latches true at the
      * top of [onCreate] — the only failure it still guards against is a database that cannot be
@@ -214,8 +222,10 @@ open class MainActivity : ComponentActivity() {
      * what it found sealed must not come back first.
      */
     private val onVisibility: (Boolean) -> Unit = { visible ->
-        if (visible) shellViewModel.afterSealCheck { engines.onAppForegrounded() }
-        else { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
+        if (!databaseRecovery) {
+            if (visible) shellViewModel.afterSealCheck { engines.onAppForegrounded() }
+            else { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
+        }
     }
 
     /** "Exit": leave through the launcher, then finish from [onStop] — the crash-free order there.
@@ -234,8 +244,10 @@ open class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // A picture-in-picture window only pauses the activity, so playback there never reaches this.
-        if (!isChangingConfigurations) visibility.activityStopped()
-        handOff.onActivityStopped()
+        if (!databaseRecovery) {
+            if (!isChangingConfigurations) visibility.activityStopped()
+            handOff.onActivityStopped()
+        }
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // "Exit" finishes only now, once the pause has completed — see [finishAfterStop] for why
         // finishing while resumed kills Allwinner H616 Android 10 boxes. finishAndRemoveTask is
@@ -255,7 +267,7 @@ open class MainActivity : ComponentActivity() {
         super.onResume()
         // The bars may have come back while another app, a dialog or a hand-off held the focus — re-hide.
         window.applyFullscreen(fullscreenRequested)
-        handOff.onActivityResumed()
+        if (!databaseRecovery) handOff.onActivityResumed()
     }
 
     /** Every screen this activity opens (an external player, a system settings page) is a hand-off. */
@@ -278,6 +290,7 @@ open class MainActivity : ComponentActivity() {
         // Back in the foreground before the exit's stop hand-off ran (a quick relaunch after a
         // mis-press): not an exit any more.
         finishAfterStop = false
+        if (databaseRecovery) return
         // Paired with onStop (see [onVisibility]); notably the TV screensaver, which kicks in during a long pause.
         visibility.activityStarted()
         // Staleness-based auto refresh on resume (interval modes only — STARTUP is cold-start only). The
@@ -295,7 +308,15 @@ open class MainActivity : ComponentActivity() {
      * is work the first query would have done anyway. A timeout is treated as "healthy" so a slow
      * device never sits on a blank window.
      */
-    private suspend fun probeDatabase(): String? {
+    private suspend fun probeDatabase(): DatabaseFailure? {
+        // The corruption handler writes this marker before any Room query can fail again: do not
+        // open the marked database, show the recovery screen with the recorded diagnosis instead.
+        if (tv.own.owntv.core.database.DatabaseCorruption.hasMarker(this)) {
+            return DatabaseFailure(
+                tv.own.owntv.core.database.DatabaseCorruption.summary(this),
+                corrupt = true,
+            )
+        }
         // Core configures a SQLiteDriver, so opening a writer connection is what forces Room to run
         // its migration chain now rather than inside the first query. IO + timeout keep the main
         // thread free: an old `worker.join(5_000)` stalled the first frame on slow eMMC boxes.
@@ -305,10 +326,18 @@ open class MainActivity : ComponentActivity() {
                     .exceptionOrNull()
             }
         }
+        // The open/migration itself may have hit a corrupt page and written the marker while
+        // opening; route that to recovery before treating the probe as healthy.
+        if (tv.own.owntv.core.database.DatabaseCorruption.hasMarker(this)) {
+            return DatabaseFailure(
+                tv.own.owntv.core.database.DatabaseCorruption.summary(this),
+                corrupt = true,
+            )
+        }
         // A timeout is treated as "healthy" — a slow device must never sit on a blank window.
         val error = failure?.let { it.message ?: it.javaClass.simpleName }
         if (error != null) Log.e(TAG, "database probe failed: $error")
-        return error
+        return error?.let { DatabaseFailure(it, corrupt = false) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -325,6 +354,7 @@ open class MainActivity : ComponentActivity() {
         // postSplashScreenTheme (Theme.MyOwnTV), so the activity ends up in the same theme as before.
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        databaseRecovery = tv.own.owntv.core.database.DatabaseCorruption.hasMarker(this)
         tv.own.myowntv.features.pip.PictureInPictureWindow.attach(this, get())
         // The window only pauses the activity, so onStop's relock never runs while it is open: going into
         // it is leaving the app, and a channel from a category the PIN opened stops there too.
@@ -346,20 +376,26 @@ open class MainActivity : ComponentActivity() {
         // The probe runs on IO with a bounded timeout; onCreate returns immediately and the splash
         // stays up until contentReady flips inside this coroutine.
         lifecycleScope.launch {
-        val dbError = probeDatabase()
+        val dbFailure = probeDatabase()
         probePending = false
-        if (dbError != null) {
+        if (dbFailure != null) {
+            databaseRecovery = true
             contentReady = true // the recovery screen IS the destination — don't hold the splash over it
             startupSettled = true
             setContent {
                 tv.own.myowntv.features.recovery.DatabaseRecoveryScreen(
-                    message = dbError,
+                    message = dbFailure.message,
+                    corrupt = dbFailure.corrupt,
                     onRetry = { recreate() },
                     onResetData = {
                         // Explicit, twice-confirmed user choice — the only thing that clears a
-                        // database SQLite refuses to open. Never automatic: automatic deletion was a real bug once.
+                        // corrupt or unopenable database. Never automatic: silent deletion was a real bug.
+                        tv.own.owntv.core.database.DatabaseCorruption.clear(this@MainActivity)
                         runCatching { deleteDatabase(tv.own.owntv.core.database.OwnTVDatabase.NAME) }
                         finishAffinity()
+                        // Kill the process so the next launch runs Application.onCreate and starts
+                        // its database-backed background work again cleanly.
+                        android.os.Process.killProcess(android.os.Process.myPid())
                     },
                 )
             }

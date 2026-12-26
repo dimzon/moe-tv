@@ -88,7 +88,9 @@
     <string name="update_install_rejected">Системний інсталятор відхилив оновлення: <xliff:g id="reason">%1$s</xliff:g></string>
     <string name="update_ready">МОЁ ТВ v<xliff:g id="available">%1$s</xliff:g> готова до встановлення (у вас v<xliff:g id="current">%2$s</xliff:g>).</string>
     <string name="recovery_title">МОЁ ТВ не вдалося відкрити базу даних</string>
+    <string name="recovery_title_corrupt">МОЁ ТВ виявив пошкоджену базу даних</string>
     <string name="recovery_data_safe_full">Сталася помилка оновлення бази даних. Канали завантажаться з сервера знову.\n\nБудь ласка, повідомте про це, щоб проблему можна було усунути, і додайте наведене нижче повідомлення.</string>
+    <string name="recovery_data_corrupt_full">Файл бази даних пошкоджено. Дані не видалено автоматично — файл збережено на пристрої, щоб їх можна було відновити з резервної копії.\n\nБудь ласка, повідомте про це й додайте наведене нижче повідомлення, щоб знайти причину. Якщо резервної копії немає, можна скинути дані застосунку в крайньому разі.</string>
     <string name="recovery_retry">Спробувати ще раз</string>
     <string name="recovery_backup_hint">Якщо у вас є файл резервної копії, можна скинути дані застосунку, а потім відновити їх. Під час скидання видаляється усе, що зберігається на цьому пристрої.</string>
     <string name="recovery_confirm_reset">Підтвердження: видалити всі дані застосунку</string>

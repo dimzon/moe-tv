@@ -153,8 +153,12 @@
 
     <!-- Translators: Dialog title for the database recovery screen. "МОЁ ТВ" is a brand name. -->
     <string name="recovery_title">МОЁ ТВ could not open its database</string>
+    <!-- Translators: Dialog title on the recovery screen when SQLite reported database corruption. "МОЁ ТВ" is a brand name. -->
+    <string name="recovery_title_corrupt">МОЁ ТВ found a damaged database</string>
     <!-- Translators: Body text on the recovery screen explaining that data is safe and requesting a bug report. -->
     <string name="recovery_data_safe_full">This is a database upgrade failure. Channels will be downloaded from the server again.\n\nPlease report this so it can be fixed, and include the message below.</string>
+    <!-- Translators: Body text on the recovery screen when SQLite reported database corruption. The file is intentionally kept instead of deleted. -->
+    <string name="recovery_data_corrupt_full">The database file is damaged. Your data was not deleted automatically — the file is still on this device for recovery from a backup.\n\nPlease report this with the message below so the cause can be found. If there is no backup, you can reset the app data as a last resort.</string>
     <!-- Translators: Button on the recovery screen to retry opening the database. -->
     <string name="recovery_retry">Try again</string>
     <!-- Translators: Hint text on the recovery screen suggesting the user restore from a backup. -->

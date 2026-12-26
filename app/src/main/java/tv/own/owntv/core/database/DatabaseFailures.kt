@@ -6,19 +6,16 @@ import android.database.sqlite.SQLiteDatabaseLockedException
 import java.io.FileNotFoundException
 
 /**
- * Room 2.8 marks a suspending query or an invalidation-tracker operation that reaches an already
- * closed connection in one of two shapes:
+ * Room 2.8.5's two closed-connection shapes. They are NOT a normal Room race: the only way the
+ * shared connection is closed is Android's `DefaultDatabaseErrorHandler` reacting to SQLITE_CORRUPT
+ * (it calls `db.close()` and deletes the file). OwnTV now installs `OwnTVDatabaseErrorHandler` via
+ * `OwnTVSQLiteDriver`, which keeps the database and marks it for recovery, so these strings should
+ * not occur anymore. If they ever do, they are recorded as a fatal crash instead of being survived
+ * with a dead database.
  *
- * - `IllegalStateException` ("attempt to re-open an already-closed object: SQLiteDatabase: …") from
- *   the suspending-query path;
- * - the platform `SQLException` ("Error code: 21, message: connection is closed") from
- *   `useConnection` in the connection pool (crash ad222285, 1.20/183, TUVIO Android 11) — code 21
- *   is SQLITE_MISUSE, i.e. a statement run on a connection that was closed underneath it.
- *
- * The app never closes [OwnTVDatabase] itself, so both are library races around a connection torn
- * down under a still-running flow — not a programming error in a DAO call site. Deliberately
- * strict: a different `IllegalStateException`, and a `SQLException` with any other message or
- * error code, must still crash.
+ * `IllegalStateException` means `SQLiteDatabase`'s reference count reached zero; the platform
+ * `SQLException` is `SQLITE_MISUSE` (21) from `SupportSQLiteConnection.prepare` seeing
+ * `db.isOpen == false`. Kept for search's read-only convenience guard and diagnostics.
  */
 fun Throwable.isClosedDatabaseFailure(): Boolean =
     isAlreadyClosedObjectFailure() || isClosedConnectionFailure()
@@ -82,14 +79,14 @@ fun Throwable.isCorruptDatabaseFailure(): Boolean =
         message?.contains("database disk image is malformed", ignoreCase = true) == true
 
 /**
- * Room connection failures the recorder may survive instead of dying to: a connection closed under
- * a running flow, a connection that could not be opened because its lock file is not writable, or
- * a `BEGIN` that outwaited the busy timeout against another writer. All leave the coroutine dead
- * and the thread unnecessary, while the app stays alive and the next launch's database probe can
- * offer the recovery screen. Narrow enough to live next to the platform-crash filter in
- * [tv.own.owntv.core.util.CrashRecorder].
+ * Room connection failures the recorder may still survive: a connection that could not be opened
+ * because its lock file is not writable, or a `BEGIN` that outwaited the busy timeout against
+ * another writer. Both leave the coroutine dead and the thread unnecessary, while the database
+ * itself remains usable for the next connection. Closed-connection errors are deliberately not
+ * here: they mean the database was closed underneath Room (the old corruption aftermath) and the
+ * app must not keep running on a dead connection.
  */
 fun isRecoverableRoomConnectionCrash(error: Throwable): Boolean =
-    error.isClosedDatabaseFailure() || error.isDatabaseLockFailure() || error.isDatabaseLockedBusyFailure()
+    error.isDatabaseLockFailure() || error.isDatabaseLockedBusyFailure()
 
 private const val MAX_CAUSE_DEPTH = 10

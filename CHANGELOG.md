@@ -68,7 +68,7 @@
 - **A database lock-file failure no longer kills the app: the query is dropped and the next launch offers the recovery screen**
 - **A database locked by a running import no longer kills the app mid-playback: writes wait up to five seconds for the lock, and a timed-out query is dropped instead**
 - **A database left index-less by an interrupted import no longer crash-loops on app upgrade: the missing indexes are restored before the migration is validated**
-- **A database connection closed under a running query no longer kills the app: the query is dropped and the app keeps running**
+- **A damaged database file is kept for recovery instead of being silently deleted after SQLite reports corruption**
 - **The playback report names the failure reason (e.g. a provider HTTP 404), so a dead channel reads differently from an app fault**
 - **A channel whose preview failed is retried on opening instead of failing at once**
 - **A live channel whose playlist came back malformed mid-stream is reconnected and re-fetched instead of being written off**

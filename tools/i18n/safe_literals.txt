@@ -755,6 +755,19 @@
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	movies_fts
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	room_fts_content_sync_${it}_AFTER_INSERT
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
+2	log	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	OwnTVDatabase
+1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	SQLite database corruption — file kept for recovery
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	SQLite reported database corruption (file kept for recovery)
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	SQLite reported database corruption in $path
+1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	SQLite reported database corruption in $path — keeping the file for recovery
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	at $frame
+1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	could not write database corruption marker: ${it.message}
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	database: $dbPath
+1	file-path	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	database_corruption.txt
+1	file-path	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	diagnostics
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	thread: $threadName
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	time: $stamp
+1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseCorruption.kt	yyyy-MM-dd HH:mm:ss
 1	log	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	.lck
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	Error code: 21
 1	technical	app/src/main/java/tv/own/owntv/core/database/DatabaseFailures.kt	SQLiteDatabase
@@ -798,6 +811,7 @@
 1	sql	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	sortOrder
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	sourceStartMs
 1	room-schema	app/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	sourceStopMs
+1	compiler	app/src/main/java/tv/own/owntv/core/database/OwnTVSQLiteDriver.kt	RestrictedApi
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE id IN (:ids)
 1	sql	app/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT * FROM categories ORDER BY sortOrder ASC, name ASC

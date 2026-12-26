@@ -88,7 +88,9 @@
     <string name="update_install_rejected">Системный установщик отклонил обновление: <xliff:g id="reason">%1$s</xliff:g></string>
     <string name="update_ready">МОЁ ТВ v<xliff:g id="available">%1$s</xliff:g> готова к установке (у вас v<xliff:g id="current">%2$s</xliff:g>).</string>
     <string name="recovery_title">МОЁ ТВ не удалось открыть базу данных</string>
+    <string name="recovery_title_corrupt">МОЁ ТВ обнаружил повреждённую базу данных</string>
     <string name="recovery_data_safe_full">Произошёл сбой обновления базы данных. Каналы загрузятся с сервера заново.\n\nПожалуйста, сообщите об этом, чтобы проблему можно было устранить, и приложите сообщение ниже.</string>
+    <string name="recovery_data_corrupt_full">Файл базы данных повреждён. Данные не удалены автоматически — файл сохранён на устройстве, чтобы их можно было восстановить из резервной копии.\n\nПожалуйста, сообщите об этом и приложите сообщение ниже, чтобы найти причину. Если резервной копии нет, можно сбросить данные приложения в крайнем случае.</string>
     <string name="recovery_retry">Попробовать ещё раз</string>
     <string name="recovery_backup_hint">Если у вас есть файл резервной копии, можно сбросить данные приложения, а затем восстановить их. При сбросе удаляется всё, что хранится на этом устройстве.</string>
     <string name="recovery_confirm_reset">Подтверждение: удалить все данные приложения</string>

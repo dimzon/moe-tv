@@ -18,13 +18,16 @@ class DatabaseFailuresTest {
     }
 
     @Test
-    fun `room closed connection crash is recognized verbatim`() {
+    fun `room closed connection crash is recognized as the old corruption aftermath`() {
         val error = IllegalStateException(
             "attempt to re-open an already-closed object: SQLiteDatabase: " +
                 "/data/user/0/com.github.dimzon.owntv/databases/owntv.db",
         )
         assertTrue(error.isClosedDatabaseFailure())
-        assertTrue(isRecoverableRoomConnectionCrash(error))
+        // Closed connection is no longer survived: it means DefaultDatabaseErrorHandler closed the
+        // database after SQLITE_CORRUPT. The custom error handler keeps the file and routes to
+        // recovery; letting this through must report rather than keep a dead database running.
+        assertFalse(isRecoverableRoomConnectionCrash(error))
     }
 
     @Test
@@ -41,12 +44,12 @@ class DatabaseFailuresTest {
     }
 
     @Test
-    fun `room closed connection sql exception is recognized verbatim`() {
-        // Crash ad222285 (1.20/183, TUVIO, Android 11): a statement ran on a connection the pool had
-        // closed underneath it; SQLite reports SQLITE_MISUSE (21).
+    fun `room closed connection sql exception is recognized but no longer survived`() {
+        // Crash ad222285 (1.20/183, TUVIO, Android 11): a statement ran on a connection the default
+        // corruption handler had closed; SQLite reports SQLITE_MISUSE (21).
         val error = sqlError("Error code: 21, message: connection is closed")
         assertTrue(error.isClosedDatabaseFailure())
-        assertTrue(isRecoverableRoomConnectionCrash(error))
+        assertFalse(isRecoverableRoomConnectionCrash(error))
     }
 
     @Test

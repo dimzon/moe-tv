@@ -3,7 +3,6 @@ package tv.own.owntv.core.di
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
@@ -23,7 +22,11 @@ val databaseModule = module {
             // newer syntax were rewritten to be version-independent (the manual-order sort moved to
             // Kotlin — see ManualOrdering — and the tombstone upsert to UPDATE + INSERT OR IGNORE).
             // So the platform engine suffices.
-            .setDriver(AndroidSQLiteDriver())
+            // The platform driver must be our subclass: AndroidSQLiteDriver opens with the
+            // framework's DefaultDatabaseErrorHandler, which closes and deletes the database file
+            // on SQLITE_CORRUPT. OwnTVSQLiteDriver installs OwnTVDatabaseErrorHandler instead and
+            // preserves the file for the recovery screen (crashes 1f1ee8ec/f3006b0a).
+            .setDriver(tv.own.owntv.core.database.OwnTVSQLiteDriver(androidContext()))
             // Public releases start at v8. Keep the chain explicit and shared with migration tests;
             // an older/unknown schema must surface the existing recovery UI, never wipe user data.
             .addMigrations(*OwnTVDatabase.ALL_MIGRATIONS)

@@ -88,7 +88,9 @@
     <string name="update_install_rejected">Сістэмны ўсталёўшчык адхіліў абнаўленне: <xliff:g id="reason">%1$s</xliff:g></string>
     <string name="update_ready">МОЁ ТВ v<xliff:g id="available">%1$s</xliff:g> гатовая да ўсталёўкі (у вас v<xliff:g id="current">%2$s</xliff:g>).</string>
     <string name="recovery_title">МОЁ ТВ не ўдалося адкрыць базу даных</string>
+    <string name="recovery_title_corrupt">МОЁ ТВ выявіў пашкоджаную базу даных</string>
     <string name="recovery_data_safe_full">Адбыўся збой абнаўлення базы даных. Каналы загрузяцца з сервера зноў.\n\nКалі ласка, паведаміце пра гэта, каб праблему можна было выправіць, і дадайце паведамленне ніжэй.</string>
+    <string name="recovery_data_corrupt_full">Файл базы даных пашкоджаны. Даныя не выдалены аўтаматычна — файл захаваны на прыладзе, каб іх можна было аднавіць з рэзервовай копіі.\n\nКалі ласка, паведаміце пра гэта і дадайце паведамленне ніжэй, каб знайсці прычыну. Калі рэзервовай копіі няма, можна скінуць даныя праграмы ў крайнім выпадку.</string>
     <string name="recovery_retry">Паспрабаваць яшчэ раз</string>
     <string name="recovery_backup_hint">Калі ў вас ёсць файл рэзервовай копіі, можна скінуць даныя праграмы, а потым аднавіць іх. Пры скідзе выдаляецца ўсё, што захоўваецца на гэтай прыладзе.</string>
     <string name="recovery_confirm_reset">Пацвярджэнне: выдаліць усе даныя праграмы</string>
