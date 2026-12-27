@@ -1,6 +1,7 @@
 package tv.own.myowntv.ui.format
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,5 +49,14 @@ class TimeFormatTest {
         val german = DateFormatterKey(Locale.GERMANY, "EEEdMMM", utc.id)
 
         assertNotEquals(us, german)
+    }
+
+    @Test
+    fun `24-hour pattern detection ignores quoted literals`() {
+        assertTrue(is24HourPattern("HH:mm"))
+        assertTrue(is24HourPattern("k:mm"))
+        assertFalse(is24HourPattern("h:mm a"))
+        assertFalse(is24HourPattern("'H:mm' h:mm a"))
+        assertTrue(is24HourPattern("'o''clock' HH"))
     }
 }

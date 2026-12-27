@@ -23,7 +23,7 @@ fun rememberSystemTimeFormatter(): (Long) -> String {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val formatter = remember(context, configuration) {
-        DateFormat.getTimeFormat(context)
+        systemTimeFormat(context)
     }
     return remember(formatter) {
         val date = Date(0L)
@@ -36,7 +36,52 @@ fun rememberSystemTimeFormatter(): (Long) -> String {
 }
 
 fun formatSystemTime(context: Context, ms: Long): String {
-    return DateFormat.getTimeFormat(context).format(Date(ms))
+    return systemTimeFormat(context).format(Date(ms))
+}
+
+/**
+ * `DateFormat.getTimeFormat(context)` asks the Settings provider for the 24-hour setting. On some
+ * old devices that provider is transiently unavailable (seen on LGE Android 6 under memory
+ * pressure: NPE in `Settings$NameValueCache.getStringForUser`), so fall back to the locale's own
+ * short time pattern instead of taking the clock and every EPG time label down with it.
+ */
+internal fun systemTimeFormat(context: Context): java.text.DateFormat =
+    try {
+        DateFormat.getTimeFormat(context)
+    } catch (_: RuntimeException) {
+        java.text.DateFormat.getTimeInstance(
+            java.text.DateFormat.SHORT,
+            context.resources.configuration.firstLocaleCompat(),
+        )
+    }
+
+/** Same Settings-provider fallback as [systemTimeFormat], for the hour-cycle choice. */
+internal fun is24HourFormatCompat(context: Context): Boolean =
+    try {
+        DateFormat.is24HourFormat(context)
+    } catch (_: RuntimeException) {
+        val locale = context.resources.configuration.firstLocaleCompat()
+        is24HourPattern(DateFormat.getBestDateTimePattern(locale, "jm"))
+    }
+
+/** True when [pattern] carries a 24-hour field (`H` or `k`) outside quoted literals. */
+internal fun is24HourPattern(pattern: String): Boolean {
+    var quoted = false
+    var i = 0
+    while (i < pattern.length) {
+        when (val c = pattern[i]) {
+            '\'' -> {
+                if (i + 1 < pattern.length && pattern[i + 1] == '\'') {
+                    i += 2
+                    continue
+                }
+                quoted = !quoted
+            }
+            'H', 'k' -> if (!quoted) return true
+        }
+        i++
+    }
+    return false
 }
 
 @Composable
@@ -70,7 +115,7 @@ fun formatBestDateTime(
     dateSkeleton: String,
     ms: Long,
 ): String {
-    val skeleton = combinedDateTimeSkeleton(dateSkeleton, DateFormat.is24HourFormat(context))
+    val skeleton = combinedDateTimeSkeleton(dateSkeleton, is24HourFormatCompat(context))
     return formatBestDate(context, skeleton, ms)
 }
 

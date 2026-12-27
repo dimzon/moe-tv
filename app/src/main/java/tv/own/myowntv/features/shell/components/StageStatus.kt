@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -43,7 +42,7 @@ import tv.own.myowntv.ui.theme.LocalStagePalette
 import tv.own.myowntv.ui.theme.mpx
 import tv.own.myowntv.ui.theme.mpxSp
 import tv.own.myowntv.ui.theme.stageText
-import java.util.Date
+import tv.own.myowntv.ui.format.rememberSystemTimeFormatter
 
 /** The Continue pill's content: the icon, the small action label ("Resume") and the title. */
 data class ContinuePill(val icon: MyOwnTVIcon, val iconFilled: Boolean, val action: String, val title: String, val onClick: () -> Unit)
@@ -110,11 +109,11 @@ fun StageClock(weatherInfo: WeatherInfo?, fahrenheit: Boolean, colors: ClockColo
     val timeColor = clockColor(colors.time, StageColors.Text)
     val dateColor = clockColor(colors.date, StageColors.Muted)
     val weatherColor = clockColor(colors.weather, StageColors.Muted)
-    val context = LocalContext.current
     val locale = LocalConfiguration.current.firstLocaleCompat()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(15_000); now = System.currentTimeMillis() } }
-    val time = remember(now) { DateFormat.getTimeFormat(context).format(Date(now)) }
+    val formatTime = rememberSystemTimeFormatter()
+    val time = formatTime(now)
     val date = remember(now, locale) {
         android.text.format.DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), now).toString()
     }
