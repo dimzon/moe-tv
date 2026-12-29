@@ -306,6 +306,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS `index_content_order_contextKey_itemId`
 | Значение | Что это |
 |---|---|
 | `__fav__` (`ContentOrderEntity.FAV_CONTEXT`) | порядок внутри «Избранного» |
+| `__all__` (`ContentOrderEntity.ALL_CONTEXT`) | порядок внутри «Всех каналов» |
 | `<sourceId>:<remoteId или name>` (`CustomizeKeys.category`) | порядок внутри папки-категории (sourceId — константа 1) |
 | `custom:<uuid>` (`CustomizeKeys.CUSTOM_PREFIX`) | порядок внутри пользовательской составной категории |
 

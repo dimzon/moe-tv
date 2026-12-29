@@ -45,7 +45,8 @@ data class WatchHistoryEntity(
 )
 data class ContentOrderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** A category stable key (CustomizeKeys.category) for a folder, or [FAV_CONTEXT] for Favorites. */
+    /** A category stable key (CustomizeKeys.category) for a folder, [FAV_CONTEXT] for Favorites or
+     *  [ALL_CONTEXT] for All Channels. */
     val contextKey: String,
     val itemId: String,
     val position: Int,
@@ -61,6 +62,9 @@ data class ContentOrderEntity(
     companion object {
         /** Sentinel [contextKey] for the per-section Favorites list. */
         const val FAV_CONTEXT = "__fav__"
+
+        /** Sentinel [contextKey] for the All Channels list. */
+        const val ALL_CONTEXT = "__all__"
     }
 }
 

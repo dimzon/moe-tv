@@ -531,7 +531,7 @@ fun LiveScreen(
     }
     val onCategoryLongSelect: (Int) -> Unit = { idx ->
         railItems.getOrNull(idx)?.let { item ->
-            if (item.key is LiveKey.Folder || item.key is LiveKey.Custom) {
+            if (item.key is LiveKey.Folder || item.key is LiveKey.Custom || item.key == LiveKey.All) {
                 contextCategory = item
                 contextCategoryKey = item.key
             }
@@ -924,7 +924,10 @@ fun LiveScreen(
             subtitle = headerLabel.orEmpty(),
             isFavorite = favoriteIds.contains(ch.id),
             isHomePinned = homePinnedIds.contains(ch.id),
-            canMove = selectedKey is LiveKey.Folder || selectedKey is LiveKey.Custom || selectedKey == LiveKey.Favorites,
+            canMove = selectedKey is LiveKey.Folder || selectedKey is LiveKey.Custom ||
+                selectedKey == LiveKey.Favorites || selectedKey == LiveKey.All,
+            canMoveToCategory = selectedKey is LiveKey.Folder || selectedKey is LiveKey.Custom ||
+                selectedKey == LiveKey.Favorites,
             isHistory = selectedKey == LiveKey.History,
             onToggleFavorite = { vm.toggleFavorite(ch); contextChannel = null },
             onToggleHomeScreen = {
@@ -1068,6 +1071,7 @@ private fun ChannelContextMenu(
     isFavorite: Boolean,
     isHomePinned: Boolean,
     canMove: Boolean,
+    canMoveToCategory: Boolean,
     isHistory: Boolean,
     onToggleFavorite: () -> Unit,
     onToggleHomeScreen: () -> Unit,
@@ -1114,6 +1118,8 @@ private fun ChannelContextMenu(
         if (isHistory) add(MenuAction("remove_history", stringResource(R.string.content_remove_history), MyOwnTVIcon.HISTORY, group = chan, onClick = onRemoveFromHistory))
         if (canMove) {
             add(MenuAction("move", stringResource(R.string.content_move), MyOwnTVIcon.MOVE, group = organise, onClick = onMove))
+        }
+        if (canMoveToCategory) {
             add(MenuAction("move_to_category", stringResource(R.string.content_move_to_category), MyOwnTVIcon.FOLDER, group = organise, onClick = onMoveToCategory))
         }
         if (onRemoveFromCategory != null) {

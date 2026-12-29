@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.customize.SectionCustomizations
 import tv.own.owntv.core.customize.seals
+import tv.own.owntv.core.database.AllManualOrderPagingSource
 import tv.own.owntv.core.database.ManualOrderPagingSource
 import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.CustomCategoryDao
@@ -34,7 +35,14 @@ fun livePagingSource(
     val playlist = sort == SettingsRepository.SortMode.PLAYLIST
     return if (query.isBlank()) {
         when (key) {
-            LiveKey.All -> if (playlist) channelDao.pagingAllOriginal() else channelDao.pagingAll()
+            LiveKey.All -> {
+                val ctxKey = ContentOrderEntity.ALL_CONTEXT
+                if (!hasManualOrder(ctxKey)) {
+                    if (playlist) channelDao.pagingAllOriginal() else channelDao.pagingAll()
+                } else {
+                    AllManualOrderPagingSource(channelDao, ctxKey, alpha = !playlist)
+                }
+            }
             LiveKey.Favorites -> channelDao.pagingFavoritesManual(ContentOrderEntity.FAV_CONTEXT)
             LiveKey.History -> channelDao.pagingHistory()
             is LiveKey.Custom -> ManualOrderPagingSource({ customCategoryDao.baseChannelsManual(key.id) }, alpha = !playlist)

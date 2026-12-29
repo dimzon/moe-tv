@@ -233,8 +233,9 @@ class CustomizeViewModel(
     /**
      * Puts the playlists this section is showing (the top-right choice) back to what they provide: their hidden categories
      * and items show again, their renames and category order are cleared, items moved out of their
-     * folders return and their manual item orders are dropped. Other playlists, custom categories
-     * (and what is in them), Favorites and the guide matches are left alone.
+     * folders return and their manual item orders (including All Channels) are dropped. Other
+     * playlists, custom categories (and what is in them), Favorites and the guide matches are left
+     * alone.
      *
      * Keys are "<sourceId>:<id>", so a playlist's entries are the ones whose prefix is one of the
      * selected source ids; "custom:…" keys never match.
@@ -245,7 +246,7 @@ class CustomizeViewModel(
             val ids = setOf(SingleSource.id)
             fun mine(key: String) = key.substringBefore(':').toLongOrNull() in ids
             contentOrderDao.observeContextKeys().first()
-                .filter { it != ContentOrderEntity.FAV_CONTEXT && mine(it) }
+                .filter { it == ContentOrderEntity.ALL_CONTEXT || (it != ContentOrderEntity.FAV_CONTEXT && mine(it)) }
                 .forEach { contentOrderDao.clearContext(it) }
             customize.update(type) {
                 it.copy(

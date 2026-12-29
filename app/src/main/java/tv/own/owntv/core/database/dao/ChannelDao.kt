@@ -9,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import tv.own.owntv.core.database.AllManualOrderPlan
 import tv.own.owntv.core.database.ManualOrderRow
 import tv.own.owntv.core.database.ManualOrdering
 import tv.own.owntv.core.database.entity.ChannelEntity
@@ -206,6 +207,60 @@ interface ChannelDao {
     /** Bounded snapshot of a folder in manual order, for the Move session's in-memory reorder. */
     suspend fun snapshotByCategoryManual(categoryId: Long, contextKey: String, alpha: Boolean, limit: Int): List<ChannelEntity> =
         ManualOrdering.order(baseByCategoryManual(categoryId, contextKey), alpha).take(limit)
+
+    /** Whether [contextKey] has any saved manual-order rows. */
+    @Query("SELECT EXISTS(SELECT 1 FROM content_order WHERE contextKey = :contextKey)")
+    suspend fun hasManualOrder(contextKey: String): Boolean
+
+    // --- Manual order for All Channels — pinned rows plus paged reads of the unpinned base order,
+    //     so the huge catalogue list never has to be materialized in Kotlin (see AllManualOrderPlan). ---
+    @Query(
+        "SELECT c.*, o.position AS pos, 0 AS mp FROM channels c " +
+            "INNER JOIN content_order o ON o.itemId = c.remoteId AND o.contextKey = :contextKey",
+    )
+    suspend fun movedAllManual(contextKey: String): List<ManualOrderRow>
+
+    @Query(
+        "SELECT COUNT(*) FROM channels c " +
+            "LEFT JOIN content_order o ON o.itemId = c.remoteId AND o.contextKey = :contextKey " +
+            "WHERE o.itemId IS NULL",
+    )
+    suspend fun unmovedCountAllManual(contextKey: String): Int
+
+    @Query(
+        "SELECT c.* FROM channels c " +
+            "LEFT JOIN content_order o ON o.itemId = c.remoteId AND o.contextKey = :contextKey " +
+            "WHERE o.itemId IS NULL ORDER BY c.sortOrder ASC, c.name ASC LIMIT :limit OFFSET :offset",
+    )
+    suspend fun unmovedAllManualPlaylist(contextKey: String, offset: Int, limit: Int): List<ChannelEntity>
+
+    @Query(
+        "SELECT c.* FROM channels c " +
+            "LEFT JOIN content_order o ON o.itemId = c.remoteId AND o.contextKey = :contextKey " +
+            "WHERE o.itemId IS NULL ORDER BY c.name ASC, c.sortOrder ASC LIMIT :limit OFFSET :offset",
+    )
+    suspend fun unmovedAllManualAlpha(contextKey: String, offset: Int, limit: Int): List<ChannelEntity>
+
+    suspend fun unmovedAllManualPage(
+        contextKey: String,
+        alpha: Boolean,
+        offset: Int,
+        limit: Int,
+    ): List<ChannelEntity> =
+        if (alpha) unmovedAllManualAlpha(contextKey, offset, limit)
+        else unmovedAllManualPlaylist(contextKey, offset, limit)
+
+    /** Bounded snapshot of All Channels in manual order, for the zap list and the Move session. */
+    suspend fun snapshotAllManual(contextKey: String, alpha: Boolean, limit: Int): List<ChannelEntity> {
+        val plan = AllManualOrderPlan(movedAllManual(contextKey), unmovedCountAllManual(contextKey))
+        return plan.page(0, limit) { offset, count ->
+            unmovedAllManualPage(contextKey, alpha, offset, count)
+        }
+    }
+
+    /** [snapshotAllManual] only when saved rows exist — lets the guide skip the extra queries when untouched. */
+    suspend fun snapshotAllManualIfOrdered(contextKey: String, alpha: Boolean, limit: Int): List<ChannelEntity>? =
+        if (!hasManualOrder(contextKey)) null else snapshotAllManual(contextKey, alpha, limit)
 
     /** Bounded snapshot across the catalogue, in provider order — the in-player zap /
      *  channel-list fallback for a channel that has no category of its own. */

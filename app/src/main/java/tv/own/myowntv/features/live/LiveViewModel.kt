@@ -500,6 +500,10 @@ class LiveViewModel(
 
     /** What restoring [key]'s category to the playlist default would undo (empty when nothing). */
     suspend fun categoryRestorePlan(key: LiveKey): CategoryRestorePlan {
+        if (key == LiveKey.All) {
+            val ordered = ContentOrderEntity.ALL_CONTEXT in contentOrderDao.observeContextKeys().first()
+            return CategoryRestorePlan(hasOrder = ordered)
+        }
         val contextKey = categoryContextKey(key) ?: return CategoryRestorePlan()
         return planCategoryRestore(customize, contentOrderDao, MediaType.LIVE, contextKey, customCategoryDao) {
             when (key) {
@@ -512,6 +516,10 @@ class LiveViewModel(
 
     /** Back to the playlist's order and contents (see [restoreCategoryToDefault]). */
     fun restoreCategory(key: LiveKey) {
+        if (key == LiveKey.All) {
+            viewModelScope.launch { contentOrderDao.clearContext(ContentOrderEntity.ALL_CONTEXT) }
+            return
+        }
         val contextKey = categoryContextKey(key) ?: return
         viewModelScope.launch {
             restoreCategoryToDefault(customize, contentOrderDao, MediaType.LIVE, contextKey, categoryRestorePlan(key))
@@ -998,6 +1006,11 @@ class LiveViewModel(
         val raw = withContext(Dispatchers.IO) {
             when (key) {
                 LiveKey.Favorites -> channelDao.snapshotFavoritesManual(ContentOrderEntity.FAV_CONTEXT, ZAP_LIST_LIMIT)
+                LiveKey.All -> channelDao.snapshotAllManual(
+                    ContentOrderEntity.ALL_CONTEXT,
+                    sortMode.value == SettingsRepository.SortMode.ALPHA,
+                    ZAP_LIST_LIMIT,
+                )
                 else -> channelDao.snapshotAll(ZAP_LIST_LIMIT)
             }
         }
@@ -1034,7 +1047,11 @@ class LiveViewModel(
                 channelDao.snapshotByCategoryManual(catId, folderContextKeys.value[catId] ?: "", sortMode.value == SettingsRepository.SortMode.ALPHA, ZAP_LIST_LIMIT)
             } else {
                 // No category on this row (an entry imported without one) — fall back to All Channels.
-                channelDao.snapshotAll(ZAP_LIST_LIMIT)
+                channelDao.snapshotAllManual(
+                    ContentOrderEntity.ALL_CONTEXT,
+                    sortMode.value == SettingsRepository.SortMode.ALPHA,
+                    ZAP_LIST_LIMIT,
+                )
             }
         }
         val cust = custom.value
@@ -1684,15 +1701,17 @@ class LiveViewModel(
                 is LiveKey.Folder -> folderContextKeys.value[key.id] ?: return@launch
                 is LiveKey.Custom -> key.id
                 LiveKey.Favorites -> ContentOrderEntity.FAV_CONTEXT
-                else -> return@launch
+                LiveKey.All -> ContentOrderEntity.ALL_CONTEXT
+                // History is a computed view: no stored order to move within.
+                LiveKey.History -> return@launch
             }
             val alpha = sortMode.value == SettingsRepository.SortMode.ALPHA
             val items = when (key) {
                 is LiveKey.Folder -> channelDao.snapshotByCategoryManual(key.id, contextKey, alpha, 5000)
                 is LiveKey.Custom -> customCategoryDao.snapshotChannels(key.id, alpha, 5000)
                 LiveKey.Favorites -> channelDao.snapshotFavoritesManual(contextKey, 5000)
-                // History/All are computed views: no stored order to move within.
-                LiveKey.History, LiveKey.All -> return@launch
+                LiveKey.All -> channelDao.snapshotAllManual(contextKey, alpha, 5000)
+                LiveKey.History -> return@launch
             }
             val idx = items.indexOfFirst { it.id == channel.id }
             if (idx < 0) return@launch

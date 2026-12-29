@@ -1,5 +1,6 @@
 package tv.own.owntv.core.database
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import tv.own.owntv.core.database.entity.ChannelEntity
@@ -69,5 +70,42 @@ class ManualOrderingTest {
         // same pos, rank by (pos, id): 19 before 20 -> both slot 3-rank+1; 19 rank1 slot3, 20 rank2 slot2?
         // 19: pos3-(1-1)=3; 20: pos3-(2-1)=2 -> slot2(20) before slot3(19).
         assertEquals(listOf("c20", "c19"), ManualOrdering.order(rows, alpha = false).ids())
+    }
+
+    @Test
+    fun `all-order plan matches ManualOrdering and pages across pins`() = runBlocking {
+        for (alpha in listOf(false, true)) {
+            val unmoved = listOf(
+                row(1, "zeta", sortOrder = 2),
+                row(2, "alpha", sortOrder = 4),
+                row(3, "Mike", sortOrder = 1),
+                row(4, "bravo", sortOrder = 3),
+            )
+            val moved = listOf(
+                row(10, "m1", pos = 1),
+                row(11, "m2", pos = 4),
+                row(12, "m3", pos = 0),
+            )
+            val expected = ManualOrdering.order(unmoved + moved, alpha).ids()
+            val base = unmoved
+                .sortedWith(
+                    if (alpha) compareBy({ it.channel.name }, { it.channel.sortOrder })
+                    else compareBy({ it.channel.sortOrder }, { it.channel.name }),
+                )
+                .map { it.channel }
+            val plan = AllManualOrderPlan(moved, unmoved.size)
+            val load = { offset: Int, limit: Int -> base.drop(offset).take(limit) }
+
+            assertEquals(expected, plan.page(0, plan.total, load).ids())
+            val paged = buildList {
+                var start = 0
+                while (start < plan.total) {
+                    val end = minOf(start + 2, plan.total)
+                    addAll(plan.page(start, end, load))
+                    start = end
+                }
+            }.ids()
+            assertEquals(expected, paged)
+        }
     }
 }

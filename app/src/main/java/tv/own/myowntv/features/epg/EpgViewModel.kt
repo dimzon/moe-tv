@@ -477,9 +477,9 @@ class EpgViewModel(
                 historyDao.getAllOnce().mapTo(HashSet()) { it.itemId }
             else -> null
         }
-        // Provider and A–Z are Live TV's own lists: in a folder, a custom category or Favourites the guide
-        // takes the order the Live TV queries give, moved channels in their place; elsewhere, All included,
-        // the playlist's order or plain A–Z.
+        // Provider and A–Z are Live TV's own lists: in a folder, a custom category, Favourites or All
+        // the guide takes the order the Live TV queries give, moved channels in their place; History
+        // stays the playlist's order or plain A–Z.
         val alphaSort = sortGuideMode == SettingsRepository.GuideSort.ALPHA
         val liveTvSort = alphaSort || sortGuideMode == SettingsRepository.GuideSort.PROVIDER || sortGuideMode == SettingsRepository.GuideSort.LIVE_TV
         val liveOrder: Map<String, Int>? = if (!liveTvSort) null else when (filter) {
@@ -487,6 +487,12 @@ class EpgViewModel(
             is tv.own.owntv.core.live.LiveKey.Custom -> customCategoryDao.snapshotChannels(filter.id, alphaSort, MAX_CHANNELS)
             tv.own.owntv.core.live.LiveKey.Favorites ->
                 channelDao.snapshotFavoritesManual(tv.own.owntv.core.database.entity.ContentOrderEntity.FAV_CONTEXT, MAX_CHANNELS)
+            null, tv.own.owntv.core.live.LiveKey.All ->
+                channelDao.snapshotAllManualIfOrdered(
+                    tv.own.owntv.core.database.entity.ContentOrderEntity.ALL_CONTEXT,
+                    alphaSort,
+                    MAX_CHANNELS,
+                )
             else -> null
         }?.withIndex()?.associate { (i, ch) -> ch.id to i }
         // Heavy work — filter hidden, apply renames + manual EPG matches, sort, category-filter — runs off

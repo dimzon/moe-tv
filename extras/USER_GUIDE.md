@@ -351,13 +351,14 @@ The channel menu is grouped **Watch · Channel · Guide data · Organise** and a
 custom category) and **Play in external player**.
 
 ### ↕️ Move
-**Where:** **Move** in a channel's menu, **hold OK** on a category → **Move**, or
-⋯ More → Favourites → hold OK → **Move**
+**Where:** **Move** in a channel's menu (any category, **All channels** included), **hold OK** on a
+category → **Move**, or ⋯ More → Favourites → hold OK → **Move**
 The Move window opens with that item picked up. **▲ ▼** carry it a row, **CH+ / CH−** a page, and a
 **long press** of them to the first or last place. **OK** puts it down or picks up another, so several
 can move in one go. **Save** keeps the new order; **Cancel** or **Back** leaves it as it was.
 What you moved keeps its place in **A–Z** and **Provider** alike; everything you never moved follows
-the sort around it. **Restore to playlist default** on a category clears its moved items.
+the sort around it. **Restore to playlist default** on a category (or on **All channels**) clears its
+moved items.
 
 ### 🏷️ What the row tells you
 Number, logo, name, the programme on now with its time left and a progress bar, the provider's tags
