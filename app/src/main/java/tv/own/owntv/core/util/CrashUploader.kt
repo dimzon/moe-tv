@@ -83,8 +83,22 @@ object CrashUploader {
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
             ?: "unknown"
-        if (!post(app, subject(app, "crash $signature"), report)) return
-        marker.writeText(stamp)
+        if (!post(app, subject(app, "crash $signature"), report, onBodyWritten = {
+                // The mail is on its way as soon as the POST body is out. Persist the marker now,
+                // before waiting for FormSubmit's slow reply: if the process is killed during that
+                // wait (seen on 1.35: the same old 1.33 crash arrived three times), the next launch
+                // must not send it again.
+                runCatching { marker.writeText(stamp) }
+                    .onFailure { Log.w(TAG, "crash marker write failed: ${it.message}") }
+            })
+        ) {
+            // The server refused after the body was written (or the request failed before it was):
+            // drop the provisional marker so a real rejection stays retryable on the next launch.
+            runCatching { if (marker.isFile && marker.readText() == stamp) marker.delete() }
+            return
+        }
+        runCatching { marker.writeText(stamp) }
+            .onFailure { Log.w(TAG, "crash marker write failed: ${it.message}") }
         Log.i(TAG, "crash report uploaded")
     }
 
@@ -101,7 +115,12 @@ object CrashUploader {
     }
 
     /** POST one report as mail. Blocking; both callers already run off the main thread. */
-    private fun post(app: Context, subject: String, report: String): Boolean {
+    private fun post(
+        app: Context,
+        subject: String,
+        report: String,
+        onBodyWritten: (() -> Unit)? = null,
+    ): Boolean {
         val body = MailReportCodec.encodeForMail(report)
         val json = JSONObject()
             // Name, version and report kind in the subject: the version separates releases, and the
@@ -132,6 +151,7 @@ object CrashUploader {
             // unreadable reply must not make the crash uploader mail the same report on every launch
             // (5ba37aa5 arrived twice from 1.34 after such a lost reply).
             bodyWritten = true
+            onBodyWritten?.invoke()
             val code = connection.responseCode
             val input = if (code in 200..299) connection.inputStream else connection.errorStream
             val response = input?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
